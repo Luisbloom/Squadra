@@ -1,3 +1,5 @@
+import 'package:squadra/temporadas/portada_temporada.dart';
+import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/agenda/tira_jornada.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
@@ -9,7 +11,6 @@ import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/tema/marco_club.dart';
-import 'package:squadra/tema/pista.dart';
 import 'package:squadra/temporadas/ficha_temporada.dart';
 import 'package:squadra/temporadas/formulario_temporada.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
@@ -110,138 +111,196 @@ class _MisTemporadasState extends State<MisTemporadas> {
   }
 
   @override
-  Widget build(BuildContext context) => MarcoTemporadas(
-    titulo: 'Mis temporadas',
-    alPerfil: widget.alPerfil,
-    child: FutureBuilder<List<Temporada>>(
-      future: _consulta ??= _listar(),
-      builder: (context, respuesta) {
-        if (respuesta.connectionState != ConnectionState.done) {
-          return const LinearProgressIndicator(
-            semanticsLabel: 'Cargando temporadas',
-          );
-        }
-        if (respuesta.hasError) {
-          return ErrorLecturaTemporada(
-            interpretarErrorTemporada(respuesta.error!).mensaje,
-            reintentar: _recargar,
-          );
-        }
-        final temporadas = respuesta.requireData;
-        final activas = temporadas.where((t) => !t.archivada).toList();
-        final archivadas = temporadas.where((t) => t.archivada).toList();
-        return Column(
+  Widget build(BuildContext context) {
+    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    return Scaffold(
+      body: SafeArea(
+        child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (activas.isNotEmpty)
-              JornadaDelClub(
-                key: ValueKey(activas.map((t) => t.id).join()),
-                cuenta: widget.usuarioId,
-                temporadas: activas,
-                servicio: widget.servicioAgenda,
-                alAbrir: (id) => _abrir(temporadaId: id),
-              ),
-            LayoutBuilder(
-              builder: (context, limites) {
-                final nueva = FilledButton.icon(
-                  onPressed: _abrir,
-                  icon: const Icon(Icons.add),
-                  label: const Text('Nueva temporada'),
-                );
-                final unirse = OutlinedButton.icon(
-                  onPressed: () => _abrir(unirse: true),
-                  icon: const Icon(Icons.group_add_outlined),
-                  label: const Text('Unirse con código'),
-                );
-                // En móvil se reparten el ancho; en portátil, a su tamaño.
-                return limites.maxWidth < 640
-                    ? Row(
-                        spacing: 8,
-                        children: [
-                          Expanded(
-                            child: FilledButton(
-                              onPressed: _abrir,
-                              child: const Text('Nueva temporada'),
-                            ),
-                          ),
-                          Expanded(
-                            child: OutlinedButton(
-                              onPressed: () => _abrir(unirse: true),
-                              child: const Text('Unirse con código'),
-                            ),
-                          ),
-                        ],
-                      )
-                    : Wrap(spacing: 10, children: [nueva, unirse]);
-              },
-            ),
-            const SizedBox(height: 20),
-            Row(
-              children: [
-                Expanded(
-                  child: Semantics(
-                    header: true,
-                    child: Text(
-                      'Activas',
-                      style: Theme.of(context).textTheme.titleSmall,
-                    ),
+            _BarraClub(alPerfil: widget.alPerfil),
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  amplio ? 32 : 12,
+                  20,
+                  amplio ? 32 : 12,
+                  32,
+                ),
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1340),
+                    child: _contenido(context),
                   ),
                 ),
-                IconButton(
-                  onPressed: _recargar,
-                  tooltip: 'Actualizar temporadas',
-                  icon: const Icon(Icons.refresh, size: 20),
-                ),
-              ],
+              ),
             ),
-            const SizedBox(height: 4),
-            if (activas.isEmpty)
-              Text(
-                archivadas.isEmpty
-                    ? 'Todavía no formas parte de ninguna temporada.'
-                    : 'No tienes temporadas activas.',
-              )
-            else
-              _Tarjetas(
-                temporadas: activas,
-                alAbrir: (id) => _abrir(temporadaId: id),
-              ),
-            if (archivadas.isNotEmpty) ...[
-              const SizedBox(height: 28),
-              Semantics(
-                header: true,
-                child: Text(
-                  'Archivadas',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-              ),
-              const SizedBox(height: 10),
-              _Tarjetas(
-                temporadas: archivadas,
-                alAbrir: (id) => _abrir(temporadaId: id),
-              ),
-            ],
           ],
-        );
-      },
+        ),
+      ),
+    );
+  }
+
+  Widget _contenido(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    final nueva = MosaicoPortada(
+      color: TemaSquadra.accion,
+      tinta: TemaSquadra.sobreAccion,
+      titulo: 'Nueva temporada',
+      mayusculas: false,
+      subtitulo: 'Crea la liga o el torneo y invita al equipo.',
+      alPulsar: _abrir,
+      child: const SizedBox.shrink(),
+    );
+    final unirse = MosaicoPortada(
+      color: TemaSquadra.colorPlantilla,
+      titulo: 'Unirse con código',
+      mayusculas: false,
+      subtitulo: 'Entra en el equipo con la invitación que te pasaron.',
+      alPulsar: () => _abrir(unirse: true),
+      child: const SizedBox.shrink(),
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          children: [
+            Expanded(
+              child: Semantics(
+                header: true,
+                child: Text('Mis temporadas', style: textos.headlineLarge),
+              ),
+            ),
+            IconButton(
+              onPressed: _recargar,
+              tooltip: 'Actualizar temporadas',
+              icon: const Icon(Icons.refresh),
+            ),
+          ],
+        ),
+        const SizedBox(height: 16),
+        FutureBuilder<List<Temporada>>(
+          future: _consulta ??= _listar(),
+          builder: (context, respuesta) {
+            if (respuesta.connectionState != ConnectionState.done) {
+              return const LinearProgressIndicator(
+                semanticsLabel: 'Cargando temporadas',
+              );
+            }
+            if (respuesta.hasError) {
+              return ErrorLecturaTemporada(
+                interpretarErrorTemporada(respuesta.error!).mensaje,
+                reintentar: _recargar,
+              );
+            }
+            final temporadas = respuesta.requireData;
+            final activas = temporadas.where((t) => !t.archivada).toList();
+            final archivadas = temporadas.where((t) => t.archivada).toList();
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                JornadaDelClub(
+                  key: ValueKey(activas.map((t) => t.id).join()),
+                  cuenta: widget.usuarioId,
+                  temporadas: activas,
+                  servicio: widget.servicioAgenda,
+                  alAbrir: (id) => _abrir(temporadaId: id),
+                  nueva: nueva,
+                  unirse: unirse,
+                ),
+                Semantics(
+                  header: true,
+                  child: Text('Activas', style: textos.headlineSmall),
+                ),
+                const SizedBox(height: 10),
+                if (activas.isEmpty)
+                  Text(
+                    archivadas.isEmpty
+                        ? 'Todavía no formas parte de ninguna temporada.'
+                        : 'No tienes temporadas activas.',
+                  )
+                else
+                  _Tarjetas(
+                    temporadas: activas,
+                    alAbrir: (id) => _abrir(temporadaId: id),
+                  ),
+                if (archivadas.isNotEmpty) ...[
+                  const SizedBox(height: 28),
+                  Semantics(
+                    header: true,
+                    child: Text('Archivadas', style: textos.headlineSmall),
+                  ),
+                  const SizedBox(height: 10),
+                  _Tarjetas(
+                    temporadas: archivadas,
+                    alAbrir: (id) => _abrir(temporadaId: id),
+                  ),
+                ],
+              ],
+            );
+          },
+        ),
+      ],
+    );
+  }
+}
+
+/// Barra superior del club: la marca y el acceso al perfil.
+class _BarraClub extends StatelessWidget {
+  const _BarraClub({this.alPerfil});
+  final VoidCallback? alPerfil;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 60,
+    padding: const EdgeInsets.symmetric(horizontal: 16),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: TemaSquadra.regla)),
+    ),
+    child: Row(
+      spacing: 10,
+      children: [
+        const MarcaSquadra(color: TemaSquadra.linea),
+        const Expanded(
+          child: Text(
+            'SQUADRA',
+            style: TextStyle(
+              fontFamily: TemaSquadra.marcador,
+              fontWeight: FontWeight.w600,
+              fontSize: 28,
+              height: 1,
+            ),
+          ),
+        ),
+        if (alPerfil != null)
+          TextButton.icon(
+            onPressed: alPerfil,
+            icon: const Icon(Icons.person_outline),
+            label: const Text('Mi perfil'),
+          ),
+      ],
     ),
   );
 }
 
-/// Lo que viene en todas las temporadas activas: el próximo partido como
-/// portada y la tira de jornada con el resto de citas.
+/// Lo que viene en todas las temporadas activas: el partido de la semana
+/// junto a las acciones y, debajo, la tira de jornada con el resto de citas.
 class JornadaDelClub extends StatefulWidget {
   const JornadaDelClub({
     super.key,
     required this.cuenta,
     required this.temporadas,
     required this.alAbrir,
+    required this.nueva,
+    required this.unirse,
     this.servicio,
   });
 
   final String cuenta;
   final List<Temporada> temporadas;
   final ValueChanged<String> alAbrir;
+  final Widget nueva, unirse;
   final ServicioAgenda? servicio;
 
   @override
@@ -252,6 +311,7 @@ class _JornadaDelClubState extends State<JornadaDelClub> {
   late final _citas = _leer();
 
   Future<List<CitaJornada>> _leer() async {
+    if (widget.temporadas.isEmpty) return const [];
     final servicio = widget.servicio ?? AgendaSupabase();
     final listas = await Future.wait([
       for (final t in widget.temporadas)
@@ -271,47 +331,73 @@ class _JornadaDelClubState extends State<JornadaDelClub> {
   Widget build(BuildContext context) => FutureBuilder<List<CitaJornada>>(
     future: _citas,
     builder: (context, respuesta) {
-      // La jornada acompaña a la lista; si falla, las tarjetas siguen ahí.
+      // La jornada acompaña a la lista; si falla, las acciones siguen ahí.
       final citas = respuesta.data ?? const <CitaJornada>[];
-      if (citas.isEmpty) return const SizedBox.shrink();
-      final ahora = DateTime.now();
       final destacada = proximaActividad([
         for (final c in citas) c.actividad,
-      ], ahora);
-      final suya = citas.firstWhere((c) => c.actividad == destacada);
-      final equipo = widget.temporadas
-          .firstWhere((t) => t.id == suya.id)
-          .datos
-          .equipo;
+      ], DateTime.now());
+      final suya = citas.where((c) => c.actividad == destacada).firstOrNull;
+      final equipo = suya == null
+          ? ''
+          : widget.temporadas.firstWhere((t) => t.id == suya.id).datos.equipo;
+      final partido = PartidoDeLaSemana(
+        cita: destacada,
+        equipo: equipo,
+        alPulsar: suya == null ? null : () => widget.alAbrir(suya.id),
+      );
       final textos = Theme.of(context).textTheme;
       return Padding(
         padding: const EdgeInsets.only(bottom: 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (destacada != null)
+            LayoutBuilder(
+              builder: (context, limites) {
+                const hueco = 14.0;
+                if (limites.maxWidth >= 720) {
+                  return SizedBox(
+                    height: 300,
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: hueco,
+                      children: [
+                        Expanded(flex: 8, child: partido),
+                        Expanded(
+                          flex: 4,
+                          child: Column(
+                            spacing: hueco,
+                            children: [
+                              Expanded(child: widget.nueva),
+                              Expanded(child: widget.unirse),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
+                return Column(
+                  spacing: 12,
+                  children: [
+                    SizedBox(height: 260, child: partido),
+                    SizedBox(height: 104, child: widget.nueva),
+                    SizedBox(height: 104, child: widget.unirse),
+                  ],
+                );
+              },
+            ),
+            if (citas.isNotEmpty) ...[
+              const SizedBox(height: 24),
               Semantics(
-                button: true,
-                child: GestureDetector(
-                  onTap: () => widget.alAbrir(suya.id),
-                  child: ProximoPartido(
-                    actividad: destacada,
-                    equipo: equipo,
-                    ahora: ahora,
-                    imagen: 'portada',
-                  ),
-                ),
+                header: true,
+                child: Text('Lo que viene', style: textos.headlineSmall),
               ),
-            const SizedBox(height: 24),
-            Semantics(
-              header: true,
-              child: Text('Lo que viene', style: textos.headlineSmall),
-            ),
-            const SizedBox(height: 10),
-            TiraJornada(
-              citas: citas.take(10).toList(),
-              alPulsar: (c) => widget.alAbrir(c.id),
-            ),
+              const SizedBox(height: 10),
+              TiraJornada(
+                citas: citas.take(10).toList(),
+                alPulsar: (c) => widget.alAbrir(c.id),
+              ),
+            ],
           ],
         ),
       );
@@ -323,6 +409,15 @@ class _Tarjetas extends StatelessWidget {
   const _Tarjetas({required this.temporadas, required this.alAbrir});
   final List<Temporada> temporadas;
   final ValueChanged<String> alAbrir;
+
+  // Cada temporada activa con un color propio, como los bloques de un menú.
+  static const _colores = [
+    TemaSquadra.colorAgenda,
+    TemaSquadra.colorGastos,
+    TemaSquadra.colorBalance,
+    TemaSquadra.colorDocumentos,
+    TemaSquadra.colorPlantilla,
+  ];
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -337,11 +432,15 @@ class _Tarjetas extends StatelessWidget {
         spacing: 14,
         runSpacing: 14,
         children: [
-          for (final temporada in temporadas)
+          for (final (i, temporada) in temporadas.indexed)
             SizedBox(
               width: ancho,
+              height: 170,
               child: _Tarjeta(
                 temporada: temporada,
+                color: temporada.archivada
+                    ? TemaSquadra.control
+                    : _colores[i % _colores.length],
                 alAbrir: () => alAbrir(temporada.id),
               ),
             ),
@@ -352,89 +451,57 @@ class _Tarjetas extends StatelessWidget {
 }
 
 class _Tarjeta extends StatelessWidget {
-  const _Tarjeta({required this.temporada, required this.alAbrir});
+  const _Tarjeta({
+    required this.temporada,
+    required this.color,
+    required this.alAbrir,
+  });
   final Temporada temporada;
+  final Color color;
   final VoidCallback alAbrir;
 
   @override
   Widget build(BuildContext context) {
     final datos = temporada.datos;
-    final textos = Theme.of(context).textTheme;
-    final archivada = temporada.archivada;
-    return Semantics(
-      button: true,
-      child: Material(
-        color: TemaSquadra.superficie,
-        clipBehavior: Clip.antiAlias,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(14),
-          side: const BorderSide(color: TemaSquadra.borde),
-        ),
-        child: InkWell(
-          onTap: alAbrir,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // Las activas llevan la pista; las archivadas, la grada en gris.
-              (archivada
-                  ? (Widget c) =>
-                        ColoredBox(color: TemaSquadra.control, child: c)
-                  : (Widget c) => FondoPista(child: c))(
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 14),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    spacing: 2,
-                    children: [
-                      Text(
-                        datos.nombre,
-                        style: textos.headlineSmall?.copyWith(
-                          color: archivada
-                              ? TemaSquadra.tinta
-                              : TemaSquadra.linea,
-                        ),
-                      ),
-                      Text(
-                        '${datos.equipo} en ${datos.sede}',
-                        style: textos.bodyMedium?.copyWith(
-                          color: archivada
-                              ? TemaSquadra.tenue
-                              : TemaSquadra.linea.withValues(alpha: .88),
-                        ),
-                      ),
-                    ],
-                  ),
+    return MosaicoPortada(
+      color: color,
+      titulo: datos.nombre,
+      mayusculas: false,
+      subtitulo: '${datos.equipo} en ${datos.sede}',
+      alPulsar: alAbrir,
+      // Anclado abajo y recortado arriba si la letra crece mucho.
+      child: SingleChildScrollView(
+        reverse: true,
+        physics: const NeverScrollableScrollPhysics(),
+        child: Row(
+          spacing: 8,
+          children: [
+            Expanded(
+              child: DefaultTextStyle.merge(
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  color: TemaSquadra.linea,
+                  fontFeatures: TemaSquadra.cifras,
                 ),
-              ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 12, 16, 14),
-                child: Row(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            '${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',
-                            style: textos.bodyMedium?.copyWith(
-                              fontFeatures: TemaSquadra.cifras,
-                            ),
-                          ),
-                          Text(
-                            archivada
-                                ? '${temporada.nombreRol}, archivada'
-                                : temporada.nombreRol,
-                            style: textos.bodySmall,
-                          ),
-                        ],
-                      ),
+                    Text(
+                      '${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',
                     ),
-                    PastillaSquadra(temporada.nombreCargo),
+                    Text(
+                      temporada.archivada
+                          ? '${temporada.nombreRol}, archivada'
+                          : temporada.nombreRol,
+                    ),
                   ],
                 ),
               ),
-            ],
-          ),
+            ),
+            PastillaSquadra(temporada.nombreCargo),
+          ],
         ),
       ),
     );

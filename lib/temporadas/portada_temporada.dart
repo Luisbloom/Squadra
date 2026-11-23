@@ -90,7 +90,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
           final amplio = limites.maxWidth >= 720;
           final partido = SizedBox(
             height: amplio ? 300 : 260,
-            child: _Partido(
+            child: PartidoDeLaSemana(
               cita: proximaActividad(agenda, DateTime.now()),
               equipo: widget.temporada.datos.equipo,
               alPulsar: () => widget.alIr(SeccionTemporada.agenda),
@@ -176,15 +176,17 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
   );
 }
 
-class _Partido extends StatelessWidget {
-  const _Partido({
+/// El próximo partido (o la próxima cita) sobre la foto del pabellón.
+class PartidoDeLaSemana extends StatelessWidget {
+  const PartidoDeLaSemana({
+    super.key,
     required this.cita,
     required this.equipo,
     required this.alPulsar,
   });
   final Actividad? cita;
   final String equipo;
-  final VoidCallback alPulsar;
+  final VoidCallback? alPulsar;
 
   @override
   Widget build(BuildContext context) {
@@ -208,7 +210,7 @@ class _Partido extends StatelessWidget {
               ?cita.pabellon,
               if (cita.convocatoria case final c?) 'convocatoria $c',
             ].join(' · '),
-      accion: 'Abrir agenda',
+      accion: alPulsar == null ? null : 'Abrir agenda',
       alPulsar: alPulsar,
       fondo: Stack(
         fit: StackFit.expand,
@@ -422,7 +424,7 @@ class _Plantilla extends StatelessWidget {
         builder: (context, limites) {
           final ancho = (limites.maxHeight * 0.66).clamp(90.0, 190.0);
           return Stack(
-            alignment: Alignment.bottomCenter,
+            alignment: Alignment.center,
             children: [
               for (final (i, carta) in abanico.indexed)
                 Transform.rotate(
@@ -474,8 +476,10 @@ class _Mercado extends StatelessWidget {
                       ),
                       child: Row(
                         spacing: 8,
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
-                          Expanded(
+                          Flexible(
+                            flex: 3,
                             child: Text(
                               g.concepto,
                               maxLines: 1,
@@ -487,15 +491,19 @@ class _Mercado extends StatelessWidget {
                             ),
                           ),
                           Flexible(
-                            child: Text(
-                              euros(g.importe),
-                              maxLines: 1,
-                              style: const TextStyle(
-                                fontFamily: TemaSquadra.marcador,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 22,
-                                color: TemaSquadra.linea,
-                                fontFeatures: TemaSquadra.cifras,
+                            flex: 2,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Text(
+                                euros(g.importe),
+                                maxLines: 1,
+                                style: const TextStyle(
+                                  fontFamily: TemaSquadra.marcador,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 22,
+                                  color: TemaSquadra.linea,
+                                  fontFeatures: TemaSquadra.cifras,
+                                ),
                               ),
                             ),
                           ),
