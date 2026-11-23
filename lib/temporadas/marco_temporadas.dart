@@ -16,7 +16,6 @@ Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
 class MarcoTemporadas extends StatelessWidget {
   const MarcoTemporadas({
     super.key,
-    this.imagen = 'temporadas',
     required this.titulo,
     required this.child,
     this.subtitulo,
@@ -24,7 +23,6 @@ class MarcoTemporadas extends StatelessWidget {
     this.alVolver,
   });
 
-  final String imagen;
   final String titulo;
   final String? subtitulo;
   final Widget child;
@@ -32,143 +30,63 @@ class MarcoTemporadas extends StatelessWidget {
   final VoidCallback? alVolver;
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, limites) {
-          final amplio = limites.maxWidth >= 760;
-          final margen = amplio
-              ? ((limites.maxWidth - 1160) / 2).clamp(36.0, double.infinity)
-              : 18.0;
-          final textos = Theme.of(context).textTheme;
-          return SingleChildScrollView(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Stack(
-                  children: [
-                    Positioned.fill(
-                      child: Image.asset(
-                        'recursos/imagenes/$imagen.webp',
-                        fit: BoxFit.cover,
-                        alignment: Alignment.centerRight,
-                        excludeFromSemantics: true,
-                      ),
-                    ),
-                    const Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              Color(0xED0A1226),
-                              Color(0xD60A1226),
-                              Color(0x320A1226),
-                            ],
-                            stops: [0, .43, .9],
-                          ),
-                        ),
-                      ),
-                    ),
-                    const Positioned.fill(
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [
-                              Colors.transparent,
-                              Colors.transparent,
-                              TemaSquadra.noche,
-                            ],
-                            stops: [0, .58, 1],
-                          ),
-                        ),
-                      ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        margen,
-                        amplio ? 20 : 10,
-                        margen,
-                        22,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Wrap(
-                            alignment: WrapAlignment.spaceBetween,
-                            crossAxisAlignment: WrapCrossAlignment.center,
-                            runSpacing: 4,
-                            spacing: 12,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  if (alVolver != null)
-                                    IconButton(
-                                      tooltip: 'Volver a mis temporadas',
-                                      onPressed: alVolver,
-                                      icon: const Icon(Icons.arrow_back),
-                                    ),
-                                  Image.asset(
-                                    'recursos/imagenes/escudo.png',
-                                    width: 30,
-                                    height: 38,
-                                    excludeFromSemantics: true,
-                                  ),
-                                  const SizedBox(width: 8),
-                                  Flexible(
-                                    child: Text(
-                                      'Squadra',
-                                      style: textos.titleLarge,
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              if (alPerfil != null)
-                                VidrioClub(
-                                  radio: 24,
-                                  child: TextButton.icon(
-                                    onPressed: alPerfil,
-                                    icon: const Icon(Icons.person_outline),
-                                    label: const Text('Mi perfil'),
-                                  ),
-                                ),
-                            ],
-                          ),
-                          SizedBox(height: amplio ? 64 : 38),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 840),
-                            child: Semantics(
-                              header: true,
-                              child: Text(
-                                titulo,
-                                style: textos.headlineLarge?.copyWith(
-                                  fontSize: amplio ? 68 : 46,
-                                ),
-                              ),
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 40),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1100),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CabeceraSquadra(
+                    alVolver: alVolver,
+                    etiquetaVolver: 'Volver a mis temporadas',
+                    accion: alPerfil == null
+                        ? null
+                        : TextButton.icon(
+                            onPressed: alPerfil,
+                            style: TextButton.styleFrom(
+                              foregroundColor: TemaSquadra.tinta,
                             ),
+                            icon: const Icon(Icons.person_outline),
+                            label: const Text('Mi perfil'),
                           ),
-                          if (subtitulo != null) ...[
-                            const SizedBox(height: 8),
-                            Text(subtitulo!, style: textos.titleMedium),
-                          ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(4, 12, 4, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(titulo, style: textos.headlineMedium),
+                        ),
+                        if (subtitulo != null) ...[
+                          const SizedBox(height: 4),
+                          Text(
+                            subtitulo!,
+                            style: textos.bodySmall?.copyWith(fontSize: 14),
+                          ),
                         ],
-                      ),
+                      ],
                     ),
-                  ],
-                ),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(margen, 12, margen, 40),
-                  child: child,
-                ),
-              ],
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: child,
+                  ),
+                ],
+              ),
             ),
-          );
-        },
+          ),
+        ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 class ErrorLecturaTemporada extends StatelessWidget {

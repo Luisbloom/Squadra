@@ -126,7 +126,7 @@ void main() {
       );
       agenda.eventos.add(EventoAgenda.revision);
       await tester.pumpAndSettle();
-      expect(find.text('El Prado'), findsOneWidget);
+      expect(find.text('Entrenamiento · El Prado'), findsOneWidget);
       agenda.filas.remove(sesion.id);
       agenda.eventos.add(EventoAgenda.revision);
       await tester.pumpAndSettle();
@@ -253,7 +253,7 @@ void main() {
       expect(find.text('20:00'), findsOneWidget);
       await _escribir(tester, 'Pabellón (opcional)', 'Norte');
       await _pulsar(tester, find.text('Guardar cambios'));
-      expect(find.text('Norte'), findsOneWidget);
+      expect(find.text('Entrenamiento · Norte'), findsOneWidget);
       expect(agenda.filas.values.single.autorId, 'ana');
       await _pulsar(tester, find.byTooltip('Acciones de Presión alta'));
       await _pulsar(tester, find.text('Eliminar'));
@@ -304,7 +304,7 @@ void main() {
         tester.getTopLeft(find.text('Pista tarde')).dy,
         lessThan(tester.getTopLeft(find.text('Derbi')).dy),
       );
-      expect(find.text('sábado, 21 de noviembre de 2026'), findsOneWidget);
+      expect(find.text('Sábado, 21 de noviembre de 2026'), findsOneWidget);
       expect(find.byTooltip('Acciones de Derbi'), findsNothing);
       await _pulsar(tester, find.byTooltip('Filtrar por categoría'));
       await _pulsar(tester, find.text('Partido').last);

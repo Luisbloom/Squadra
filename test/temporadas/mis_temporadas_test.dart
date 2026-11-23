@@ -188,10 +188,9 @@ Future<void> _escribir(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    final fuente = FontLoader('Barlow Condensed')
-      ..addFont(
-        rootBundle.load('recursos/fuentes/BarlowCondensed-ExtraBold.ttf'),
-      );
+    final fuente = FontLoader('DM Sans')
+      ..addFont(rootBundle.load('recursos/fuentes/DMSans-Regular.ttf'))
+      ..addFont(rootBundle.load('recursos/fuentes/DMSans-Bold.ttf'));
     await fuente.load();
   });
   testWidgets(

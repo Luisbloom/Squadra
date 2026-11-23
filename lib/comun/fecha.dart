@@ -12,3 +12,22 @@ DateTime? leerFecha(String valor) {
   final fecha = DateTime(ano, mes, dia);
   return ano > 0 && fecha.day == dia && fecha.month == mes ? fecha : null;
 }
+
+const _meses = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/// «23 nov 2026», como se lee en español.
+String fechaCorta(DateTime fecha) =>
+    '${fecha.day} ${_meses[fecha.month - 1]} ${fecha.year}';

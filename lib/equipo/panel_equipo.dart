@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/formulario_invitacion.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
@@ -152,8 +153,8 @@ class _PanelEquipoState extends State<PanelEquipo> {
         children: [
           CircleAvatar(
             radius: 19,
-            backgroundColor: TemaSquadra.panel,
-            foregroundColor: TemaSquadra.hielo,
+            backgroundColor: TemaSquadra.tonoPersona(miembro.usuarioId).$1,
+            foregroundColor: TemaSquadra.tonoPersona(miembro.usuarioId).$2,
             child: ExcludeSemantics(
               child: Text(
                 miembro.nombre.characters.firstOrNull?.toUpperCase() ?? '·',
@@ -187,8 +188,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
   }
 
   Widget _invitacion(InvitacionEquipo invitacion) {
-    final fecha = MaterialLocalizations.of(context)
-        .formatCompactDate(invitacion.caducaEl);
+    final fecha = fechaCorta(invitacion.caducaEl);
     final estado = switch (invitacion.estado) {
       'pendiente' => 'Pendiente · Caduca el $fecha',
       'caducada' => 'Caducada el $fecha',

@@ -1,6 +1,7 @@
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:flutter/material.dart';
+import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/panel_equipo.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
@@ -135,16 +136,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
       final cargando = respuesta.connectionState != ConnectionState.done;
       final temporada = cargando ? null : respuesta.data;
       final datos = temporada?.datos;
-      final fecha = MaterialLocalizations.of(context).formatCompactDate;
       return MarcoTemporadas(
-        imagen: temporada?.archivada == true
-            ? 'archivadas'
-            : switch (_seccion) {
-                SeccionTemporada.agenda => 'agenda',
-                SeccionTemporada.miembros => 'plantilla',
-                SeccionTemporada.gastos => 'gastos',
-                SeccionTemporada.documentos => 'documentos',
-              },
         titulo: datos?.nombre ?? 'Ficha de temporada',
         subtitulo: datos?.equipo,
         alVolver: () => Navigator.maybePop(context),
@@ -167,7 +159,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                       _Dato(Icons.location_on_outlined, temporada.datos.sede),
                       _Dato(
                         Icons.calendar_month_outlined,
-                        '${fecha(temporada.datos.inicio)} – ${fecha(temporada.datos.fin)}',
+                        '${fechaCorta(temporada.datos.inicio)} – ${fechaCorta(temporada.datos.fin)}',
                       ),
                       _Dato(Icons.badge_outlined, temporada.nombreCargo),
                     ],
@@ -267,7 +259,7 @@ class _Dato extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icono, size: 19, color: TemaSquadra.hielo),
+      Icon(icono, size: 18, color: TemaSquadra.icono),
       const SizedBox(width: 8),
       Flexible(child: Text(texto)),
     ],

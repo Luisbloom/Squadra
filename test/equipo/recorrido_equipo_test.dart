@@ -372,7 +372,9 @@ void main() {
       expect(club.invitadas, isEmpty);
       await _pulsar(tester, find.byTooltip('Volver a mis temporadas'));
       expect(find.text(_datos.nombre), findsOneWidget);
-      expect(find.text('Capitán · Editor'), findsOneWidget);
+      // La tarjeta muestra el cargo como pastilla y el rol aparte.
+      expect(find.text('Capitán'), findsOneWidget);
+      expect(find.text('Editor'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

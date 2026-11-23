@@ -113,19 +113,7 @@ class _SeccionesTemporadaState extends State<SeccionesTemporada> {
               ChoiceChip(
                 label: Text(opcion.etiqueta),
                 avatar: Icon(opcion.icono, size: 18),
-                showCheckmark: false,
                 selected: seccion == opcion,
-                selectedColor: TemaSquadra.hielo,
-                labelStyle: TextStyle(
-                  color: seccion == opcion
-                      ? TemaSquadra.noche
-                      : TemaSquadra.blanco,
-                ),
-                iconTheme: IconThemeData(
-                  color: seccion == opcion
-                      ? TemaSquadra.noche
-                      : TemaSquadra.hielo,
-                ),
                 onSelected: (_) => _cargar(opcion),
               ),
           ],
@@ -143,10 +131,10 @@ class _SeccionesTemporadaState extends State<SeccionesTemporada> {
               padding: const EdgeInsets.only(bottom: 6),
               child: ListTile(
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(9),
+                  borderRadius: BorderRadius.circular(8),
+                  side: const BorderSide(color: TemaSquadra.borde),
                 ),
-                tileColor: TemaSquadra.panel,
-                leading: Icon(seccion.icono, color: TemaSquadra.hielo),
+                leading: Icon(seccion.icono),
                 title: Text(fila.titulo),
                 subtitle: Text(fila.detalle),
               ),

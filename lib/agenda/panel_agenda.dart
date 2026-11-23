@@ -365,12 +365,12 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
         ] else
           for (final grupo in porDia.entries) ...[
             Padding(
-              padding: const EdgeInsets.only(top: 18, bottom: 8),
+              padding: const EdgeInsets.only(top: 20, bottom: 8),
               child: Semantics(
                 header: true,
                 child: Text(
-                  fechas.formatFullDate(grupo.key),
-                  style: Theme.of(context).textTheme.headlineMedium,
+                  _capitalizar(fechas.formatFullDate(grupo.key)),
+                  style: Theme.of(context).textTheme.titleSmall,
                 ),
               ),
             ),
@@ -407,18 +407,24 @@ class _FilaActividad extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
+    final secundario = textos.bodySmall?.copyWith(fontSize: 14);
     final contenido = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 3,
       children: [
-        Text(actividad.categoria.etiqueta, style: textos.labelLarge),
         Text(actividad.titulo, style: textos.titleMedium),
-        if (actividad.pabellon case final lugar?) Text(lugar),
-        if (actividad.direccion case final direccion?) Text(direccion),
+        Text(
+          [actividad.categoria.etiqueta, ?actividad.pabellon].join(' · '),
+          style: secundario,
+        ),
+        if (actividad.direccion case final direccion?)
+          Text(direccion, style: secundario),
         if (actividad.convocatoria case final hora?)
-          Text('Convocatoria a las $hora'),
+          Text('Convocatoria a las $hora', style: textos.bodySmall),
         if (actividad.equipamiento case final equipo?)
-          Text('Equipamiento: $equipo'),
-        if (actividad.notas case final notas?) Text(notas),
+          Text('Equipamiento: $equipo', style: textos.bodySmall),
+        if (actividad.notas case final notas?)
+          Text(notas, style: textos.bodySmall),
       ],
     );
     final horario = Column(
@@ -426,17 +432,22 @@ class _FilaActividad extends StatelessWidget {
       children: [
         Text(
           actividad.inicio,
-          style: textos.headlineMedium?.copyWith(color: TemaSquadra.hielo),
+          style: textos.titleLarge?.copyWith(
+            fontSize: 20,
+            fontFeatures: TemaSquadra.cifras,
+          ),
         ),
-        if (actividad.fin case final fin?) Text('hasta $fin'),
+        if (actividad.fin case final fin?)
+          Text(
+            'hasta $fin',
+            style: textos.bodySmall?.copyWith(fontFeatures: TemaSquadra.cifras),
+          ),
       ],
     );
-    return DecoratedBox(
-      decoration: const BoxDecoration(
-        border: Border(top: BorderSide(color: TemaSquadra.borde)),
-      ),
+    return Card(
+      margin: const EdgeInsets.only(bottom: 8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 12),
+        padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
         child: LayoutBuilder(
           builder: (context, limites) {
             final estrecho =
@@ -471,7 +482,7 @@ class _FilaActividad extends StatelessWidget {
             return Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 132, child: horario),
+                SizedBox(width: 88, child: horario),
                 Expanded(child: contenido),
                 acciones,
               ],
@@ -482,3 +493,6 @@ class _FilaActividad extends StatelessWidget {
     );
   }
 }
+
+String _capitalizar(String texto) =>
+    texto.isEmpty ? texto : texto[0].toUpperCase() + texto.substring(1);
