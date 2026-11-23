@@ -1,0 +1,57 @@
+-- Datos de demostración. Requiere haber ejecutado supabase/demo/cuentas.sql.
+-- Se puede repetir: borra y vuelve a crear las temporadas de la demo.
+begin;
+
+create temporary table demo_cuentas on commit drop as
+select
+    (select id from auth.users where email = 'lucia@squadra.test') as lucia,
+    (select id from auth.users where email = 'ana@squadra.test') as ana,
+    (select id from auth.users where email = 'marcos@squadra.test') as marcos,
+    (select id from auth.users where email = 'nora@squadra.test') as nora;
+
+-- Limpieza de una ejecución anterior.
+create temporary table demo_viejas on commit drop as
+select id from public.temporadas
+where id in ('d0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000002');
+delete from public.repartos where temporada_id in (select id from demo_viejas);
+delete from public.gastos where temporada_id in (select id from demo_viejas);
+delete from public.actividades where temporada_id in (select id from demo_viejas);
+delete from public.invitaciones where temporada_id in (select id from demo_viejas);
+delete from public.miembros where temporada_id in (select id from demo_viejas);
+delete from public.temporadas where id in (select id from demo_viejas);
+
+-- Temporada compartida: Lucía responsable, Ana capitana, Marcos jugador.
+insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fecha_fin, descripcion)
+values ('d0000000-0000-4000-8000-000000000001', 'Liga de invierno 2026-27', 'Squadra FS',
+        'Pabellón Municipal Norte', '2026-09-01', '2027-06-30',
+        'Liga municipal de fútbol sala, categoría senior.');
+insert into public.miembros (temporada_id, usuario_id, cargo)
+select 'd0000000-0000-4000-8000-000000000001'::uuid, lucia, 'responsable' from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', ana, 'capitan' from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', marcos, 'jugador' from demo_cuentas;
+
+insert into public.actividades (id, temporada_id, autor_id, titulo, fecha, hora_inicio, hora_fin,
+    categoria, pabellon, direccion, hora_convocatoria, notas, notas_equipamiento)
+select gen_random_uuid(), 'd0000000-0000-4000-8000-000000000001', autor, titulo, fecha::date,
+    inicio::time, fin::time, categoria, pabellon, direccion, convocatoria::time, notas, equipamiento
+from demo_cuentas, lateral (values
+    (ana, 'Entrenamiento', '2026-11-24', '20:30', '22:00', 'entrenamiento', 'Pabellón Municipal Norte',
+        'Calle del Deporte 4', '20:00', null, 'Peto blanco y balón propio'),
+    (lucia, 'Reunión: convocatoria del sábado', '2026-11-26', '21:15', '21:45', 'reunion', null,
+        'Bar La Esquina', null, 'Repasamos quién va en cada coche.', null),
+    (ana, 'Salida en coches a Getafe', '2026-11-28', '09:30', null, 'desplazamiento', null,
+        'Puerta del Pabellón Municipal Norte', null, null, null),
+    (lucia, 'Partido contra AD Los Rosales', '2026-11-28', '11:00', '12:30', 'partido',
+        'Polideportivo Getafe Sur', 'Avenida de las Ciudades 12, Getafe', '10:15', null, 'Equipación roja'),
+    (ana, 'Entrenamiento', '2026-12-01', '20:30', '22:00', 'entrenamiento', 'Pabellón Municipal Norte',
+        'Calle del Deporte 4', '20:00', null, null)
+) as a(autor, titulo, fecha, inicio, fin, categoria, pabellon, direccion, convocatoria, notas, equipamiento);
+
+-- Temporada privada de Ana, en la que no participa nadie más.
+insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fecha_fin)
+values ('d0000000-0000-4000-8000-000000000002', 'Torneo de Navidad', 'Squadra FS',
+        'Polideportivo Sur', '2026-12-19', '2026-12-21');
+insert into public.miembros (temporada_id, usuario_id, cargo)
+select 'd0000000-0000-4000-8000-000000000002', ana, 'responsable' from demo_cuentas;
+
+commit;

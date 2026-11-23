@@ -5,7 +5,11 @@ with cuentas(correo, nombre) as (values
     ('lucia@squadra.test', 'Lucía'),   -- responsable
     ('ana@squadra.test', 'Ana'),       -- capitana (editora)
     ('marcos@squadra.test', 'Marcos'), -- jugador (lector)
-    ('nora@squadra.test', 'Nora')      -- ajena a la temporada
+    ('nora@squadra.test', 'Nora'),     -- ajena a la temporada
+    -- Solo para test/supabase, así sus temporadas no aparecen en la demo.
+    ('prueba.responsable@squadra.test', 'Prueba Responsable'),
+    ('prueba.capitana@squadra.test', 'Prueba Capitana'),
+    ('prueba.jugador@squadra.test', 'Prueba Jugador')
 ), nuevas as (
     insert into auth.users (
         instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,

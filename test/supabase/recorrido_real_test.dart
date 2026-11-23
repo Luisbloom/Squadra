@@ -31,7 +31,8 @@ Future<SupabaseClient> _entrar(String clave) async {
     _proyecto!['SUPABASE_PUBLISHABLE_KEY'] as String,
   );
   await cliente.auth.signInWithPassword(
-    email: _cuentas![clave] as String,
+    // Cuentas solo para pruebas, para no llenar de temporadas las de la demo.
+    email: (_cuentas!['prueba'] as Map)[clave] as String,
     password: _cuentas!['clave'] as String,
   );
   return cliente;
@@ -75,6 +76,8 @@ void main() {
         fin: _dia(60),
       );
       final temporada = await temporadas.crear(idLucia, datos);
+      // Se archiva siempre, aunque la prueba falle, para no ensuciar la lista activa.
+      addTearDown(() => temporadas.archivar(idLucia, temporada, true));
       final creada = await temporadas.leer(idLucia, temporada);
       expect(creada.cargo, 'responsable');
       expect(
@@ -88,7 +91,7 @@ void main() {
       await equipoLucia.crear(
         idLucia,
         temporada,
-        _cuentas!['capitana'] as String,
+        (_cuentas!['prueba'] as Map)['capitana'] as String,
         'capitan',
         codigoAna,
       );
@@ -118,7 +121,7 @@ void main() {
       await equipoLucia.crear(
         idLucia,
         temporada,
-        _cuentas!['jugador'] as String,
+        (_cuentas!['prueba'] as Map)['jugador'] as String,
         'jugador',
         codigoMarcos,
       );
@@ -240,9 +243,6 @@ void main() {
       await temporadas.archivar(idLucia, temporada, false);
       await agendaAna.eliminar(idAna, temporada, entrenamiento.id);
       expect(await siguiente(), EventoAgenda.revision);
-
-      // Se deja archivada para no ensuciar la lista activa de la demo.
-      await temporadas.archivar(idLucia, temporada, true);
     },
     skip: omitir,
     timeout: const Timeout(Duration(minutes: 2)),
