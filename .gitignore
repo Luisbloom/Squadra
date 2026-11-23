@@ -56,3 +56,6 @@ app.*.map.json
 # Supabase CLI
 supabase/.temp/
 /configuracion/cuentas_prueba.json
+
+# Maquetas y notas de diseño locales
+.taste-skill/
