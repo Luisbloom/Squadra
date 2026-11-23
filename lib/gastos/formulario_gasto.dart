@@ -165,6 +165,7 @@ class _FormularioGastoState extends State<FormularioGasto> {
       canPop: !_guardando,
       child: MarcoClub(
         color: TemaSquadra.colorGastos,
+        panel: true,
         titulo: _anterior == null ? 'Nuevo gasto' : 'Editar gasto',
         descripcion:
             'Importes en euros. Quien registra el gasto puede ser '

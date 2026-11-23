@@ -192,7 +192,12 @@ class MarcoClub extends StatelessWidget {
     this.color = TemaSquadra.accion,
     this.lado,
     this.encima,
+    this.panel = false,
   });
+
+  /// Se dibuja como panel lateral (portátil) u hoja que sube (móvil), para
+  /// abrirse con `abrirPanel` sobre la pantalla de la que viene.
+  final bool panel;
 
   final String titulo;
   final String? descripcion;
@@ -205,9 +210,81 @@ class MarcoClub extends StatelessWidget {
   /// Algo sobre la carpeta a todo el ancho, como unas pestañas.
   final Widget? encima;
 
+  Widget _panel(BuildContext context, bool amplio) {
+    final alto = MediaQuery.sizeOf(context).height;
+    return ColorSeccion(
+      color: color,
+      child: Align(
+        alignment: amplio ? Alignment.centerRight : Alignment.bottomCenter,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SizedBox(
+            width: amplio ? 480 : double.infinity,
+            height: amplio ? alto : alto * .9,
+            child: Material(
+              color: TemaSquadra.superficie,
+              elevation: 24,
+              shape: amplio
+                  ? const RoundedRectangleBorder()
+                  : const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(18),
+                      ),
+                    ),
+              clipBehavior: Clip.antiAlias,
+              child: SafeArea(
+                left: false,
+                child: HojaCuadriculada(
+                  color: color,
+                  relleno: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: TituloHoja(
+                                titulo,
+                                nota: descripcion,
+                                tamano: 28,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: etiquetaVolver,
+                            onPressed: alVolver,
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(0, 14, 8, 28),
+                          child: child,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    if (panel) return _panel(context, amplio);
     final hoja = CarpetaEntrenador(
       color: color,
       child: Column(

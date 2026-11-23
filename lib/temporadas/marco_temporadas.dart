@@ -27,6 +27,33 @@ Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
       ),
     );
 
+/// Abre [pantalla] como panel sobre la pantalla actual, que se sigue viendo
+/// detrás oscurecida: desde la derecha en portátil y desde abajo en móvil.
+/// [pantalla] debe usar `MarcoClub(panel: true)`.
+Future<T?> abrirPanel<T>(BuildContext context, Widget pantalla) {
+  final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+  return Navigator.of(context).push<T>(
+    PageRouteBuilder<T>(
+      opaque: false,
+      barrierColor: const Color(0xB8080A0D),
+      barrierLabel: 'Cerrar',
+      transitionDuration: duracionClub(context),
+      reverseTransitionDuration: duracionClub(context),
+      pageBuilder: (_, _, _) => pantalla,
+      transitionsBuilder: (_, animacion, _, child) => SlideTransition(
+        position:
+            Tween(
+              begin: amplio ? const Offset(1, 0) : const Offset(0, 1),
+              end: Offset.zero,
+            ).animate(
+              CurvedAnimation(parent: animacion, curve: Curves.easeOutCubic),
+            ),
+        child: child,
+      ),
+    ),
+  );
+}
+
 class ErrorLecturaTemporada extends StatelessWidget {
   const ErrorLecturaTemporada(
     this.mensaje, {

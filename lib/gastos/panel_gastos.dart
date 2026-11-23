@@ -68,7 +68,7 @@ class _PanelGastosState extends State<PanelGastos> {
       _ocupado = true;
       _aviso = null;
     });
-    final guardado = await abrirPantallaTemporada<Gasto>(
+    final guardado = await abrirPanel<Gasto>(
       context,
       FormularioGasto(
         cuenta: widget.cuenta,
