@@ -21,8 +21,14 @@ class MarcoTemporadas extends StatelessWidget {
     this.subtitulo,
     this.alPerfil,
     this.alVolver,
+    this.barraInferior,
+    this.accion,
   });
 
+  /// Acción de la barra superior cuando no se muestra «Mi perfil».
+  final Widget? accion;
+
+  final Widget? barraInferior;
   final String titulo;
   final String? subtitulo;
   final Widget child;
@@ -33,6 +39,7 @@ class MarcoTemporadas extends StatelessWidget {
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     return Scaffold(
+      bottomNavigationBar: barraInferior,
       body: SafeArea(
         child: SingleChildScrollView(
           padding: const EdgeInsets.fromLTRB(12, 0, 12, 40),
@@ -46,7 +53,7 @@ class MarcoTemporadas extends StatelessWidget {
                     alVolver: alVolver,
                     etiquetaVolver: 'Volver a mis temporadas',
                     accion: alPerfil == null
-                        ? null
+                        ? accion
                         : TextButton.icon(
                             onPressed: alPerfil,
                             style: TextButton.styleFrom(

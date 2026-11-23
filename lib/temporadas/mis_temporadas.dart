@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/formulario_invitacion.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/tema/marco_club.dart';
@@ -24,6 +25,7 @@ class MisTemporadas extends StatefulWidget {
     this.servicioSecciones,
     this.servicioEquipo,
     this.servicioAgenda,
+    this.servicioGastos,
   });
   final String usuarioId;
   final String correo;
@@ -33,6 +35,7 @@ class MisTemporadas extends StatefulWidget {
   final ServicioSecciones? servicioSecciones;
   final ServicioEquipo? servicioEquipo;
   final ServicioAgenda? servicioAgenda;
+  final ServicioGastos? servicioGastos;
 
   @override
   State<MisTemporadas> createState() => _MisTemporadasState();
@@ -93,6 +96,7 @@ class _MisTemporadasState extends State<MisTemporadas> {
           servicioSecciones: widget.servicioSecciones,
           servicioEquipo: widget.servicioEquipo,
           servicioAgenda: widget.servicioAgenda,
+          servicioGastos: widget.servicioGastos,
           incorporacion: unirse,
         ),
       );

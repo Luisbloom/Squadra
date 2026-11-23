@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:squadra/gastos/gasto.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
@@ -33,6 +35,25 @@ class _EquipoLectura implements ServicioEquipo {
     String cuenta,
     String temporada,
   ) async => [];
+  @override
+  dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);
+}
+
+class _GastosLectura implements ServicioGastos {
+  @override
+  Future<List<Gasto>> listar(String cuenta, String temporada) async => [
+    Gasto(
+      id: 'gasto',
+      autorId: 'otro',
+      pagadorId: 'otro',
+      concepto: 'Contenido de Gastos',
+      importe: 1000,
+      fecha: _datos.inicio,
+      categoria: CategoriaGasto.balones,
+      personalizado: false,
+      partes: const [(usuarioId: 'otro', importe: 1000)],
+    ),
+  ];
   @override
   dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);
 }
@@ -139,6 +160,7 @@ Future<void> _montar(
         servicio: servicio,
         servicioSecciones: servicio,
         servicioEquipo: _EquipoLectura(),
+        servicioGastos: _GastosLectura(),
         servicioAgenda: AgendaDePrueba([
           Actividad(
             id: 'actividad',

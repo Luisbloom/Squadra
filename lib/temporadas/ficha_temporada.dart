@@ -5,6 +5,8 @@ import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/panel_equipo.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/panel_gastos.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/formulario_temporada.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
@@ -22,6 +24,7 @@ class FichaTemporada extends StatefulWidget {
     this.servicioSecciones,
     this.servicioEquipo,
     this.servicioAgenda,
+    this.servicioGastos,
     this.incorporacion = false,
   });
   final String usuarioId;
@@ -31,6 +34,7 @@ class FichaTemporada extends StatefulWidget {
   final ServicioSecciones? servicioSecciones;
   final ServicioEquipo? servicioEquipo;
   final ServicioAgenda? servicioAgenda;
+  final ServicioGastos? servicioGastos;
   final bool incorporacion;
 
   @override
@@ -58,9 +62,13 @@ class _FichaTemporadaState extends State<FichaTemporada> {
     }
   }
 
+  // Sube con cada recarga para que los paneles vuelvan a leer sus datos.
+  int _version = 0;
+
   void _recargar() => setState(() {
     _aviso = null;
     _consulta = null;
+    _version++;
   });
 
   Future<void> _editar(Temporada temporada) async {
@@ -136,7 +144,27 @@ class _FichaTemporadaState extends State<FichaTemporada> {
       final cargando = respuesta.connectionState != ConnectionState.done;
       final temporada = cargando ? null : respuesta.data;
       final datos = temporada?.datos;
+      final estrecha = MediaQuery.sizeOf(context).width < 760;
       return MarcoTemporadas(
+        barraInferior: estrecha && temporada != null
+            ? NavigationBar(
+                selectedIndex: _seccion.index,
+                onDestinationSelected: (i) =>
+                    setState(() => _seccion = SeccionTemporada.values[i]),
+                destinations: [
+                  for (final seccion in SeccionTemporada.values)
+                    NavigationDestination(
+                      icon: Icon(seccion.icono),
+                      label: seccion.etiqueta,
+                    ),
+                ],
+              )
+            : null,
+        accion: IconButton(
+          onPressed: _gestionando || cargando ? null : _recargar,
+          tooltip: 'Actualizar ficha',
+          icon: const Icon(Icons.refresh),
+        ),
         titulo: datos?.nombre ?? 'Ficha de temporada',
         subtitulo: datos?.equipo,
         alVolver: () => Navigator.maybePop(context),
@@ -153,8 +181,8 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   Wrap(
-                    spacing: 24,
-                    runSpacing: 8,
+                    spacing: 16,
+                    runSpacing: 6,
                     children: [
                       _Dato(Icons.location_on_outlined, temporada.datos.sede),
                       _Dato(
@@ -167,8 +195,12 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                   if (temporada.datos.descripcion case final descripcion?
                       when descripcion.trim().isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 15),
-                      child: Text(descripcion),
+                      padding: const EdgeInsets.only(top: 10),
+                      child: Text(
+                        descripcion,
+                        style: Theme.of(context).textTheme.bodySmall
+                            ?.copyWith(fontSize: 14),
+                      ),
                     ),
                   if (temporada.archivada)
                     const Padding(
@@ -207,21 +239,17 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                                 : 'Archivar temporada',
                           ),
                         ),
-                      IconButton(
-                        onPressed: _gestionando ? null : _recargar,
-                        tooltip: 'Actualizar ficha',
-                        icon: const Icon(Icons.refresh),
-                      ),
                     ],
                   ),
                   if (_aviso != null)
                     Semantics(liveRegion: true, child: Text(_aviso!)),
-                  const Divider(height: 36),
+                  const SizedBox(height: 20),
                   SeccionesTemporada(
                     temporadaId: temporada.id,
                     alCaducar: widget.alCaducar,
                     servicio: widget.servicioSecciones,
                     inicial: _seccion,
+                    mostrarSelector: !estrecha,
                     alSeleccionar: (seccion) {
                       if (_seccion != seccion) {
                         setState(() => _seccion = seccion);
@@ -232,6 +260,20 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                       cuenta: widget.usuarioId,
                       temporada: temporada,
                       servicio: widget.servicioAgenda,
+                      alCaducar: widget.alCaducar,
+                      alActualizarFicha: _recargar,
+                    ),
+                    gastos: PanelGastos(
+                      key: ValueKey((
+                        'gastos',
+                        widget.usuarioId,
+                        temporada.id,
+                        _version,
+                      )),
+                      cuenta: widget.usuarioId,
+                      temporada: temporada,
+                      servicio: widget.servicioGastos,
+                      servicioEquipo: widget.servicioEquipo,
                       alCaducar: widget.alCaducar,
                       alActualizarFicha: _recargar,
                     ),
@@ -259,9 +301,14 @@ class _Dato extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icono, size: 18, color: TemaSquadra.icono),
-      const SizedBox(width: 8),
-      Flexible(child: Text(texto)),
+      Icon(icono, size: 16, color: TemaSquadra.icono),
+      const SizedBox(width: 6),
+      Flexible(
+        child: Text(
+          texto,
+          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 14),
+        ),
+      ),
     ],
   );
 }

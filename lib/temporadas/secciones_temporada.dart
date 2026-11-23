@@ -15,6 +15,8 @@ class SeccionesTemporada extends StatefulWidget {
     this.alSeleccionar,
     this.miembros,
     this.agenda,
+    this.gastos,
+    this.mostrarSelector = true,
   });
   final String temporadaId;
   final VoidCallback alCaducar;
@@ -23,6 +25,10 @@ class SeccionesTemporada extends StatefulWidget {
   final ValueChanged<SeccionTemporada>? alSeleccionar;
   final Widget? miembros;
   final Widget? agenda;
+  final Widget? gastos;
+
+  /// En pantallas estrechas la ficha muestra la barra inferior en su lugar.
+  final bool mostrarSelector;
 
   @override
   State<SeccionesTemporada> createState() => _SeccionesTemporadaState();
@@ -48,12 +54,16 @@ class _SeccionesTemporadaState extends State<SeccionesTemporada> {
         anterior.servicio != widget.servicio) {
       _cargando = false;
       _cargar(widget.inicial);
+    } else if (anterior.inicial != widget.inicial &&
+        widget.inicial != _seleccion) {
+      _cargar(widget.inicial);
     }
   }
 
   Widget? _panel(SeccionTemporada seccion) => switch (seccion) {
     SeccionTemporada.agenda => widget.agenda,
     SeccionTemporada.miembros => widget.miembros,
+    SeccionTemporada.gastos => widget.gastos,
     _ => null,
   };
 
@@ -105,20 +115,22 @@ class _SeccionesTemporadaState extends State<SeccionesTemporada> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Wrap(
-          spacing: 8,
-          runSpacing: 8,
-          children: [
-            for (final opcion in SeccionTemporada.values)
-              ChoiceChip(
-                label: Text(opcion.etiqueta),
-                avatar: Icon(opcion.icono, size: 18),
-                selected: seccion == opcion,
-                onSelected: (_) => _cargar(opcion),
-              ),
-          ],
-        ),
-        const SizedBox(height: 12),
+        if (widget.mostrarSelector) ...[
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              for (final opcion in SeccionTemporada.values)
+                ChoiceChip(
+                  label: Text(opcion.etiqueta),
+                  avatar: Icon(opcion.icono, size: 18),
+                  selected: seccion == opcion,
+                  onSelected: (_) => _cargar(opcion),
+                ),
+            ],
+          ),
+          const SizedBox(height: 16),
+        ],
         if (_panel(seccion) case final panel?)
           panel
         else ...[
