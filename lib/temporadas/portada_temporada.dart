@@ -183,10 +183,20 @@ class PartidoDeLaSemana extends StatelessWidget {
     required this.cita,
     required this.equipo,
     required this.alPulsar,
+    this.titulo,
+    this.subtitulo,
+    this.accion = 'Abrir agenda',
+    this.pie,
   });
   final Actividad? cita;
   final String equipo;
   final VoidCallback? alPulsar;
+
+  /// Para usar el bloque como portada de una temporada: su nombre, sus datos
+  /// y, debajo del marcador, sus cifras.
+  final String? titulo, subtitulo;
+  final String accion;
+  final Widget? pie;
 
   @override
   Widget build(BuildContext context) {
@@ -200,17 +210,22 @@ class PartidoDeLaSemana extends StatelessWidget {
           ).firstMatch(cita.titulo)?.group(1);
     return MosaicoPortada(
       color: TemaSquadra.colorAgenda,
-      titulo: cita?.categoria == CategoriaActividad.partido
-          ? 'Partido de la semana'
-          : 'Próxima cita',
-      subtitulo: cita == null
-          ? 'No hay nada en el calendario.'
-          : [
-              diaLargo(cita.fecha),
-              ?cita.pabellon,
-              if (cita.convocatoria case final c?) 'convocatoria $c',
-            ].join(' · '),
-      accion: alPulsar == null ? null : 'Abrir agenda',
+      titulo:
+          titulo ??
+          (cita?.categoria == CategoriaActividad.partido
+              ? 'Partido de la semana'
+              : 'Próxima cita'),
+      mayusculas: titulo == null,
+      subtitulo:
+          subtitulo ??
+          (cita == null
+              ? 'No hay nada en el calendario.'
+              : [
+                  diaLargo(cita.fecha),
+                  ?cita.pabellon,
+                  if (cita.convocatoria case final c?) 'convocatoria $c',
+                ].join(' · ')),
+      accion: alPulsar == null ? null : accion,
       alPulsar: alPulsar,
       fondo: Stack(
         fit: StackFit.expand,
@@ -230,82 +245,97 @@ class PartidoDeLaSemana extends StatelessWidget {
           ),
         ],
       ),
-      child: cita == null
-          ? const SizedBox.shrink()
-          : Align(
-              alignment: Alignment.centerLeft,
-              child: FittedBox(
-                child: Row(
-                  spacing: 16,
-                  children: [
-                    const EscudoEquipo(
-                      texto: 'SQ',
-                      fondo: TemaSquadra.colorAgenda,
-                      tinta: TemaSquadra.linea,
-                    ),
-                    Text(
-                      cita.inicio,
-                      style: const TextStyle(
-                        fontFamily: TemaSquadra.marcador,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 64,
-                        height: 1,
-                        color: TemaSquadra.linea,
-                      ),
-                    ),
-                    if (rival != null) ...[
-                      EscudoEquipo(
-                        texto: iniciales(rival),
-                        fondo: TemaSquadra.linea,
-                        tinta: TemaSquadra.pistaNoche,
-                      ),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            rival,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 20,
-                              color: TemaSquadra.linea,
-                            ),
-                          ),
-                          Text(
-                            cuentaAtras(cita.fecha, ahora),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF9CC6FF),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ] else
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            cita.titulo,
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 20,
-                              color: TemaSquadra.linea,
-                            ),
-                          ),
-                          Text(
-                            cuentaAtras(cita.fecha, ahora),
-                            style: const TextStyle(
-                              fontWeight: FontWeight.w700,
-                              color: Color(0xFF9CC6FF),
-                            ),
-                          ),
-                        ],
-                      ),
-                  ],
-                ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Expanded(child: _marcador(cita, rival, ahora)),
+          if (pie != null)
+            Flexible(
+              child: SingleChildScrollView(
+                physics: const NeverScrollableScrollPhysics(),
+                child: pie,
               ),
             ),
+        ],
+      ),
     );
   }
+
+  Widget _marcador(Actividad? cita, String? rival, DateTime ahora) =>
+      cita == null
+      ? const SizedBox.shrink()
+      : Align(
+          alignment: Alignment.centerLeft,
+          child: FittedBox(
+            child: Row(
+              spacing: 16,
+              children: [
+                const EscudoEquipo(
+                  texto: 'SQ',
+                  fondo: TemaSquadra.colorAgenda,
+                  tinta: TemaSquadra.linea,
+                ),
+                Text(
+                  cita.inicio,
+                  style: const TextStyle(
+                    fontFamily: TemaSquadra.marcador,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 64,
+                    height: 1,
+                    color: TemaSquadra.linea,
+                  ),
+                ),
+                if (rival != null) ...[
+                  EscudoEquipo(
+                    texto: iniciales(rival),
+                    fondo: TemaSquadra.linea,
+                    tinta: TemaSquadra.pistaNoche,
+                  ),
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        rival,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          color: TemaSquadra.linea,
+                        ),
+                      ),
+                      Text(
+                        cuentaAtras(cita.fecha, ahora),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF9CC6FF),
+                        ),
+                      ),
+                    ],
+                  ),
+                ] else
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        cita.titulo,
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          color: TemaSquadra.linea,
+                        ),
+                      ),
+                      Text(
+                        cuentaAtras(cita.fecha, ahora),
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFF9CC6FF),
+                        ),
+                      ),
+                    ],
+                  ),
+              ],
+            ),
+          ),
+        );
 }
 
 /// «SQ», «AL»: las iniciales de las palabras en mayúscula del nombre.

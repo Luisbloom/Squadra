@@ -1,7 +1,9 @@
+import 'package:squadra/gastos/reparto.dart';
+import 'package:squadra/balance/balance.dart';
+import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/temporadas/portada_temporada.dart';
 import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/agenda/tira_jornada.dart';
-import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -46,6 +48,7 @@ class MisTemporadas extends StatefulWidget {
 }
 
 class _MisTemporadasState extends State<MisTemporadas> {
+  final _archivadas = GlobalKey();
   late final _servicio = widget.servicio ?? TemporadasSupabase();
   Future<List<Temporada>>? _consulta;
   bool _abriendo = false;
@@ -118,7 +121,13 @@ class _MisTemporadasState extends State<MisTemporadas> {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _BarraClub(alPerfil: widget.alPerfil),
+            BarraSquadra(
+              accion: TextButton.icon(
+                onPressed: widget.alPerfil,
+                icon: const Icon(Icons.person_outline),
+                label: const Text('Mi perfil'),
+              ),
+            ),
             Expanded(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -144,177 +153,177 @@ class _MisTemporadasState extends State<MisTemporadas> {
 
   Widget _contenido(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    final nueva = MosaicoPortada(
-      color: TemaSquadra.accion,
-      tinta: TemaSquadra.sobreAccion,
-      titulo: 'Nueva temporada',
-      mayusculas: false,
-      subtitulo: 'Crea la liga o el torneo y invita al equipo.',
-      alPulsar: _abrir,
-      child: const SizedBox.shrink(),
-    );
-    final unirse = MosaicoPortada(
-      color: TemaSquadra.colorPlantilla,
-      titulo: 'Unirse con código',
-      mayusculas: false,
-      subtitulo: 'Entra en el equipo con la invitación que te pasaron.',
-      alPulsar: () => _abrir(unirse: true),
-      child: const SizedBox.shrink(),
-    );
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Row(
+    return FutureBuilder<List<Temporada>>(
+      future: _consulta ??= _listar(),
+      builder: (context, respuesta) {
+        final temporadas = respuesta.data ?? const <Temporada>[];
+        final activas = temporadas.where((t) => !t.archivada).toList();
+        final archivadas = temporadas.where((t) => t.archivada).toList();
+        final listo = respuesta.connectionState == ConnectionState.done;
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: Text('Mis temporadas', style: textos.headlineLarge),
-              ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.end,
+              spacing: 14,
+              children: [
+                Expanded(
+                  child: Wrap(
+                    spacing: 14,
+                    crossAxisAlignment: WrapCrossAlignment.end,
+                    children: [
+                      Semantics(
+                        header: true,
+                        child: Text(
+                          'Mis temporadas',
+                          style: textos.headlineLarge,
+                        ),
+                      ),
+                      if (listo && !respuesta.hasError)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: 6),
+                          child: Text(
+                            [
+                              activas.length == 1
+                                  ? '1 activa'
+                                  : '${activas.length} activas',
+                              if (archivadas.isNotEmpty)
+                                archivadas.length == 1
+                                    ? '1 archivada'
+                                    : '${archivadas.length} archivadas',
+                            ].join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(color: TemaSquadra.tenue),
+                          ),
+                        ),
+                    ],
+                  ),
+                ),
+                IconButton(
+                  onPressed: _recargar,
+                  tooltip: 'Actualizar temporadas',
+                  icon: const Icon(Icons.refresh),
+                ),
+              ],
             ),
-            IconButton(
-              onPressed: _recargar,
-              tooltip: 'Actualizar temporadas',
-              icon: const Icon(Icons.refresh),
-            ),
-          ],
-        ),
-        const SizedBox(height: 16),
-        FutureBuilder<List<Temporada>>(
-          future: _consulta ??= _listar(),
-          builder: (context, respuesta) {
-            if (respuesta.connectionState != ConnectionState.done) {
-              return const LinearProgressIndicator(
+            const SizedBox(height: 16),
+            if (!listo)
+              const LinearProgressIndicator(
                 semanticsLabel: 'Cargando temporadas',
-              );
-            }
-            if (respuesta.hasError) {
-              return ErrorLecturaTemporada(
+              )
+            else if (respuesta.hasError)
+              ErrorLecturaTemporada(
                 interpretarErrorTemporada(respuesta.error!).mensaje,
                 reintentar: _recargar,
-              );
-            }
-            final temporadas = respuesta.requireData;
-            final activas = temporadas.where((t) => !t.archivada).toList();
-            final archivadas = temporadas.where((t) => t.archivada).toList();
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                JornadaDelClub(
-                  key: ValueKey(activas.map((t) => t.id).join()),
-                  cuenta: widget.usuarioId,
-                  temporadas: activas,
-                  servicio: widget.servicioAgenda,
-                  alAbrir: (id) => _abrir(temporadaId: id),
-                  nueva: nueva,
-                  unirse: unirse,
-                ),
-                Semantics(
-                  header: true,
-                  child: Text('Activas', style: textos.headlineSmall),
-                ),
-                const SizedBox(height: 10),
-                if (activas.isEmpty)
-                  Text(
+              )
+            else ...[
+              if (activas.isEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 14),
+                  child: Text(
                     archivadas.isEmpty
                         ? 'Todavía no formas parte de ninguna temporada.'
                         : 'No tienes temporadas activas.',
-                  )
-                else
-                  _Tarjetas(
-                    temporadas: activas,
-                    alAbrir: (id) => _abrir(temporadaId: id),
                   ),
-                if (archivadas.isNotEmpty) ...[
-                  const SizedBox(height: 28),
-                  Semantics(
-                    header: true,
-                    child: Text('Archivadas', style: textos.headlineSmall),
-                  ),
-                  const SizedBox(height: 10),
-                  _Tarjetas(
-                    temporadas: archivadas,
-                    alAbrir: (id) => _abrir(temporadaId: id),
-                  ),
-                ],
+                ),
+              MenuTemporadas(
+                key: ValueKey(activas.map((t) => t.id).join()),
+                cuenta: widget.usuarioId,
+                activas: activas,
+                archivadas: archivadas,
+                servicioAgenda: widget.servicioAgenda,
+                servicioGastos: widget.servicioGastos,
+                servicioEquipo: widget.servicioEquipo,
+                alAbrir: (id) => _abrir(temporadaId: id),
+                alCrear: _abrir,
+                alUnirse: () => _abrir(unirse: true),
+                alArchivadas: () {
+                  if (_archivadas.currentContext case final c?) {
+                    Scrollable.ensureVisible(
+                      c,
+                      duration: duracionClub(context),
+                    );
+                  }
+                },
+              ),
+              if (archivadas.isNotEmpty) ...[
+                const SizedBox(height: 28),
+                Semantics(
+                  key: _archivadas,
+                  header: true,
+                  child: Text('Archivadas', style: textos.headlineSmall),
+                ),
+                const SizedBox(height: 10),
+                _Tarjetas(
+                  temporadas: archivadas,
+                  alAbrir: (id) => _abrir(temporadaId: id),
+                ),
               ],
-            );
-          },
-        ),
-      ],
+            ],
+          ],
+        );
+      },
     );
   }
 }
 
-/// Barra superior del club: la marca y el acceso al perfil.
-class _BarraClub extends StatelessWidget {
-  const _BarraClub({this.alPerfil});
-  final VoidCallback? alPerfil;
+/// Datos que acompañan al menú: las citas de todas las temporadas activas y
+/// las cifras de la temporada principal.
+typedef _DatosMenu = ({
+  List<CitaJornada> citas,
+  int? miembros,
+  int? gastado,
+  int? saldo,
+});
 
-  @override
-  Widget build(BuildContext context) => Container(
-    height: 60,
-    padding: const EdgeInsets.symmetric(horizontal: 16),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: TemaSquadra.regla)),
-    ),
-    child: Row(
-      spacing: 10,
-      children: [
-        const MarcaSquadra(color: TemaSquadra.linea),
-        const Expanded(
-          child: Text(
-            'SQUADRA',
-            style: TextStyle(
-              fontFamily: TemaSquadra.marcador,
-              fontWeight: FontWeight.w600,
-              fontSize: 28,
-              height: 1,
-            ),
-          ),
-        ),
-        if (alPerfil != null)
-          TextButton.icon(
-            onPressed: alPerfil,
-            icon: const Icon(Icons.person_outline),
-            label: const Text('Mi perfil'),
-          ),
-      ],
-    ),
-  );
-}
-
-/// Lo que viene en todas las temporadas activas: el partido de la semana
-/// junto a las acciones y, debajo, la tira de jornada con el resto de citas.
-class JornadaDelClub extends StatefulWidget {
-  const JornadaDelClub({
+/// El menú de Mis temporadas, como los modos de un juego: la temporada con la
+/// cita más cercana en grande, con su partido sobre la foto; el resto de
+/// temporadas en su color, y Nueva, Unirse y Archivadas como bloques del
+/// mismo menú. Debajo, lo que viene en todas.
+class MenuTemporadas extends StatefulWidget {
+  const MenuTemporadas({
     super.key,
     required this.cuenta,
-    required this.temporadas,
+    required this.activas,
+    required this.archivadas,
     required this.alAbrir,
-    required this.nueva,
-    required this.unirse,
-    this.servicio,
+    required this.alCrear,
+    required this.alUnirse,
+    required this.alArchivadas,
+    this.servicioAgenda,
+    this.servicioGastos,
+    this.servicioEquipo,
   });
 
   final String cuenta;
-  final List<Temporada> temporadas;
+  final List<Temporada> activas, archivadas;
   final ValueChanged<String> alAbrir;
-  final Widget nueva, unirse;
-  final ServicioAgenda? servicio;
+  final VoidCallback alCrear, alUnirse, alArchivadas;
+  final ServicioAgenda? servicioAgenda;
+  final ServicioGastos? servicioGastos;
+  final ServicioEquipo? servicioEquipo;
 
   @override
-  State<JornadaDelClub> createState() => _JornadaDelClubState();
+  State<MenuTemporadas> createState() => _MenuTemporadasState();
 }
 
-class _JornadaDelClubState extends State<JornadaDelClub> {
-  late final _citas = _leer();
+class _MenuTemporadasState extends State<MenuTemporadas> {
+  // Cada temporada secundaria con un color propio; el azul es de la principal
+  // y el morado, de Unirse.
+  static const _colores = [
+    TemaSquadra.colorBalance,
+    TemaSquadra.colorGastos,
+    TemaSquadra.colorDocumentos,
+  ];
 
-  Future<List<CitaJornada>> _leer() async {
-    if (widget.temporadas.isEmpty) return const [];
-    final servicio = widget.servicio ?? AgendaSupabase();
+  late final Future<_DatosMenu> _datos = _leer();
+
+  Future<List<CitaJornada>> _citas() async {
+    if (widget.activas.isEmpty) return const [];
+    final servicio = widget.servicioAgenda ?? AgendaSupabase();
     final listas = await Future.wait([
-      for (final t in widget.temporadas)
+      for (final t in widget.activas)
         servicio
             .listar(widget.cuenta, t.id)
             .then(
@@ -327,82 +336,313 @@ class _JornadaDelClubState extends State<JornadaDelClub> {
     return citasPendientes([for (final l in listas) ...l], DateTime.now());
   }
 
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<CitaJornada>>(
-    future: _citas,
-    builder: (context, respuesta) {
-      // La jornada acompaña a la lista; si falla, las acciones siguen ahí.
-      final citas = respuesta.data ?? const <CitaJornada>[];
-      final destacada = proximaActividad([
-        for (final c in citas) c.actividad,
-      ], DateTime.now());
-      final suya = citas.where((c) => c.actividad == destacada).firstOrNull;
-      final equipo = suya == null
-          ? ''
-          : widget.temporadas.firstWhere((t) => t.id == suya.id).datos.equipo;
-      final partido = PartidoDeLaSemana(
-        cita: destacada,
-        equipo: equipo,
-        alPulsar: suya == null ? null : () => widget.alAbrir(suya.id),
+  Future<_DatosMenu> _leer() async {
+    final citas = await _citas().catchError((_) => <CitaJornada>[]);
+    final principal = _principal(citas);
+    if (principal == null) {
+      return (citas: citas, miembros: null, gastado: null, saldo: null);
+    }
+    try {
+      final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
+        widget.cuenta,
+        principal.id,
+      )..ignore();
+      final gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+        widget.cuenta,
+        principal.id,
       );
+      final ids = [for (final m in await miembros) m.usuarioId];
+      final mio = calcularBalance(
+        gastos,
+        ids,
+      ).where((s) => s.usuarioId == widget.cuenta).firstOrNull;
+      return (
+        citas: citas,
+        miembros: ids.length,
+        gastado: gastos.fold(0, (s, g) => s + g.importe),
+        saldo: mio?.saldo,
+      );
+    } catch (_) {
+      // Las cifras acompañan; sin ellas el menú sigue siendo útil.
+      return (citas: citas, miembros: null, gastado: null, saldo: null);
+    }
+  }
+
+  /// La temporada con la cita más cercana o, si no hay citas, la primera.
+  Temporada? _principal(List<CitaJornada> citas) {
+    if (widget.activas.isEmpty) return null;
+    final primera = citas.firstOrNull;
+    return widget.activas.firstWhere(
+      (t) => t.id == primera?.id,
+      orElse: () => widget.activas.first,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<_DatosMenu>(
+    future: _datos,
+    builder: (context, respuesta) {
+      final datos = respuesta.data;
+      final citas = datos?.citas ?? const <CitaJornada>[];
+      final principal = _principal(citas);
       final textos = Theme.of(context).textTheme;
-      return Padding(
-        padding: const EdgeInsets.only(bottom: 28),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            LayoutBuilder(
-              builder: (context, limites) {
-                const hueco = 14.0;
-                if (limites.maxWidth >= 720) {
-                  return SizedBox(
-                    height: 300,
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: hueco,
-                      children: [
-                        Expanded(flex: 8, child: partido),
-                        Expanded(
-                          flex: 4,
-                          child: Column(
-                            spacing: hueco,
-                            children: [
-                              Expanded(child: widget.nueva),
-                              Expanded(child: widget.unirse),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  );
-                }
-                return Column(
-                  spacing: 12,
+      final bloques = <Widget>[
+        for (final (i, t)
+            in widget.activas.where((t) => t != principal).indexed)
+          _BloqueTemporada(
+            temporada: t,
+            color: _colores[i % _colores.length],
+            alPulsar: () => widget.alAbrir(t.id),
+          ),
+        MosaicoPortada(
+          color: TemaSquadra.accion,
+          tinta: TemaSquadra.sobreAccion,
+          titulo: 'Nueva temporada',
+          mayusculas: false,
+          subtitulo: 'Crea la liga o el torneo e invita al equipo.',
+          accion: 'Crear',
+          alPulsar: widget.alCrear,
+          child: const SizedBox.shrink(),
+        ),
+        MosaicoPortada(
+          color: TemaSquadra.colorPlantilla,
+          titulo: 'Unirse con código',
+          mayusculas: false,
+          subtitulo: 'Con la invitación que te pasaron.',
+          accion: 'Unirme',
+          alPulsar: widget.alUnirse,
+          child: const SizedBox.shrink(),
+        ),
+        if (widget.archivadas.isNotEmpty)
+          MosaicoPortada(
+            color: TemaSquadra.control,
+            titulo: 'Archivadas',
+            subtitulo: widget.archivadas.length == 1
+                ? '1 temporada · solo lectura'
+                : '${widget.archivadas.length} temporadas · solo lectura',
+            accion: 'Ver',
+            alPulsar: widget.alArchivadas,
+            child: const SizedBox.shrink(),
+          ),
+      ];
+      final grande = principal == null
+          ? null
+          : _BloquePrincipal(
+              temporada: principal,
+              cita: citas
+                  .where((c) => c.id == principal.id)
+                  .firstOrNull
+                  ?.actividad,
+              miembros: datos?.miembros,
+              gastado: datos?.gastado,
+              saldo: datos?.saldo,
+              alPulsar: () => widget.alAbrir(principal.id),
+            );
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          LayoutBuilder(
+            builder: (context, limites) {
+              const hueco = 14.0;
+              final amplio = limites.maxWidth >= 720;
+              final alto = amplio ? 190.0 : 108.0;
+              Widget rejilla(double ancho) {
+                // En móvil, una columna: los títulos caben enteros.
+                final columna = amplio ? (ancho - hueco) / 2 : ancho;
+                return Wrap(
+                  spacing: hueco,
+                  runSpacing: hueco,
                   children: [
-                    SizedBox(height: 260, child: partido),
-                    SizedBox(height: 104, child: widget.nueva),
-                    SizedBox(height: 104, child: widget.unirse),
+                    for (final b in bloques)
+                      SizedBox(width: columna, height: alto, child: b),
                   ],
                 );
-              },
+              }
+
+              if (!amplio || grande == null) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: hueco,
+                  children: [
+                    if (grande != null) SizedBox(height: 300, child: grande),
+                    rejilla(limites.maxWidth),
+                  ],
+                );
+              }
+              final filas = (bloques.length / 2).ceil().clamp(2, 99);
+              final ancho = (limites.maxWidth - hueco) * 7 / 12;
+              return SizedBox(
+                height: filas * alto + (filas - 1) * hueco,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: hueco,
+                  children: [
+                    Expanded(child: grande),
+                    SizedBox(width: ancho, child: rejilla(ancho)),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (citas.isNotEmpty) ...[
+            const SizedBox(height: 24),
+            Semantics(
+              header: true,
+              child: Text('Lo que viene', style: textos.headlineSmall),
             ),
-            if (citas.isNotEmpty) ...[
-              const SizedBox(height: 24),
-              Semantics(
-                header: true,
-                child: Text('Lo que viene', style: textos.headlineSmall),
-              ),
-              const SizedBox(height: 10),
-              TiraJornada(
-                citas: citas.take(10).toList(),
-                alPulsar: (c) => widget.alAbrir(c.id),
-              ),
-            ],
+            const SizedBox(height: 10),
+            TiraJornada(
+              citas: citas.take(10).toList(),
+              alPulsar: (c) => widget.alAbrir(c.id),
+            ),
           ],
-        ),
+        ],
       );
     },
   );
+}
+
+/// La temporada principal: su nombre sobre la foto, su próxima cita como un
+/// marcador y, al pie, sus cifras y tu saldo.
+class _BloquePrincipal extends StatelessWidget {
+  const _BloquePrincipal({
+    required this.temporada,
+    required this.cita,
+    required this.miembros,
+    required this.gastado,
+    required this.saldo,
+    required this.alPulsar,
+  });
+
+  final Temporada temporada;
+  final Actividad? cita;
+  final int? miembros, gastado, saldo;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final datos = temporada.datos;
+    final saldo = this.saldo;
+    return PartidoDeLaSemana(
+      cita: cita,
+      equipo: datos.equipo,
+      titulo: datos.nombre,
+      subtitulo: '${datos.equipo} · ${datos.sede}',
+      accion: 'Abrir',
+      alPulsar: alPulsar,
+      pie: Padding(
+        padding: const EdgeInsets.only(top: 6, right: 70),
+        child: Wrap(
+          spacing: 18,
+          runSpacing: 4,
+          crossAxisAlignment: WrapCrossAlignment.center,
+          children: [
+            PastillaSquadra(temporada.nombreCargo),
+            Text(
+              temporada.nombreRol,
+              style: const TextStyle(color: TemaSquadra.linea),
+            ),
+            if (miembros case final miembros?)
+              Text(
+                miembros == 1 ? '1 miembro' : '$miembros miembros',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: TemaSquadra.linea,
+                ),
+              ),
+            if (gastado case final g?)
+              Text(
+                '${euros(g)} gastados',
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: TemaSquadra.linea,
+                ),
+              ),
+            if (saldo != null)
+              Text(
+                saldo == 0
+                    ? 'Estás al día'
+                    : saldo < 0
+                    ? 'Debes ${euros(-saldo)}'
+                    : 'Te deben ${euros(saldo)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w700,
+                  color: saldo < 0
+                      ? TemaSquadra.negativo
+                      : TemaSquadra.destacado,
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Otra temporada activa, en su color, con lo que falta para que empiece.
+class _BloqueTemporada extends StatelessWidget {
+  const _BloqueTemporada({
+    required this.temporada,
+    required this.color,
+    required this.alPulsar,
+  });
+
+  final Temporada temporada;
+  final Color color;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final datos = temporada.datos;
+    final hoy = DateUtils.dateOnly(DateTime.now());
+    final faltan = DateUtils.dateOnly(datos.inicio).difference(hoy).inDays;
+    return MosaicoPortada(
+      color: color,
+      titulo: datos.nombre,
+      mayusculas: false,
+      subtitulo: '${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',
+      accion: 'Abrir',
+      alPulsar: alPulsar,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Flexible(
+            child: Wrap(
+              spacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                PastillaSquadra(temporada.nombreCargo),
+                Text(
+                  temporada.nombreRol,
+                  style: const TextStyle(color: TemaSquadra.linea),
+                ),
+              ],
+            ),
+          ),
+          const Spacer(),
+          Flexible(
+            flex: 3,
+            child: FittedBox(
+              child: Text(
+                faltan > 1
+                    ? 'EN $faltan DÍAS'
+                    : faltan == 1
+                    ? 'MAÑANA'
+                    : 'EN JUEGO',
+                style: const TextStyle(
+                  fontFamily: TemaSquadra.marcador,
+                  fontWeight: FontWeight.w600,
+                  fontSize: 44,
+                  height: 1,
+                  color: TemaSquadra.linea,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 class _Tarjetas extends StatelessWidget {
