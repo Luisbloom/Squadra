@@ -1,4 +1,4 @@
-import 'dart:ui' show ImageFilter;
+import 'dart:math';
 
 import 'package:flutter/material.dart';
 import 'package:squadra/tema/tema_squadra.dart';
@@ -9,239 +9,187 @@ Duration duracionClub(BuildContext context) =>
     ? Duration.zero
     : const Duration(milliseconds: 220);
 
-/// Superficie translúcida que limita el desenfoque al interior del panel.
-class VidrioClub extends StatelessWidget {
-  const VidrioClub({
-    super.key,
-    required this.child,
-    this.color,
-    this.radio = 16,
-  });
-
-  final Widget child;
-  final Color? color;
-  final double radio;
-  static final _desenfoque = ImageFilter.blur(sigmaX: 12, sigmaY: 12);
+/// Marca de Squadra: el pentágono central de un balón dentro de su contorno.
+class MarcaSquadra extends StatelessWidget {
+  const MarcaSquadra({super.key, this.tamano = 28});
+  final double tamano;
 
   @override
-  Widget build(BuildContext context) {
-    final esquinas = BorderRadius.circular(radio);
-    final contrasteAlto = MediaQuery.highContrastOf(context);
-    return ClipRRect(
-      borderRadius: esquinas,
-      child: BackdropFilter(
-        filter: _desenfoque,
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: contrasteAlto
-                ? TemaSquadra.noche
-                : color ?? const Color(0xB9101C36),
-            borderRadius: esquinas,
-            border: Border.all(
-              color: contrasteAlto
-                  ? TemaSquadra.plata
-                  : const Color(0x52E3EAFF),
-            ),
-          ),
-          child: child,
-        ),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: CustomPaint(
+      size: Size.square(tamano),
+      painter: const _PintorMarca(),
+    ),
+  );
 }
 
-/// Marco común de acceso y perfil, sobre la fotografía del partido.
+class _PintorMarca extends CustomPainter {
+  const _PintorMarca();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final escala = size.width / 28;
+    final centro = Offset(size.width / 2, size.height / 2);
+    canvas.drawCircle(
+      centro,
+      12.5 * escala,
+      Paint()
+        ..color = TemaSquadra.acento
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 2 * escala,
+    );
+    final pentagono = Path();
+    for (var i = 0; i < 5; i++) {
+      final angulo = -pi / 2 + i * 2 * pi / 5;
+      final punto = centro + Offset(cos(angulo), sin(angulo)) * 5.6 * escala;
+      i == 0
+          ? pentagono.moveTo(punto.dx, punto.dy)
+          : pentagono.lineTo(punto.dx, punto.dy);
+    }
+    canvas.drawPath(pentagono..close(), Paint()..color = TemaSquadra.acento);
+  }
+
+  @override
+  bool shouldRepaint(_PintorMarca oldDelegate) => false;
+}
+
+/// Marca y nombre, con el botón de volver cuando la pantalla lo necesita.
+class CabeceraSquadra extends StatelessWidget {
+  const CabeceraSquadra({
+    super.key,
+    this.alVolver,
+    this.etiquetaVolver = 'Volver',
+    this.accion,
+  });
+
+  final VoidCallback? alVolver;
+  final String etiquetaVolver;
+  final Widget? accion;
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 56,
+    child: Row(
+      children: [
+        if (alVolver != null)
+          IconButton(
+            tooltip: etiquetaVolver,
+            onPressed: alVolver,
+            icon: const Icon(Icons.arrow_back),
+          )
+        else
+          const SizedBox(width: 4),
+        const MarcaSquadra(),
+        const SizedBox(width: 10),
+        const Flexible(
+          child: Text(
+            'Squadra',
+            style: TextStyle(
+              fontSize: 18,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -.2,
+              color: TemaSquadra.tinta,
+            ),
+          ),
+        ),
+        const Spacer(),
+        ?accion,
+      ],
+    ),
+  );
+}
+
+/// Marco común de los formularios: cabecera, título y una columna legible.
 class MarcoClub extends StatelessWidget {
   const MarcoClub({
     super.key,
-    this.imagen = 'acceso',
     required this.titulo,
     required this.child,
     this.descripcion,
     this.alVolver,
-    this.etiquetaVolver = 'Volver al club',
+    this.etiquetaVolver = 'Volver',
   });
 
-  final String imagen;
   final String titulo;
   final String? descripcion;
   final Widget child;
   final VoidCallback? alVolver;
   final String etiquetaVolver;
-
-  @override
-  Widget build(BuildContext context) {
-    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final ancho = MediaQuery.sizeOf(context).width;
-    final amplio = ancho >= 780;
-    final margen = amplio ? (ancho * .065).clamp(42.0, 120.0) : 16.0;
-    return Scaffold(
-      body: Stack(
-        fit: StackFit.expand,
-        children: [
-          Image.asset(
-            'recursos/imagenes/$imagen.webp',
-            fit: BoxFit.cover,
-            alignment: amplio ? Alignment.center : const Alignment(.78, .2),
-            excludeFromSemantics: true,
-          ),
-          const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [
-                  Color(0x99091226),
-                  Color(0x180C1325),
-                  Color(0x80091021),
-                ],
-                stops: [0, .45, 1],
-              ),
-            ),
-          ),
-          SafeArea(
-            child: LayoutBuilder(
-              builder: (context, limites) {
-                final (arriba, abajo, aire) = switch ((teclado, amplio)) {
-                  (true, _) => (8.0, 12.0, 8.0),
-                  (false, true) => (28.0, 36.0, 32.0),
-                  (false, false) => (14.0, 20.0, 56.0),
-                };
-                return SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(margen, arriba, margen, abajo),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: (limites.maxHeight - arriba - abajo).clamp(
-                        0,
-                        double.infinity,
-                      ),
-                    ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _Cabecera(
-                          alVolver: alVolver,
-                          etiquetaVolver: etiquetaVolver,
-                        ),
-                        Padding(
-                          padding: EdgeInsets.only(top: aire),
-                          child: Align(
-                            alignment: amplio
-                                ? Alignment.centerLeft
-                                : Alignment.center,
-                            child: _Formulario(
-                              titulo: titulo,
-                              descripcion: descripcion,
-                              amplio: amplio,
-                              child: child,
-                            ),
-                          ),
-                        ),
-                        if (amplio) const SizedBox.shrink(),
-                      ],
-                    ),
-                  ),
-                );
-              },
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _Cabecera extends StatelessWidget {
-  const _Cabecera({required this.alVolver, required this.etiquetaVolver});
-
-  final VoidCallback? alVolver;
-  final String etiquetaVolver;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      if (alVolver != null) ...[
-        IconButton.filledTonal(
-          tooltip: etiquetaVolver,
-          onPressed: alVolver,
-          style: IconButton.styleFrom(
-            minimumSize: const Size.square(48),
-            backgroundColor: const Color(0xBD101C36),
-            foregroundColor: TemaSquadra.blanco,
-          ),
-          icon: const Icon(Icons.arrow_back),
-        ),
-        const SizedBox(width: 12),
-      ],
-      Image.asset(
-        'recursos/imagenes/escudo.png',
-        width: 36,
-        height: 42,
-        excludeFromSemantics: true,
-      ),
-      const SizedBox(width: 9),
-      Flexible(
-        child: Text('Squadra', style: Theme.of(context).textTheme.titleLarge),
-      ),
-    ],
-  );
-}
-
-class _Formulario extends StatelessWidget {
-  const _Formulario({
-    required this.titulo,
-    required this.descripcion,
-    required this.amplio,
-    required this.child,
-  });
-
-  final String titulo;
-  final String? descripcion;
-  final bool amplio;
-  final Widget child;
 
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    final duracion = duracionClub(context);
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 470),
-      child: VidrioClub(
-        child: Padding(
-          padding: EdgeInsets.all(amplio ? 32 : 20),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              TweenAnimationBuilder<double>(
-                key: ValueKey(titulo),
-                tween: Tween(
-                  begin: duracion == Duration.zero ? 1 : .65,
-                  end: 1,
-                ),
-                duration: duracion,
-                builder: (_, opacidad, texto) =>
-                    Opacity(opacity: opacidad, child: texto),
-                child: Semantics(
-                  header: true,
-                  child: Text(titulo, style: textos.headlineLarge),
-                ),
+    final amplio = MediaQuery.sizeOf(context).width >= 780;
+    return Scaffold(
+      body: SafeArea(
+        child: SingleChildScrollView(
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 480),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  CabeceraSquadra(
+                    alVolver: alVolver,
+                    etiquetaVolver: etiquetaVolver,
+                  ),
+                  SizedBox(height: amplio ? 48 : 24),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 4),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Semantics(
+                          header: true,
+                          child: Text(titulo, style: textos.headlineLarge),
+                        ),
+                        if (descripcion != null) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            descripcion!,
+                            style: textos.bodyMedium?.copyWith(
+                              color: TemaSquadra.tenue,
+                            ),
+                          ),
+                        ],
+                        const SizedBox(height: 24),
+                        child,
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              if (descripcion != null) ...[
-                const SizedBox(height: 8),
-                Text(
-                  descripcion!,
-                  style: textos.bodyMedium?.copyWith(color: TemaSquadra.plata),
-                ),
-              ],
-              const SizedBox(height: 24),
-              child,
-            ],
+            ),
           ),
         ),
       ),
     );
   }
+}
+
+/// Etiqueta pequeña junto a un valor: cargo, estado o aviso.
+class PastillaSquadra extends StatelessWidget {
+  const PastillaSquadra(this.texto, {super.key});
+  final String texto;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: TemaSquadra.acentoSuave,
+      borderRadius: BorderRadius.circular(11),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      child: Text(
+        texto,
+        style: const TextStyle(
+          fontSize: 12,
+          fontWeight: FontWeight.w600,
+          color: TemaSquadra.acentoTinta,
+        ),
+      ),
+    ),
+  );
 }

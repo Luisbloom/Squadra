@@ -60,12 +60,16 @@ flutter:
     enable-windows-desktop: false
     enable-linux-desktop: false
   fonts:
-    - family: Barlow Condensed
+    - family: DM Sans
       fonts:
-        - asset: recursos/fuentes/BarlowCondensed-ExtraBold.ttf
-          weight: 800
-  assets:
-    - recursos/imagenes/
+        - asset: recursos/fuentes/DMSans-Regular.ttf
+          weight: 400
+        - asset: recursos/fuentes/DMSans-Medium.ttf
+          weight: 500
+        - asset: recursos/fuentes/DMSans-SemiBold.ttf
+          weight: 600
+        - asset: recursos/fuentes/DMSans-Bold.ttf
+          weight: 700
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
