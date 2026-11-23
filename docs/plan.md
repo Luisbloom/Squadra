@@ -1,0 +1,58 @@
+# Plan · Squadra
+
+Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que manda sobre este plan. Replanificado el 23 de noviembre de 2026 tras revisar el trabajo anterior.
+
+## Punto de partida (23/11/2026)
+
+- Hechos por Codex y con tests: arranque, cuenta, temporadas, invitaciones y equipo, agenda (con suscripción Realtime ya escrita).
+- Se verificaron contra un PostgreSQL local, **no contra el proyecto Supabase real**. Auth, Realtime y Storage reales están sin probar.
+- El SQL se conserva: lectura por RLS, toda escritura por funciones `security definer` (`public.*` llama a `privado.*`), reparto con redondeo en `privado.guardar_gasto`, vista `saldos`, bucket privado `documentos-temporada` de 10 MB y Realtime sobre `temporadas.revision_agenda`. El esquema remoto coincide con `supabase/migrations/` y las cuatro migraciones constan en el historial.
+- Se quitó la portada de club de muestra (jugadores, jornada y clasificación inventados).
+- El diseño actual es genérico y se rehace en los módulos 2 y 3.
+
+## Módulos
+
+| Hecho | Módulo | Comprobación |
+| --- | --- | --- |
+| [ ] | 1. Auditoría y limpieza: quitar la portada, cerrar avisos de seguridad, historial de migraciones, recorrido real contra Supabase | Crear temporada, invitar, correo equivocado y correcto, cambiar cargo, archivar y reactivar, actividad, en Chrome y Android contra Supabase |
+| [ ] | 2. Dirección de diseño: maquetas de las pantallas clave en móvil y escritorio | Aprobación del usuario |
+| [ ] | 3. Tema y pantallas existentes con el nuevo diseño | Capturas a 390 y 1440 px, teclado abierto, texto al 200 %, tests al día |
+| [ ] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
+| [ ] | 5. Gastos y repartos (`lib/gastos/`) | 10 € → 3,34 / 3,33 / 3,33 y se conserva al reabrir; 20 € con 19,99 € rechazado sin registros parciales; filtros; doble envío |
+| [ ] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
+| [ ] | 7. Documentos privados (`lib/documentos/`) | PDF/JPEG/PNG ≤ 10 MB con progreso, reintento sin fichas rotas, descarga legítima y rechazo a cuenta ajena |
+| [ ] | 8. Entrega: semilla de demo, pruebas contra Supabase, README y guion de demo | Seguir el README desde cero |
+| [ ] | 9. Demo final con dos sesiones y revisión de diseño y código | Guion completo; elegir ampliación opcional |
+
+## Criterios de aceptación → módulo
+
+| Criterio | Módulo |
+| --- | --- |
+| Crear temporada y quedar como responsable | 1 |
+| Código emitido para otro correo rechazado y sigue disponible | 1 |
+| Aceptación doble simultánea → una membresía | 1, 8 |
+| Un editor añade actividad y otra sesión la ve | 4 |
+| Lector actualiza una actividad directamente contra Supabase → rechazado | 8 |
+| 10 € entre tres → 3,34 / 3,33 / 3,33 | 5 |
+| 20 € con reparto de 19,99 € → rechazado sin registros parciales | 5, 8 |
+| Ejemplo de 150 € con saldos +80 / −25 / −55 | 6 |
+| Cuenta ajena descarga un archivo → rechazado | 7, 8 |
+| Archivar con un formulario abierto → mensaje y agenda intacta | 4 |
+| Variante 4: la capitana cambia el pabellón y el jugador lo ve; 10 € entre tres jugadores se conserva al reabrir | 4, 5 |
+
+## Decisiones
+
+- Responsable = propietario. Entrenador y capitán = editores. Jugador = lector.
+- La agenda escucha `UPDATE` en su fila de `temporadas` (un disparador sube `revision_agenda` en cada alta, cambio o baja) y vuelve a consultar las actividades. Así Realtime respeta la RLS de `temporadas` sin publicar la tabla de actividades.
+- Escrituras solo por funciones de base de datos: validan rol, autoría, archivo y datos en la misma transacción.
+- Commits pequeños en español, uno o varios por módulo verificado.
+- La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
+- Las ampliaciones opcionales se eligen en el módulo 9.
+
+## Pendiente del usuario
+
+- Crear tres cuentas de prueba en Supabase Auth (o desactivar la confirmación de correo) y añadir las URL de redirección `squadra://auth/callback` y `http://localhost:5301/`.
+
+## Incidencias conocidas
+
+- `test/agenda/cliente_en_directo_test.dart` falla de forma intermitente en la suite completa (simula el servidor de Realtime). Se revisa en el módulo 4.
