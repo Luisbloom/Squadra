@@ -174,7 +174,15 @@ class MosaicoPortada extends StatelessWidget {
     this.accion,
     this.alPulsar,
     this.fondo,
+    this.tinta = TemaSquadra.linea,
+    this.mayusculas = true,
   });
+
+  /// Las secciones van en mayúsculas; un nombre propio, como lo escribió su autor.
+  final bool mayusculas;
+
+  /// Color del texto: claro sobre colores vivos, oscuro sobre el dorado.
+  final Color tinta;
 
   final Color color;
   final String titulo;
@@ -212,55 +220,59 @@ class MosaicoPortada extends StatelessWidget {
                   if (fondo != null) Positioned.fill(child: fondo!),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      // Todo es flexible: con letra muy grande cada pieza se
-                      // recorta dentro del bloque en lugar de desbordarlo.
-                      children: [
-                        Flexible(
-                          child: Text(
-                            titulo.toUpperCase(),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontFamily: TemaSquadra.marcador,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 32,
-                              height: .95,
-                              color: TemaSquadra.linea,
+                    // Cabecera y acción a su tamaño; el contenido ocupa el
+                    // resto. Con letra muy grande todo se recorta dentro.
+                    child: ClipRect(
+                      child: CustomMultiChildLayout(
+                        delegate: _RepartoMosaico(),
+                        children: [
+                          LayoutId(
+                            id: _Pieza.cabecera,
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  mayusculas ? titulo.toUpperCase() : titulo,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontFamily: TemaSquadra.marcador,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 32,
+                                    height: 1.05,
+                                    color: tinta,
+                                  ),
+                                ),
+                                if (subtitulo != null)
+                                  Text(
+                                    subtitulo!,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      color: tinta.withValues(alpha: .85),
+                                    ),
+                                  ),
+                              ],
                             ),
                           ),
-                        ),
-                        if (subtitulo != null)
-                          Flexible(
-                            child: Text(
-                              subtitulo!,
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                fontSize: 14,
-                                color: TemaSquadra.linea.withValues(alpha: .85),
-                              ),
-                            ),
-                          ),
-                        const SizedBox(height: 8),
-                        Expanded(flex: 4, child: ClipRect(child: child)),
-                        if (accion != null)
-                          Flexible(
-                            child: Align(
-                              alignment: Alignment.centerRight,
+                          LayoutId(id: _Pieza.contenido, child: child),
+                          if (accion != null)
+                            LayoutId(
+                              id: _Pieza.accion,
                               child: Text(
                                 '$accion ›',
                                 maxLines: 1,
-                                style: const TextStyle(
+                                style: TextStyle(
                                   fontWeight: FontWeight.w700,
                                   fontSize: 14,
-                                  color: TemaSquadra.linea,
+                                  color: tinta,
                                 ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ],
@@ -271,6 +283,46 @@ class MosaicoPortada extends StatelessWidget {
       ),
     );
   }
+}
+
+enum _Pieza { cabecera, contenido, accion }
+
+/// Coloca la cabecera arriba y la acción abajo a la derecha, cada una a su
+/// tamaño, y da al contenido el alto que queda entre ellas.
+class _RepartoMosaico extends MultiChildLayoutDelegate {
+  _RepartoMosaico();
+
+  @override
+  void performLayout(Size tamano) {
+    // Sin límite de alto: lo que no quepa lo recorta el ClipRect.
+    final suelto = BoxConstraints(maxWidth: tamano.width);
+    final cabecera = layoutChild(
+      _Pieza.cabecera,
+      BoxConstraints.tightFor(width: tamano.width),
+    );
+    positionChild(_Pieza.cabecera, Offset.zero);
+    var abajo = tamano.height;
+    if (hasChild(_Pieza.accion)) {
+      final accion = layoutChild(_Pieza.accion, suelto);
+      abajo -= accion.height;
+      positionChild(
+        _Pieza.accion,
+        Offset(tamano.width - accion.width, tamano.height - accion.height),
+      );
+    }
+    final arriba = cabecera.height + 8;
+    layoutChild(
+      _Pieza.contenido,
+      BoxConstraints.tightFor(
+        width: tamano.width,
+        height: (abajo - arriba).clamp(0, tamano.height),
+      ),
+    );
+    positionChild(_Pieza.contenido, Offset(0, arriba));
+  }
+
+  @override
+  bool shouldRelayout(_RepartoMosaico anterior) => false;
 }
 
 class _EsquinasCortadas extends CustomClipper<Path> {
