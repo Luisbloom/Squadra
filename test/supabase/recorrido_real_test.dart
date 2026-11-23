@@ -1,0 +1,250 @@
+// Recorrido contra el proyecto Supabase real con las cuentas de prueba.
+// Necesita configuracion/local.json y configuracion/cuentas_prueba.json (fuera del repositorio).
+// Ejecutar (PowerShell): $env:SQUADRA_SUPABASE='1'; flutter test test/supabase
+@TestOn('vm')
+library;
+
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/comun/identificador.dart';
+import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/temporadas/modelo_temporada.dart';
+import 'package:squadra/temporadas/servicio_temporadas.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+Map<String, dynamic>? _leer(String ruta) {
+  final archivo = File(ruta);
+  return archivo.existsSync() ? jsonDecode(archivo.readAsStringSync()) : null;
+}
+
+final _proyecto = _leer('configuracion/local.json');
+final _cuentas = _leer('configuracion/cuentas_prueba.json');
+
+Future<SupabaseClient> _entrar(String clave) async {
+  final cliente = SupabaseClient(
+    _proyecto!['SUPABASE_URL'] as String,
+    _proyecto!['SUPABASE_PUBLISHABLE_KEY'] as String,
+  );
+  await cliente.auth.signInWithPassword(
+    email: _cuentas![clave] as String,
+    password: _cuentas!['clave'] as String,
+  );
+  return cliente;
+}
+
+DateTime _dia(int desdeHoy) {
+  final hoy = DateTime.now();
+  return DateTime(hoy.year, hoy.month, hoy.day + desdeHoy);
+}
+
+void main() {
+  final omitir = Platform.environment['SQUADRA_SUPABASE'] != '1'
+      ? 'Prueba contra Supabase real: define SQUADRA_SUPABASE=1'
+      : _proyecto == null || _cuentas == null
+      ? 'Faltan configuracion/local.json o configuracion/cuentas_prueba.json'
+      : false;
+
+  test(
+    'recorrido de temporada, invitaciones, permisos y agenda en directo',
+    () async {
+      final lucia = await _entrar('responsable');
+      final ana = await _entrar('capitana');
+      final marcos = await _entrar('jugador');
+      addTearDown(() async {
+        for (final c in [lucia, ana, marcos]) {
+          await c.auth.signOut(scope: SignOutScope.local);
+          await c.dispose();
+        }
+      });
+      final idLucia = lucia.auth.currentUser!.id;
+      final idAna = ana.auth.currentUser!.id;
+      final idMarcos = marcos.auth.currentUser!.id;
+
+      // Lucía crea la temporada y queda como responsable.
+      final temporadas = TemporadasSupabase(cliente: lucia);
+      final datos = DatosTemporada(
+        nombre: 'Prueba automática ${DateTime.now().toIso8601String()}',
+        equipo: 'Squadra FS',
+        sede: 'Pabellón Municipal',
+        inicio: _dia(0),
+        fin: _dia(60),
+      );
+      final temporada = await temporadas.crear(idLucia, datos);
+      final creada = await temporadas.leer(idLucia, temporada);
+      expect(creada.cargo, 'responsable');
+      expect(
+        (await temporadas.listar(idLucia)).map((t) => t.id),
+        contains(temporada),
+      );
+
+      // Marcos usa el código emitido para Ana: se rechaza y sigue pendiente.
+      final equipoLucia = EquipoSupabase(cliente: lucia);
+      final codigoAna = nuevoIdentificador();
+      await equipoLucia.crear(
+        idLucia,
+        temporada,
+        _cuentas!['capitana'] as String,
+        'capitan',
+        codigoAna,
+      );
+      await expectLater(
+        EquipoSupabase(cliente: marcos).aceptar(idMarcos, codigoAna),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'La invitación pertenece a otra cuenta.',
+          ),
+        ),
+      );
+      expect(
+        (await equipoLucia.invitaciones(idLucia, temporada)).single.estado,
+        'pendiente',
+      );
+
+      // Ana acepta desde dos dispositivos casi a la vez: una sola membresía.
+      final ana2 = await _entrar('capitana');
+      addTearDown(ana2.dispose);
+      await Future.wait([
+        EquipoSupabase(cliente: ana).aceptar(idAna, codigoAna),
+        EquipoSupabase(cliente: ana2).aceptar(idAna, codigoAna),
+      ]);
+      final codigoMarcos = nuevoIdentificador();
+      await equipoLucia.crear(
+        idLucia,
+        temporada,
+        _cuentas!['jugador'] as String,
+        'jugador',
+        codigoMarcos,
+      );
+      await EquipoSupabase(cliente: marcos).aceptar(idMarcos, codigoMarcos);
+      final miembros = await equipoLucia.miembros(idLucia, temporada);
+      expect(miembros.where((m) => m.usuarioId == idAna), hasLength(1));
+      expect(
+        {for (final m in miembros) m.usuarioId: m.cargo},
+        {idLucia: 'responsable', idAna: 'capitan', idMarcos: 'jugador'},
+      );
+
+      // Lucía vigila la agenda mientras Ana crea y cambia el pabellón.
+      final eventos = StreamIterator(
+        AgendaSupabase(cliente: lucia).vigilar(idLucia, temporada),
+      );
+      addTearDown(eventos.cancel);
+      // El canal avisa al unirse y otra vez cuando la réplica está lista.
+      Future<EventoAgenda> siguiente() async {
+        do {
+          expect(
+            await eventos.moveNext().timeout(const Duration(seconds: 15)),
+            isTrue,
+          );
+        } while (eventos.current == EventoAgenda.conectada);
+        return eventos.current;
+      }
+
+      expect(
+        await eventos.moveNext().timeout(const Duration(seconds: 15)),
+        isTrue,
+      );
+      expect(eventos.current, EventoAgenda.conectada);
+      await Future<void>.delayed(const Duration(seconds: 2));
+      final agendaAna = AgendaSupabase(cliente: ana);
+      final entrenamiento = Actividad(
+        id: nuevoIdentificador(),
+        autorId: idAna,
+        titulo: 'Entrenamiento',
+        fecha: _dia(7),
+        inicio: '19:00',
+        categoria: CategoriaActividad.entrenamiento,
+        pabellon: 'Pabellón Municipal',
+      );
+      await agendaAna.guardar(idAna, temporada, entrenamiento, editar: false);
+      expect(await siguiente(), EventoAgenda.revision);
+      await agendaAna.guardar(
+        idAna,
+        temporada,
+        Actividad(
+          id: entrenamiento.id,
+          autorId: idAna,
+          titulo: entrenamiento.titulo,
+          fecha: entrenamiento.fecha,
+          inicio: entrenamiento.inicio,
+          categoria: entrenamiento.categoria,
+          pabellon: 'Polideportivo Norte',
+        ),
+        editar: true,
+      );
+      expect(await siguiente(), EventoAgenda.revision);
+      expect(
+        (await AgendaSupabase(
+          cliente: lucia,
+        ).listar(idLucia, temporada)).single.pabellon,
+        'Polideportivo Norte',
+      );
+
+      // Marcos, lector, intenta actualizar la actividad directamente.
+      await expectLater(
+        marcos
+            .from('actividades')
+            .update({'titulo': 'Cambiado'})
+            .eq('id', entrenamiento.id),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        AgendaSupabase(cliente: marcos)
+            .guardar(idMarcos, temporada, entrenamiento, editar: true),
+        throwsA(isA<PostgrestException>()),
+      );
+      expect(
+        (await AgendaSupabase(
+          cliente: marcos,
+        ).listar(idMarcos, temporada)).single.titulo,
+        'Entrenamiento',
+      );
+
+      // El cambio de cargo se aplica al siguiente intento de escritura.
+      await equipoLucia.cambiarCargo(idLucia, temporada, idAna, 'jugador');
+      await expectLater(
+        agendaAna.eliminar(idAna, temporada, entrenamiento.id),
+        throwsA(isA<PostgrestException>()),
+      );
+      await equipoLucia.cambiarCargo(idLucia, temporada, idAna, 'capitan');
+
+      // Recortar las fechas dejando fuera la actividad se rechaza.
+      await expectLater(
+        temporadas.editar(
+          idLucia,
+          temporada,
+          DatosTemporada(
+            nombre: datos.nombre,
+            equipo: datos.equipo,
+            sede: datos.sede,
+            inicio: datos.inicio,
+            fin: _dia(3),
+          ),
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+
+      // Archivada: lectura sí, escritura no; después se reactiva.
+      await temporadas.archivar(idLucia, temporada, true);
+      await expectLater(
+        agendaAna.eliminar(idAna, temporada, entrenamiento.id),
+        throwsA(isA<PostgrestException>()),
+      );
+      expect(await agendaAna.listar(idAna, temporada), hasLength(1));
+      await temporadas.archivar(idLucia, temporada, false);
+      await agendaAna.eliminar(idAna, temporada, entrenamiento.id);
+      expect(await siguiente(), EventoAgenda.revision);
+
+      // Se deja archivada para no ensuciar la lista activa de la demo.
+      await temporadas.archivar(idLucia, temporada, true);
+    },
+    skip: omitir,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+}
