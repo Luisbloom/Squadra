@@ -1,26 +1,42 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Estilo «accent ladder»: la frambuesa solo en marcas pequeñas y sus tintes
-/// pálidos en las áreas. Sin sombras ni degradados.
+/// Estilo «pista»: el suelo azul de una pista de fútbol sala, sus líneas
+/// blancas y la banda naranja. Anton para títulos y cifras; Barlow para texto.
 abstract final class TemaSquadra {
-  static const fondo = Color(0xFFFBF7F8);
-  static const superficie = Color(0xFFFFFFFF);
-  static const elevada = Color(0xFFF6F0F2);
-  static const borde = Color(0xFFEFE6E9);
-  static const regla = Color(0xFFF4EEF0);
-  static const control = Color(0xFFD9CDD1);
-  static const tinta = Color(0xFF1A1416);
-  static const tenue = Color(0xFF5F5458);
-  static const icono = Color(0xFF8A7D82);
-  static const acento = Color(0xFFB8336A);
-  static const acentoSuave = Color(0xFFFDF2F7);
-  static const acentoPista = Color(0xFFF8DBE8);
-  static const acentoTinta = Color(0xFF6B1D3E);
-  static const error = Color(0xFFA11D23);
-  static const errorSuave = Color(0xFFFFF7F6);
+  // La pista: cabeceras, acceso y botón principal.
+  static const pista = Color(0xFF1F4FD8);
+  static const pistaProfunda = Color(0xFF0E2A8A);
+  static const pistaNoche = Color(0xFF081A5C);
+  static const linea = Color(0xFFFFFFFF);
 
-  static const _fuente = 'DM Sans';
+  static const fondo = Color(0xFFF2F4FA);
+  static const superficie = Color(0xFFFFFFFF);
+  static const elevada = Color(0xFFE8ECF7);
+  static const borde = Color(0xFFDCE2F0);
+  static const regla = Color(0xFFEAEEF7);
+  static const control = Color(0xFFC3CCE0);
+  static const tinta = Color(0xFF0C1633);
+  static const tenue = Color(0xFF4A5675);
+  static const icono = Color(0xFF6D7898);
+
+  // La banda naranja: lo que hay que mirar (saldo, aviso, selección).
+  static const acento = Color(0xFFFF7A1A);
+  static const acentoSuave = Color(0xFFFFEEDF);
+  static const acentoPista = Color(0xFFFFD2B0);
+  static const acentoTinta = Color(0xFF8A3300);
+  static const error = Color(0xFFC0182A);
+  static const errorSuave = Color(0xFFFFF1F2);
+
+  static const degradadoPista = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [pista, pistaProfunda, pistaNoche],
+    stops: [0, .6, 1],
+  );
+
+  static const titular = 'Anton';
+  static const _fuente = 'Barlow';
 
   /// Fondo pálido y tinta de cada persona, estables para su identificador.
   static (Color, Color) tonoPersona(String id) {
@@ -49,8 +65,8 @@ abstract final class TemaSquadra {
     canvasColor: fondo,
     splashFactory: InkSparkle.splashFactory,
     colorScheme: const ColorScheme.light(
-      primary: tinta,
-      onPrimary: superficie,
+      primary: pista,
+      onPrimary: linea,
       primaryContainer: acentoSuave,
       onPrimaryContainer: acentoTinta,
       secondary: acento,
@@ -74,46 +90,54 @@ abstract final class TemaSquadra {
       outlineVariant: borde,
     ),
     textTheme: const TextTheme(
+      displaySmall: TextStyle(
+        fontFamily: titular,
+        fontSize: 44,
+        height: 1.02,
+        letterSpacing: .2,
+        color: tinta,
+      ),
       headlineLarge: TextStyle(
-        fontSize: 30,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -.6,
-        height: 1.1,
+        fontFamily: titular,
+        fontSize: 36,
+        height: 1.05,
+        letterSpacing: .2,
         color: tinta,
       ),
       headlineMedium: TextStyle(
-        fontSize: 26,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -.5,
-        height: 1.15,
+        fontFamily: titular,
+        fontSize: 30,
+        height: 1.08,
+        letterSpacing: .2,
         color: tinta,
       ),
       headlineSmall: TextStyle(
-        fontSize: 22,
-        fontWeight: FontWeight.w700,
-        letterSpacing: -.4,
+        fontFamily: titular,
+        fontSize: 24,
+        height: 1.1,
+        letterSpacing: .2,
         color: tinta,
       ),
       titleLarge: TextStyle(
-        fontSize: 18,
+        fontSize: 20,
         fontWeight: FontWeight.w700,
         color: tinta,
       ),
       titleMedium: TextStyle(
-        fontSize: 16,
+        fontSize: 17,
         fontWeight: FontWeight.w600,
         color: tinta,
       ),
       titleSmall: TextStyle(
-        fontSize: 14,
+        fontSize: 15,
         fontWeight: FontWeight.w600,
         color: tenue,
       ),
-      bodyLarge: TextStyle(fontSize: 16, height: 1.45, color: tinta),
-      bodyMedium: TextStyle(fontSize: 15, height: 1.45, color: tinta),
-      bodySmall: TextStyle(fontSize: 13, height: 1.4, color: tenue),
-      labelLarge: TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
-      labelMedium: TextStyle(fontSize: 13, color: tenue),
+      bodyLarge: TextStyle(fontSize: 17, height: 1.45, color: tinta),
+      bodyMedium: TextStyle(fontSize: 16, height: 1.45, color: tinta),
+      bodySmall: TextStyle(fontSize: 14, height: 1.4, color: tenue),
+      labelLarge: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
+      labelMedium: TextStyle(fontSize: 14, color: tenue),
     ),
     appBarTheme: const AppBarTheme(
       backgroundColor: fondo,
@@ -151,7 +175,7 @@ abstract final class TemaSquadra {
       border: _contorno,
       enabledBorder: _contorno,
       focusedBorder: _contorno.copyWith(
-        borderSide: const BorderSide(color: tinta, width: 1.5),
+        borderSide: const BorderSide(color: pista, width: 2),
       ),
       errorBorder: _contorno.copyWith(
         borderSide: const BorderSide(color: error),
@@ -162,8 +186,8 @@ abstract final class TemaSquadra {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: tinta,
-        foregroundColor: superficie,
+        backgroundColor: pista,
+        foregroundColor: linea,
         disabledBackgroundColor: control,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -192,7 +216,7 @@ abstract final class TemaSquadra {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: acento,
+        foregroundColor: pista,
         minimumSize: const Size(48, 48),
         shape: _forma,
         textStyle: const TextStyle(
@@ -300,7 +324,7 @@ abstract final class TemaSquadra {
     timePickerTheme: const TimePickerThemeData(backgroundColor: superficie),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (estados) => estados.contains(WidgetState.selected) ? acento : null,
+        (estados) => estados.contains(WidgetState.selected) ? pista : null,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
     ),

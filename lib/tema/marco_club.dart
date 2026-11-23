@@ -1,30 +1,37 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
+import 'package:squadra/tema/pista.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 Duration duracionClub(BuildContext context) =>
     MediaQuery.disableAnimationsOf(context) ||
         MediaQuery.accessibleNavigationOf(context)
     ? Duration.zero
-    : const Duration(milliseconds: 220);
+    : const Duration(milliseconds: 260);
+
+/// A partir de este ancho la app se organiza como en un portátil.
+const anchoAmplio = 900.0;
 
 /// Marca de Squadra: el pentágono central de un balón dentro de su contorno.
 class MarcaSquadra extends StatelessWidget {
-  const MarcaSquadra({super.key, this.tamano = 28});
+  const MarcaSquadra({
+    super.key,
+    this.tamano = 30,
+    this.color = TemaSquadra.acento,
+  });
   final double tamano;
+  final Color color;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(
-      size: Size.square(tamano),
-      painter: const _PintorMarca(),
-    ),
+    child: CustomPaint(size: Size.square(tamano), painter: _PintorMarca(color)),
   );
 }
 
 class _PintorMarca extends CustomPainter {
-  const _PintorMarca();
+  const _PintorMarca(this.color);
+  final Color color;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -34,72 +41,89 @@ class _PintorMarca extends CustomPainter {
       centro,
       12.5 * escala,
       Paint()
-        ..color = TemaSquadra.acento
+        ..color = color
         ..style = PaintingStyle.stroke
-        ..strokeWidth = 2 * escala,
+        ..strokeWidth = 2.2 * escala,
     );
     final pentagono = Path();
     for (var i = 0; i < 5; i++) {
       final angulo = -pi / 2 + i * 2 * pi / 5;
-      final punto = centro + Offset(cos(angulo), sin(angulo)) * 5.6 * escala;
+      final punto = centro + Offset(cos(angulo), sin(angulo)) * 5.8 * escala;
       i == 0
           ? pentagono.moveTo(punto.dx, punto.dy)
           : pentagono.lineTo(punto.dx, punto.dy);
     }
-    canvas.drawPath(pentagono..close(), Paint()..color = TemaSquadra.acento);
+    canvas.drawPath(pentagono..close(), Paint()..color = color);
   }
 
   @override
-  bool shouldRepaint(_PintorMarca oldDelegate) => false;
+  bool shouldRepaint(_PintorMarca anterior) => anterior.color != color;
 }
 
 /// Marca y nombre, con el botón de volver cuando la pantalla lo necesita.
+/// [sobrePista] usa blanco para leerse sobre el azul de la pista.
 class CabeceraSquadra extends StatelessWidget {
   const CabeceraSquadra({
     super.key,
     this.alVolver,
     this.etiquetaVolver = 'Volver',
     this.accion,
+    this.sobrePista = true,
   });
 
   final VoidCallback? alVolver;
   final String etiquetaVolver;
   final Widget? accion;
+  final bool sobrePista;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: 56,
-    child: Row(
-      children: [
-        if (alVolver != null)
-          IconButton(
-            tooltip: etiquetaVolver,
-            onPressed: alVolver,
-            icon: const Icon(Icons.arrow_back),
-          )
-        else
-          const SizedBox(width: 4),
-        const MarcaSquadra(),
-        const SizedBox(width: 10),
-        const Flexible(
-          child: Text(
-            'Squadra',
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.w700,
-              letterSpacing: -.2,
-              color: TemaSquadra.tinta,
-            ),
-          ),
+  Widget build(BuildContext context) {
+    final color = sobrePista ? TemaSquadra.linea : TemaSquadra.tinta;
+    return IconButtonTheme(
+      data: IconButtonThemeData(
+        style: IconButton.styleFrom(
+          foregroundColor: color,
+          minimumSize: const Size.square(44),
         ),
-        const Spacer(),
-        ?accion,
-      ],
-    ),
-  );
+      ),
+      child: SizedBox(
+        height: 56,
+        child: Row(
+          children: [
+            if (alVolver != null)
+              IconButton(
+                tooltip: etiquetaVolver,
+                onPressed: alVolver,
+                icon: const Icon(Icons.arrow_back),
+              )
+            else
+              const SizedBox(width: 4),
+            MarcaSquadra(
+              color: sobrePista ? TemaSquadra.linea : TemaSquadra.acento,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                'Squadra',
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontFamily: TemaSquadra.titular,
+                  fontSize: 24,
+                  letterSpacing: .4,
+                  color: color,
+                ),
+              ),
+            ),
+            ?accion,
+          ],
+        ),
+      ),
+    );
+  }
 }
 
-/// Marco común de los formularios: cabecera, título y una columna legible.
+/// Marco común del acceso y los formularios. En portátil, la pista a la
+/// izquierda y el formulario a la derecha; en móvil, la pista arriba.
 class MarcoClub extends StatelessWidget {
   const MarcoClub({
     super.key,
@@ -119,50 +143,125 @@ class MarcoClub extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    final amplio = MediaQuery.sizeOf(context).width >= 780;
-    return Scaffold(
-      body: SafeArea(
-        child: SingleChildScrollView(
-          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 24),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 480),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  CabeceraSquadra(
-                    alVolver: alVolver,
-                    etiquetaVolver: etiquetaVolver,
-                  ),
-                  SizedBox(height: amplio ? 48 : 24),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
+    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
+    final cabecera = CabeceraSquadra(
+      alVolver: alVolver,
+      etiquetaVolver: etiquetaVolver,
+    );
+    final titular = Semantics(
+      header: true,
+      child: Text(
+        titulo,
+        style: (amplio ? textos.displaySmall : textos.headlineLarge)?.copyWith(
+          color: TemaSquadra.linea,
+          fontSize: amplio ? 64 : null,
+        ),
+      ),
+    );
+    final subtitulo = descripcion == null
+        ? null
+        : Text(
+            descripcion!,
+            style: textos.bodyLarge?.copyWith(
+              color: TemaSquadra.linea.withValues(alpha: .86),
+            ),
+          );
+    final formulario = Padding(
+      padding: EdgeInsets.fromLTRB(20, amplio ? 48 : 24, 20, 32),
+      child: Center(
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 460),
+          child: child,
+        ),
+      ),
+    );
+
+    if (amplio) {
+      return Scaffold(
+        body: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              flex: 5,
+              child: FondoPista(
+                child: SafeArea(
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(28, 12, 48, 48),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Semantics(
-                          header: true,
-                          child: Text(titulo, style: textos.headlineLarge),
-                        ),
-                        if (descripcion != null) ...[
-                          const SizedBox(height: 8),
-                          Text(
-                            descripcion!,
-                            style: textos.bodyMedium?.copyWith(
-                              color: TemaSquadra.tenue,
-                            ),
+                        cabecera,
+                        const Spacer(),
+                        titular,
+                        if (subtitulo != null) ...[
+                          const SizedBox(height: 12),
+                          ConstrainedBox(
+                            constraints: const BoxConstraints(maxWidth: 520),
+                            child: subtitulo,
                           ),
                         ],
-                        const SizedBox(height: 24),
-                        child,
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+            Expanded(
+              flex: 4,
+              child: SafeArea(
+                child: LayoutBuilder(
+                  builder: (context, limites) => SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(minHeight: limites.maxHeight),
+                      child: Center(child: formulario),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return Scaffold(
+      body: SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            FondoPista(
+              child: SafeArea(
+                bottom: false,
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(12, 0, 20, teclado ? 16 : 28),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      cabecera,
+                      // Con el teclado cerrado la pista gana presencia.
+                      SizedBox(
+                        height: teclado
+                            ? 4
+                            : max(28, MediaQuery.sizeOf(context).height * .14),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.only(left: 8),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          spacing: 8,
+                          children: [titular, ?subtitulo],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            SafeArea(top: false, child: formulario),
+          ],
         ),
       ),
     );
@@ -178,15 +277,15 @@ class PastillaSquadra extends StatelessWidget {
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
       color: TemaSquadra.acentoSuave,
-      borderRadius: BorderRadius.circular(11),
+      borderRadius: BorderRadius.circular(12),
     ),
     child: Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
       child: Text(
         texto,
         style: const TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.w600,
+          fontSize: 13,
+          fontWeight: FontWeight.w700,
           color: TemaSquadra.acentoTinta,
         ),
       ),

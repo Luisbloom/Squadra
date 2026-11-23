@@ -210,10 +210,13 @@ Future<void> _escribir(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(() async {
-    final fuente = FontLoader('DM Sans')
-      ..addFont(rootBundle.load('recursos/fuentes/DMSans-Regular.ttf'))
-      ..addFont(rootBundle.load('recursos/fuentes/DMSans-Bold.ttf'));
-    await fuente.load();
+    await (FontLoader('Barlow')
+          ..addFont(rootBundle.load('recursos/fuentes/Barlow-Regular.ttf'))
+          ..addFont(rootBundle.load('recursos/fuentes/Barlow-Bold.ttf')))
+        .load();
+    await (FontLoader(
+      'Anton',
+    )..addFont(rootBundle.load('recursos/fuentes/Anton-Regular.ttf'))).load();
   });
   testWidgets(
     'crea desde vacío con teclado, valida ambos días y evita dos envíos',
@@ -287,7 +290,15 @@ void main() {
       expect(find.text('Archivada · Solo lectura'), findsOneWidget);
       for (final seccion in SeccionTemporada.values) {
         await _pulsar(tester, find.text(seccion.etiqueta));
-        expect(find.text('Contenido de ${seccion.etiqueta}'), findsOneWidget);
+        // Balance no lista filas: calcula los saldos a partir de los gastos.
+        expect(
+          find.text(
+            seccion == SeccionTemporada.balance
+                ? 'Saldo por persona'
+                : 'Contenido de ${seccion.etiqueta}',
+          ),
+          findsOneWidget,
+        );
       }
       await _pulsar(tester, find.byTooltip('Volver a mis temporadas'));
       expect(find.text('Archivadas'), findsOneWidget);

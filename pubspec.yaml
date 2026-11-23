@@ -60,15 +60,18 @@ flutter:
     enable-windows-desktop: false
     enable-linux-desktop: false
   fonts:
-    - family: DM Sans
+    - family: Anton
       fonts:
-        - asset: recursos/fuentes/DMSans-Regular.ttf
+        - asset: recursos/fuentes/Anton-Regular.ttf
+    - family: Barlow
+      fonts:
+        - asset: recursos/fuentes/Barlow-Regular.ttf
           weight: 400
-        - asset: recursos/fuentes/DMSans-Medium.ttf
+        - asset: recursos/fuentes/Barlow-Medium.ttf
           weight: 500
-        - asset: recursos/fuentes/DMSans-SemiBold.ttf
+        - asset: recursos/fuentes/Barlow-SemiBold.ttf
           weight: 600
-        - asset: recursos/fuentes/DMSans-Bold.ttf
+        - asset: recursos/fuentes/Barlow-Bold.ttf
           weight: 700
 
   # The following line ensures that the Material Icons font is
