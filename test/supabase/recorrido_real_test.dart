@@ -13,6 +13,8 @@ import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/gasto.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -216,6 +218,89 @@ void main() {
         throwsA(isA<PostgrestException>()),
       );
       await equipoLucia.cambiarCargo(idLucia, temporada, idAna, 'capitan');
+
+      // Gastos: 10 € a partes iguales entre los tres, en orden de selección.
+      final gastosLucia = GastosSupabase(cliente: lucia);
+      Gasto gasto(
+        String id,
+        int importe,
+        List<String> personas, {
+        List<int>? partes,
+      }) => Gasto(
+        id: id,
+        autorId: idLucia,
+        pagadorId: idLucia,
+        concepto: 'Balones',
+        importe: importe,
+        fecha: _dia(1),
+        categoria: CategoriaGasto.balones,
+        personalizado: partes != null,
+        partes: [
+          for (final (i, p) in personas.indexed)
+            (usuarioId: p, importe: partes?[i] ?? 0),
+        ],
+      );
+      final balones = nuevoIdentificador();
+      await gastosLucia.guardar(
+        idLucia,
+        temporada,
+        gasto(balones, 1000, [idMarcos, idAna, idLucia]),
+        editar: false,
+      );
+      final leidos = await GastosSupabase(cliente: marcos)
+          .listar(idMarcos, temporada);
+      expect(leidos.single.partes, [
+        (usuarioId: idMarcos, importe: 334),
+        (usuarioId: idAna, importe: 333),
+        (usuarioId: idLucia, importe: 333),
+      ]);
+
+      // 20 € con un reparto de 19,99 €: rechazado y sin registros parciales.
+      await expectLater(
+        gastosLucia.guardar(
+          idLucia,
+          temporada,
+          gasto(
+            nuevoIdentificador(),
+            2000,
+            [idAna, idLucia],
+            partes: [1000, 999],
+          ),
+          editar: false,
+        ),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'Los importes del reparto deben sumar exactamente el total.',
+          ),
+        ),
+      );
+      // Tampoco al editar: el gasto conserva su reparto anterior.
+      await expectLater(
+        gastosLucia.guardar(
+          idLucia,
+          temporada,
+          gasto(balones, 2000, [idAna, idLucia], partes: [1000, 999]),
+          editar: true,
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+      final despues = await gastosLucia.listar(idLucia, temporada);
+      expect(despues, hasLength(1));
+      expect(despues.single.importe, 1000);
+      expect(despues.single.partes.map((p) => p.importe), [334, 333, 333]);
+
+      // El jugador puede leer el gasto pero no escribirlo.
+      await expectLater(
+        GastosSupabase(cliente: marcos).eliminar(idMarcos, temporada, balones),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        marcos.from('repartos').delete().eq('gasto_id', balones),
+        throwsA(isA<PostgrestException>()),
+      );
+      expect(await gastosLucia.listar(idLucia, temporada), hasLength(1));
 
       // Recortar las fechas dejando fuera la actividad se rechaza.
       await expectLater(

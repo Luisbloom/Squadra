@@ -47,6 +47,20 @@ from demo_cuentas, lateral (values
         'Calle del Deporte 4', '20:00', null, null)
 ) as a(autor, titulo, fecha, inicio, fin, categoria, pabellon, direccion, convocatoria, notas, equipamiento);
 
+-- Gastos del ejemplo del enunciado: total 150 €, saldos Ana +80, Marcos −25, Lucía −55.
+insert into public.gastos (id, temporada_id, autor_id, pagador_id, concepto, importe_centimos, fecha, categoria, modalidad)
+select 'd0000000-0000-4000-8000-0000000000a1'::uuid, 'd0000000-0000-4000-8000-000000000001'::uuid, ana, ana,
+    'Alquiler de pista de noviembre', 12000, '2026-11-02'::date, 'alquiler_pista', 'iguales' from demo_cuentas
+union all
+select 'd0000000-0000-4000-8000-0000000000a2', 'd0000000-0000-4000-8000-000000000001', lucia, marcos,
+    'Gasolina a Getafe', 3000, '2026-11-28', 'transporte', 'iguales' from demo_cuentas;
+insert into public.repartos (temporada_id, gasto_id, usuario_id, orden, importe_centimos)
+select 'd0000000-0000-4000-8000-000000000001'::uuid, 'd0000000-0000-4000-8000-0000000000a1'::uuid, ana, 1, 4000 from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a1', marcos, 2, 4000 from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a1', lucia, 3, 4000 from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a2', marcos, 1, 1500 from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a2', lucia, 2, 1500 from demo_cuentas;
+
 -- Temporada privada de Ana, en la que no participa nadie más.
 insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fecha_fin)
 values ('d0000000-0000-4000-8000-000000000002', 'Torneo de Navidad', 'Squadra FS',
