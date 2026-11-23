@@ -14,7 +14,7 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 
 | Hecho | Módulo | Comprobación |
 | --- | --- | --- |
-| [ ] | 1. Auditoría y limpieza: quitar la portada, cerrar avisos de seguridad, historial de migraciones, recorrido real contra Supabase | Crear temporada, invitar, correo equivocado y correcto, cambiar cargo, archivar y reactivar, actividad, en Chrome y Android contra Supabase |
+| [x] | 1. Auditoría y limpieza: quitar la portada, cerrar avisos de seguridad, historial de migraciones, recorrido real contra Supabase | Crear temporada, invitar, correo equivocado y correcto, cambiar cargo, archivar y reactivar, actividad, en Chrome y Android contra Supabase |
 | [ ] | 2. Dirección de diseño: maquetas de las pantallas clave en móvil y escritorio | Aprobación del usuario |
 | [ ] | 3. Tema y pantallas existentes con el nuevo diseño | Capturas a 390 y 1440 px, teclado abierto, texto al 200 %, tests al día |
 | [ ] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
@@ -49,10 +49,16 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - Las ampliaciones opcionales se eligen en el módulo 9.
 
+## Cuentas de prueba
+
+`supabase/demo/cuentas.sql` crea, con el correo ya confirmado: `lucia@squadra.test` (responsable), `ana@squadra.test` (capitana), `marcos@squadra.test` (jugador) y `nora@squadra.test` (ajena). La contraseña está en `configuracion/cuentas_prueba.json`, fuera del repositorio.
+
+## Verificación del módulo 1
+
+`test/supabase/recorrido_real_test.dart` usa los servicios de la app contra el proyecto real (se activa con `SQUADRA_SUPABASE=1`). Pasa: crear temporada como responsable; código de Ana rechazado para Marcos y aún pendiente; aceptación simultánea de Ana con una sola membresía; Lucía recibe por Realtime el alta y el cambio de pabellón de Ana; actualización directa de Marcos rechazada sin cambiar la actividad; cambio de cargo aplicado en la siguiente escritura; recorte de fechas rechazado; temporada archivada legible y sin escritura; reactivación.
+
+`test/agenda/cliente_en_directo_test.dart` fallaba de vez en cuando porque su servidor falso respondía después de cerrar el socket. Corregido en el propio test.
+
 ## Pendiente del usuario
 
-- Crear tres cuentas de prueba en Supabase Auth (o desactivar la confirmación de correo) y añadir las URL de redirección `squadra://auth/callback` y `http://localhost:5301/`.
-
-## Incidencias conocidas
-
-- `test/agenda/cliente_en_directo_test.dart` falla de forma intermitente en la suite completa (simula el servidor de Realtime). Se revisa en el módulo 4.
+- Añadir en Supabase → Authentication → URL Configuration las direcciones `squadra://auth/callback` y `http://localhost:5301/` (solo afecta al enlace de recuperación de contraseña): https://supabase.com/dashboard/project/yjajovrwnpobcwxffhsz/auth/url-configuration
