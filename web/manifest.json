@@ -1,12 +1,12 @@
 {
-    "name": "squadra",
-    "short_name": "squadra",
+    "name": "Squadra",
+    "short_name": "Squadra",
+    "lang": "es",
     "start_url": ".",
     "display": "standalone",
-    "background_color": "#0175C2",
-    "theme_color": "#0175C2",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "background_color": "#0A0E16",
+    "theme_color": "#0A0E16",
+    "description": "Gestión de temporadas para equipos de fútbol sala.",
     "prefer_related_applications": false,
     "icons": [
         {

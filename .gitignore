@@ -46,3 +46,12 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+# Configuración local de Squadra
+/configuracion/local.json
+.env
+.env.*
+!.env.example
+
+# Supabase CLI
+supabase/.temp/
