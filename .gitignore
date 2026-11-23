@@ -55,3 +55,4 @@ app.*.map.json
 
 # Supabase CLI
 supabase/.temp/
+/configuracion/cuentas_prueba.json
