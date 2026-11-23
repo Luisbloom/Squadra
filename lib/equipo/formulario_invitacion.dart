@@ -157,6 +157,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
     return PopScope(
       canPop: !_enviando,
       child: MarcoClub(
+        imagen: 'invitaciones',
         titulo: _creada
             ? 'Invitación creada'
             : _crear

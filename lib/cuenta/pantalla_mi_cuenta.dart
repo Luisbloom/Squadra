@@ -99,6 +99,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_guardando,
     child: MarcoClub(
+      imagen: 'miembros',
       titulo: 'Mi perfil',
       descripcion: widget.sesion.correo,
       child: Column(

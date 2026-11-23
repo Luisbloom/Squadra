@@ -162,6 +162,7 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
     return PopScope(
       canPop: !_guardando,
       child: MarcoClub(
+        imagen: 'temporada',
         titulo: nueva ? 'Nueva temporada' : 'Editar temporada',
         alVolver: _guardando ? null : () => Navigator.pop(context),
         etiquetaVolver: 'Volver',

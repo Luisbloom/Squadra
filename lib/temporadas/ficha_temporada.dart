@@ -148,6 +148,15 @@ class _FichaTemporadaState extends State<FichaTemporada> {
       void elegir(SeccionTemporada seccion) =>
           setState(() => _seccion = seccion);
       return MarcoTemporadas(
+        imagen: temporada?.archivada == true
+            ? 'archivadas'
+            : switch (_seccion) {
+                SeccionTemporada.agenda => 'agenda',
+                SeccionTemporada.gastos => 'gastos',
+                SeccionTemporada.balance => 'balance',
+                SeccionTemporada.documentos => 'documentos',
+                SeccionTemporada.miembros => 'miembros',
+              },
         lateral: temporada == null
             ? null
             : _MenuSecciones(seleccion: _seccion, alElegir: elegir),

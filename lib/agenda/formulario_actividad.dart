@@ -217,6 +217,7 @@ class _FormularioActividadState extends State<FormularioActividad> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_guardando,
     child: MarcoClub(
+      imagen: 'agenda',
       titulo: _anterior == null ? 'Nueva actividad' : 'Editar actividad',
       descripcion: 'Hora local de ${widget.temporada.datos.sede}.',
       etiquetaVolver: 'Volver a la agenda',

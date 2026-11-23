@@ -41,8 +41,11 @@ class MarcoTemporadas extends StatelessWidget {
     this.barraInferior,
     this.lateral,
     this.accion,
+    this.imagen = 'temporadas',
   });
 
+  /// Fotografía de la cabecera, en `recursos/imagenes`.
+  final String imagen;
   final String titulo;
   final String? subtitulo;
 
@@ -64,7 +67,8 @@ class MarcoTemporadas extends StatelessWidget {
     final textos = Theme.of(context).textTheme;
     final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
     final margen = amplio ? 32.0 : 16.0;
-    final cabecera = FondoPista(
+    final cabecera = FondoFoto(
+      imagen: imagen,
       child: SafeArea(
         bottom: false,
         child: Center(
@@ -75,7 +79,7 @@ class MarcoTemporadas extends StatelessWidget {
                 margen - 8,
                 0,
                 margen,
-                amplio ? 36 : 24,
+                amplio ? 28 : 16,
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,

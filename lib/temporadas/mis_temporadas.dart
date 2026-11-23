@@ -148,8 +148,18 @@ class _MisTemporadasState extends State<MisTemporadas> {
                     ? Row(
                         spacing: 8,
                         children: [
-                          Expanded(child: nueva),
-                          Expanded(child: unirse),
+                          Expanded(
+                            child: FilledButton(
+                              onPressed: _abrir,
+                              child: const Text('Nueva temporada'),
+                            ),
+                          ),
+                          Expanded(
+                            child: OutlinedButton(
+                              onPressed: () => _abrir(unirse: true),
+                              child: const Text('Unirse con código'),
+                            ),
+                          ),
                         ],
                       )
                     : Wrap(spacing: 10, children: [nueva, unirse]);
