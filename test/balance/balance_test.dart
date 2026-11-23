@@ -1,0 +1,81 @@
+import 'package:flutter_test/flutter_test.dart';
+import 'package:squadra/balance/balance.dart';
+import 'package:squadra/gastos/gasto.dart';
+import 'package:squadra/gastos/reparto.dart';
+
+Gasto _gasto(String pagador, int importe, List<String> personas) => Gasto(
+  id: '$pagador$importe',
+  autorId: pagador,
+  pagadorId: pagador,
+  concepto: 'Gasto',
+  importe: importe,
+  fecha: DateTime(2026, 11, 1),
+  categoria: CategoriaGasto.transporte,
+  personalizado: false,
+  partes: [
+    for (final (i, parte) in repartirIgual(importe, personas.length).indexed)
+      (usuarioId: personas[i], importe: parte),
+  ],
+);
+
+int _suma(List<SaldoMiembro> filas) => filas.fold(0, (s, f) => s + f.saldo);
+
+void main() {
+  test('ejemplo del enunciado: 150 € con saldos +80, −25 y −55', () {
+    final filas = calcularBalance(
+      [
+        _gasto('ana', 12000, ['ana', 'marcos', 'lucia']),
+        _gasto('marcos', 3000, ['marcos', 'lucia']),
+      ],
+      ['lucia', 'ana', 'marcos'],
+    );
+    expect(filas, [
+      (usuarioId: 'ana', pagado: 12000, asignado: 4000, saldo: 8000),
+      (usuarioId: 'marcos', pagado: 3000, asignado: 5500, saldo: -2500),
+      (usuarioId: 'lucia', pagado: 0, asignado: 5500, saldo: -5500),
+    ]);
+    expect(filas.fold(0, (s, f) => s + f.pagado), 15000);
+    expect(filas.fold(0, (s, f) => s + f.asignado), 15000);
+    expect(_suma(filas), 0);
+    expect(filas.map((f) => euros(f.saldo, signo: true)), [
+      '+80,00 €',
+      '−25,00 €',
+      '−55,00 €',
+    ]);
+  });
+
+  test('variante 4: el entrenador paga 10 € para tres jugadores', () {
+    final filas = calcularBalance(
+      [
+        _gasto('javi', 1000, ['marcos', 'dani', 'sergio']),
+      ],
+      ['javi', 'marcos', 'dani', 'sergio', 'lucia'],
+    );
+    expect(
+      {for (final f in filas) f.usuarioId: f.saldo},
+      {'javi': 1000, 'marcos': -334, 'dani': -333, 'sergio': -333, 'lucia': 0},
+    );
+    expect(_suma(filas), 0);
+  });
+
+  test('sin gastos todos están al día y la suma sigue siendo cero', () {
+    final filas = calcularBalance([], ['a', 'b']);
+    expect(filas.every((f) => f.saldo == 0), isTrue);
+    expect(filas.map((f) => estadoSaldo(f.saldo)).toSet(), {'Al día'});
+  });
+
+  test('los saldos suman cero con muchos repartos desiguales', () {
+    final personas = ['a', 'b', 'c', 'd', 'e'];
+    final gastos = [
+      for (var i = 1; i < 60; i++)
+        _gasto(personas[i % 5], i * 37 + 1, personas.sublist(0, 1 + i % 5)),
+    ];
+    expect(_suma(calcularBalance(gastos, personas)), 0);
+  });
+
+  test('las etiquetas no dependen del color', () {
+    expect(estadoSaldo(8000), 'Debe recibir');
+    expect(estadoSaldo(-2500), 'Debe aportar');
+    expect(estadoSaldo(0), 'Al día');
+  });
+}
