@@ -1,0 +1,190 @@
+import 'package:squadra/comun/identificador.dart';
+
+import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/temporadas/servicio_temporadas.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+export 'package:squadra/temporadas/modelo_temporada.dart'
+    show nombreCargoEquipo, nombreRolEquipo;
+
+typedef MiembroEquipo = ({String usuarioId, String nombre, String cargo});
+typedef InvitacionEquipo = ({
+  String id,
+  String correo,
+  String cargo,
+  String estado,
+  DateTime caducaEl,
+});
+
+abstract interface class ServicioEquipo {
+  Future<List<MiembroEquipo>> miembros(String cuenta, String temporada);
+  Future<List<InvitacionEquipo>> invitaciones(String cuenta, String temporada);
+  Future<String> crear(
+    String cuenta,
+    String temporada,
+    String correo,
+    String cargo,
+    String codigo,
+  );
+  Future<String> aceptar(String cuenta, String codigo);
+  Future<void> revocar(String cuenta, String temporada, String invitacion);
+  Future<void> cambiarCargo(
+    String cuenta,
+    String temporada,
+    String usuario,
+    String cargo,
+  );
+}
+
+final _formatoCodigo = RegExp(
+  r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
+  caseSensitive: false,
+);
+
+bool esCodigoInvitacion(String texto) => _formatoCodigo.hasMatch(texto.trim());
+
+String nuevoCodigoInvitacion() => nuevoIdentificador();
+
+class EquipoSupabase implements ServicioEquipo {
+  EquipoSupabase({SupabaseClient? cliente})
+    : _cliente = cliente ?? Supabase.instance.client;
+
+  final SupabaseClient _cliente;
+
+  void _comprobarCuenta(String cuenta) {
+    if (_cliente.auth.currentUser?.id != cuenta) throw const SesionCaducada();
+  }
+
+  Future<List<PostgrestMap>> _listar(
+    String cuenta,
+    PostgrestTransformBuilder<PostgrestList> consulta,
+  ) async {
+    const limite = 100;
+    final filas = <PostgrestMap>[];
+    for (var desde = 0; ; desde += limite) {
+      _comprobarCuenta(cuenta);
+      final pagina = await consulta.range(desde, desde + limite - 1);
+      _comprobarCuenta(cuenta);
+      filas.addAll(pagina);
+      if (pagina.length < limite) return filas;
+    }
+  }
+
+  @override
+  Future<List<MiembroEquipo>> miembros(String cuenta, String temporada) async {
+    final filas = await _listar(
+      cuenta,
+      _cliente
+          .from('miembros')
+          .select('usuario_id,cargo,perfiles!inner(nombre_visible)')
+          .eq('temporada_id', temporada)
+          .order('incorporado_el', ascending: true)
+          .order('usuario_id', ascending: true),
+    );
+    return [
+      for (final fila in filas)
+        (
+          usuarioId: fila['usuario_id'] as String,
+          nombre: fila['perfiles']['nombre_visible'] as String,
+          cargo: fila['cargo'] as String,
+        ),
+    ];
+  }
+
+  @override
+  Future<List<InvitacionEquipo>> invitaciones(
+    String cuenta,
+    String temporada,
+  ) async {
+    final filas = await _listar(
+      cuenta,
+      _cliente
+          .from('estado_invitaciones')
+          .select('id,correo,cargo,estado,caduca_el')
+          .eq('temporada_id', temporada)
+          .order('creada_el', ascending: false)
+          .order('id', ascending: true),
+    );
+    return [
+      for (final fila in filas)
+        (
+          id: fila['id'] as String,
+          correo: fila['correo'] as String,
+          cargo: fila['cargo'] as String,
+          estado: fila['estado'] as String,
+          caducaEl: DateTime.parse(fila['caduca_el'] as String).toLocal(),
+        ),
+    ];
+  }
+
+  Future<T> _rpc<T>(
+    String cuenta,
+    String nombre,
+    Map<String, dynamic> datos,
+  ) async {
+    _comprobarCuenta(cuenta);
+    final resultado = await _cliente.rpc<T>(nombre, params: datos);
+    _comprobarCuenta(cuenta);
+    return resultado;
+  }
+
+  @override
+  Future<String> crear(
+    String cuenta,
+    String temporada,
+    String correo,
+    String cargo,
+    String codigo,
+  ) => _rpc<String>(cuenta, 'crear_invitacion', {
+    'p_temporada': temporada,
+    'p_correo': correo.trim().toLowerCase(),
+    'p_cargo': cargo,
+    'p_codigo': codigo,
+  });
+
+  @override
+  Future<String> aceptar(String cuenta, String codigo) => _rpc<String>(
+    cuenta,
+    'aceptar_invitacion',
+    {'p_codigo': codigo.trim().toLowerCase()},
+  );
+
+  @override
+  Future<void> revocar(String cuenta, String temporada, String invitacion) =>
+      _rpc<void>(cuenta, 'revocar_invitacion', {
+        'p_temporada': temporada,
+        'p_invitacion': invitacion,
+      });
+
+  @override
+  Future<void> cambiarCargo(
+    String cuenta,
+    String temporada,
+    String usuario,
+    String cargo,
+  ) => _rpc<void>(cuenta, 'cambiar_cargo', {
+    'p_temporada': temporada,
+    'p_usuario': usuario,
+    'p_cargo': cargo,
+  });
+}
+
+ErrorCuenta interpretarErrorEquipo(Object causa) {
+  if (causa is PostgrestException &&
+      const {
+        'Inicia sesión con un correo confirmado.',
+        'Código de invitación desconocido.',
+        'La invitación pertenece a otra cuenta.',
+        'La invitación está revocada.',
+        'La invitación ya está usada.',
+        'La invitación ha caducado.',
+        'La invitación ya no está pendiente.',
+        'Ya existe una invitación pendiente para ese correo.',
+        'Esta cuenta ya pertenece al equipo.',
+        'Selecciona entrenador, capitán o jugador.',
+        'Selecciona otro miembro de la temporada.',
+      }.contains(causa.message)) {
+    return ErrorCuenta(causa.message);
+  }
+  return interpretarErrorTemporada(causa);
+}
