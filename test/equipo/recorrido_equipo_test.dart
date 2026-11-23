@@ -367,6 +367,9 @@ void main() {
       expect(club.aceptaciones, 2);
       club.esperaAceptacion!.complete();
       await tester.pumpAndSettle();
+      // Antes de entrar se abre la carta del nuevo fichaje.
+      expect(find.text('¡NUEVO FICHAJE!'), findsOneWidget);
+      await _pulsar(tester, find.text('Entrar al vestuario'));
       expect(find.text('Ya formas parte del equipo.'), findsOneWidget);
       expect(find.text('Ana · Tú'), findsOneWidget);
       expect(find.text('Capitán · Editor'), findsOneWidget);

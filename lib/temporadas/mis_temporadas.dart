@@ -1,3 +1,4 @@
+import 'package:squadra/equipo/nuevo_fichaje.dart';
 import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/agenda/actividad.dart';
@@ -92,6 +93,18 @@ class _MisTemporadasState extends State<MisTemporadas> {
                 ),
         );
         if (!mounted || temporadaId == null) return;
+        if (unirse) {
+          await abrirPantallaTemporada<void>(
+            context,
+            NuevoFichaje(
+              usuarioId: widget.usuarioId,
+              temporadaId: temporadaId,
+              servicioTemporadas: _servicio,
+              servicioEquipo: widget.servicioEquipo,
+            ),
+          );
+          if (!mounted) return;
+        }
       }
       await abrirPantallaTemporada<void>(
         context,
