@@ -15,8 +15,8 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 | Hecho | Módulo | Comprobación |
 | --- | --- | --- |
 | [x] | 1. Auditoría y limpieza: quitar la portada, cerrar avisos de seguridad, historial de migraciones, recorrido real contra Supabase | Crear temporada, invitar, correo equivocado y correcto, cambiar cargo, archivar y reactivar, actividad, en Chrome y Android contra Supabase |
-| [ ] | 2. Dirección de diseño: maquetas de las pantallas clave en móvil y escritorio | Aprobación del usuario |
-| [ ] | 3. Tema y pantallas existentes con el nuevo diseño | Capturas a 390 y 1440 px, teclado abierto, texto al 200 %, tests al día |
+| [x] | 2. Dirección de diseño: maquetas de las pantallas clave en móvil y escritorio | Aprobación del usuario |
+| [x] | 3. Tema y pantallas existentes con el nuevo diseño | Capturas a 390 y 1440 px, teclado abierto, texto al 200 %, tests al día |
 | [ ] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
 | [ ] | 5. Gastos y repartos (`lib/gastos/`) | 10 € → 3,34 / 3,33 / 3,33 y se conserva al reabrir; 20 € con 19,99 € rechazado sin registros parciales; filtros; doble envío |
 | [ ] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
@@ -49,9 +49,15 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - Las ampliaciones opcionales se eligen en el módulo 9.
 
+## Diseño (módulos 2 y 3)
+
+Maquetas aprobadas: https://claude.ai/artifact/U9zVXyKePX7Z5axSEFyao2. Estilo «accent ladder» claro: fondo `#FBF7F8`, superficies blancas con borde `#EFE6E9`, tinta `#1A1416`, una sola frambuesa `#B8336A` en marcas pequeñas y sus tintes en áreas. DM Sans en cuatro pesos fijos (`recursos/fuentes`), cifras tabulares, sin sombras, degradados, vidrio ni fotos. Tokens en `lib/tema/tema_squadra.dart`; marca, cabecera, marco de formularios y pastilla en `lib/tema/marco_club.dart`.
+
+Pendiente de diseño: la barra inferior de secciones (Agenda, Gastos, Balance, Documentos, Equipo) entra en el módulo 5, cuando existan Gastos y Balance.
+
 ## Cuentas de prueba
 
-`supabase/demo/cuentas.sql` crea, con el correo ya confirmado: `lucia@squadra.test` (responsable), `ana@squadra.test` (capitana), `marcos@squadra.test` (jugador) y `nora@squadra.test` (ajena). La contraseña está en `configuracion/cuentas_prueba.json`, fuera del repositorio.
+`supabase/demo/cuentas.sql` crea, con el correo ya confirmado: `lucia@squadra.test` (responsable), `ana@squadra.test` (capitana), `marcos@squadra.test` (jugador) y `nora@squadra.test` (ajena). `test/supabase` usa sus propias cuentas `prueba.*@squadra.test` para no llenar la demo. `supabase/demo/semilla.sql` crea la temporada compartida «Liga de invierno 2026-27» con actividades y la privada «Torneo de Navidad» de Ana. La contraseña está en `configuracion/cuentas_prueba.json`, fuera del repositorio.
 
 ## Verificación del módulo 1
 
