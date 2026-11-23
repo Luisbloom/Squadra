@@ -49,9 +49,9 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - Las ampliaciones opcionales se eligen en el módulo 9.
 
-## Diseño (módulos 2 y 3, rehecho el 23/11/2026)
+## Diseño (rehecho el 23/11/2026: «noche de partido»)
 
-El usuario rechazó el primer estilo claro por plano y pidió algo deportivo, llamativo y pensado también para portátil. Estilo «pista»: el suelo azul de una pista de fútbol sala (degradado `#1F4FD8` → `#0E2A8A` → `#081A5C`) con sus líneas blancas dibujadas a escala (`lib/tema/pista.dart`), la banda naranja `#FF7A1A` para lo que hay que mirar, fondo grada `#F2F4FA` y tinta marino `#0C1633`. Anton para títulos y cifras de marcador; Barlow para el texto (`recursos/fuentes`, licencias OFL). En portátil (≥ 900 px): acceso y formularios a pantalla partida, menú lateral de secciones y tarjetas en cuadrícula; en móvil, la pista arriba y barra inferior. Movimiento: transición deslizante entre pantallas y, en el balance, barras que salen de la línea de medio campo y cifras que cuentan hasta su valor; todo se anula con «reducir movimiento». Las maquetas de la primera dirección quedan descartadas.
+El usuario rechazó dos direcciones por demasiado simples. La actual se basa en referencias reales (LaLiga, FotMob, OneFootball, el concepto MATCHDAY de Dtail Studio) y en las fotografías originales de fútbol sala del club (`recursos/imagenes`, generadas para Squadra): fondo azul marino de pabellón de noche, granate de las equipaciones para las acciones (`#B5174A`, marcas `#F2385F`), dorado del parqué para cifras y lo que se recibe (`#E8A75C`). Cabeceras con foto a sangre, velo azul y borde inferior en diagonal con franja granate (`FondoFoto` en `lib/tema/pista.dart`); la foto cambia con un fundido según la sección. Tarjeta de próximo partido con escudos enfrentados, hora de marcador inclinada y cuenta atrás (`lib/agenda/proximo_partido.dart`). Anton para titulares y cifras, Barlow para el texto. Portátil (≥ 900 px): acceso a pantalla partida, menú lateral de secciones, tarjetas en cuadrícula. Las animaciones se anulan con «reducir movimiento».
 
 ## Verificación del módulo 4
 
