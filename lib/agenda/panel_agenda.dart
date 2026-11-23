@@ -1,3 +1,6 @@
+import 'package:squadra/tema/marco_club.dart';
+import 'package:squadra/temporadas/portada_temporada.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -285,10 +288,15 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
           if (proximaActividad(_actividades, DateTime.now()) case final cita?)
             Padding(
               padding: const EdgeInsets.only(bottom: 20),
-              child: ProximoPartido(
-                actividad: cita,
-                equipo: widget.temporada.datos.equipo,
-                ahora: DateTime.now(),
+              child: SizedBox(
+                height: MediaQuery.sizeOf(context).width >= anchoAmplio
+                    ? 280
+                    : 250,
+                child: PartidoDeLaSemana(
+                  cita: cita,
+                  equipo: widget.temporada.datos.equipo,
+                  alPulsar: null,
+                ),
               ),
             ),
         if (puedeCrearActividad(widget.temporada))
@@ -381,7 +389,11 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
                 header: true,
                 child: Text(
                   _capitalizar(fechas.formatFullDate(grupo.key)),
-                  style: Theme.of(context).textTheme.titleSmall,
+                  style: const TextStyle(
+                    fontFamily: TemaSquadra.mano,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 21,
+                  ),
                 ),
               ),
             ),
@@ -443,9 +455,12 @@ class _FilaActividad extends StatelessWidget {
       children: [
         Text(
           actividad.inicio,
-          style: textos.headlineSmall?.copyWith(
-            fontSize: 28,
-            color: TemaSquadra.destacado,
+          style: TextStyle(
+            fontFamily: TemaSquadra.marcador,
+            fontWeight: FontWeight.w600,
+            fontSize: 36,
+            height: 1,
+            color: Theme.of(context).colorScheme.primary,
             fontFeatures: TemaSquadra.cifras,
           ),
         ),

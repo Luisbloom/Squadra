@@ -1,3 +1,4 @@
+import 'package:squadra/tema/marco_club.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -203,10 +204,18 @@ class _PanelGastosState extends State<PanelGastos> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Total registrado', style: textos.bodySmall),
+                  const TituloHoja(
+                    'Cuentas de la temporada',
+                    nota: 'Total registrado',
+                  ),
                   Text(
                     euros(total),
-                    style: textos.headlineSmall?.copyWith(
+                    style: TextStyle(
+                      fontFamily: TemaSquadra.marcador,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 48,
+                      height: 1.05,
+                      color: Theme.of(context).colorScheme.primary,
                       fontFeatures: TemaSquadra.cifras,
                     ),
                   ),
@@ -323,7 +332,11 @@ class _PanelGastosState extends State<PanelGastos> {
                     ),
                     trailing: Text(
                       euros(gasto.importe),
-                      style: textos.titleMedium?.copyWith(
+                      style: const TextStyle(
+                        fontFamily: TemaSquadra.marcador,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 24,
+                        color: TemaSquadra.tinta,
                         fontFeatures: TemaSquadra.cifras,
                       ),
                     ),

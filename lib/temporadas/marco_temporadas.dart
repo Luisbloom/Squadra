@@ -1,3 +1,4 @@
+import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/tema/marco_club.dart';
 
@@ -64,15 +65,41 @@ class ErrorLecturaTemporada extends StatelessWidget {
   final VoidCallback reintentar;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    children: [
-      Semantics(liveRegion: true, child: Text(mensaje)),
-      TextButton.icon(
-        onPressed: reintentar,
-        icon: const Icon(Icons.refresh),
-        label: const Text('Reintentar'),
-      ),
-    ],
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: 20),
+    child: Column(
+      spacing: 12,
+      children: [
+        ExcludeSemantics(
+          child: Container(
+            width: 72,
+            height: 72,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: TemaSquadra.negativo.withValues(alpha: .18),
+            ),
+            child: const Text(
+              '!',
+              style: TextStyle(
+                fontFamily: TemaSquadra.marcador,
+                fontWeight: FontWeight.w600,
+                fontSize: 44,
+                color: TemaSquadra.negativo,
+              ),
+            ),
+          ),
+        ),
+        Semantics(
+          liveRegion: true,
+          child: Text(mensaje, textAlign: TextAlign.center),
+        ),
+        FilledButton.icon(
+          onPressed: reintentar,
+          icon: const Icon(Icons.refresh),
+          label: const Text('Reintentar'),
+        ),
+      ],
+    ),
   );
 }
