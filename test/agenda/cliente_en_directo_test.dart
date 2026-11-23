@@ -19,6 +19,7 @@ void main() {
       final alta = Completer<Map<String, dynamic>>();
       late WebSocket socket;
       late String tema;
+      var cerrado = false;
       servidor.listen((peticion) async {
         socket = await WebSocketTransformer.upgrade(peticion);
         socket.listen((datos) {
@@ -35,6 +36,8 @@ void main() {
             ];
             alta.complete(filtro);
           }
+          // El SDK puede despedirse cuando la prueba ya ha cerrado el socket.
+          if (cerrado) return;
           socket.add(
             jsonEncode([
               ...mensaje.take(3),
@@ -121,6 +124,7 @@ void main() {
       expect(await siguiente(), EventoAgenda.desconectada);
       await eventos.cancel();
       expect(cliente.getChannels(), isEmpty);
+      cerrado = true;
       await socket.close();
     },
   );
