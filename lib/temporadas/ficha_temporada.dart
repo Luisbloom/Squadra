@@ -383,6 +383,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
           usuarioId: widget.usuarioId,
           temporada: temporada,
           servicio: widget.servicioEquipo,
+          servicioGastos: widget.servicioGastos,
           alCaducar: widget.alCaducar,
           alActualizar: _recargar,
         ),

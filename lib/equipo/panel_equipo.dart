@@ -1,3 +1,7 @@
+import 'package:squadra/tema/marco_club.dart';
+import 'package:squadra/plantilla/carta_jugador.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
+import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -16,8 +20,10 @@ class PanelEquipo extends StatefulWidget {
     required this.alCaducar,
     required this.alActualizar,
     this.servicio,
+    this.servicioGastos,
   });
 
+  final ServicioGastos? servicioGastos;
   final String usuarioId;
   final Temporada temporada;
   final VoidCallback alCaducar;
@@ -36,6 +42,20 @@ class _PanelEquipoState extends State<PanelEquipo> {
   late final _invitaciones = _leer(
     () => _servicio.invitaciones(widget.usuarioId, widget.temporada.id),
   );
+
+  /// Las cartas de la plantilla. Si no se pueden leer los gastos, las cartas
+  /// salen igual, con los saldos a cero.
+  late final _cartas = _miembros.then((miembros) async {
+    try {
+      final gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+        widget.usuarioId,
+        widget.temporada.id,
+      );
+      return cartasDelEquipo(gastos, miembros);
+    } catch (_) {
+      return cartasDelEquipo(const [], miembros);
+    }
+  });
   bool _gestionando = false;
   bool get _permiteCambios =>
       widget.temporada.esResponsable && !widget.temporada.archivada;
@@ -223,82 +243,170 @@ class _PanelEquipoState extends State<PanelEquipo> {
     );
   }
 
+  bool _puedeEditarFicha(MiembroEquipo miembro) =>
+      !widget.temporada.archivada &&
+      (widget.temporada.esResponsable || miembro.usuarioId == widget.usuarioId);
+
+  Future<void> _editarFicha(MiembroEquipo miembro) async {
+    if (_gestionando || !_puedeEditarFicha(miembro)) return;
+    setState(() => _gestionando = true);
+    try {
+      await showDialog<void>(
+        context: context,
+        useRootNavigator: false,
+        builder: (_) => EditorFicha(
+          miembro: miembro,
+          alCaducar: widget.alCaducar,
+          guardar: (posicion, dorsal) => _servicio.cambiarFicha(
+            widget.usuarioId,
+            widget.temporada.id,
+            miembro.usuarioId,
+            posicion: posicion,
+            dorsal: dorsal,
+          ),
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _gestionando = false);
+        widget.alActualizar();
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final miembros = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    final cabecera = Wrap(
+      alignment: WrapAlignment.spaceBetween,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 8,
+      runSpacing: 8,
       children: [
+        TituloHoja(
+          'Plantilla',
+          nota: widget.temporada.archivada
+              ? 'El quinteto en la pista.'
+              : widget.temporada.esResponsable
+              ? 'Toca una carta para cambiar su posición y su dorsal.'
+              : 'Toca tu carta para cambiar tu posición y tu dorsal.',
+        ),
         Wrap(
-          alignment: WrapAlignment.spaceBetween,
           crossAxisAlignment: WrapCrossAlignment.center,
-          spacing: 8,
+          spacing: 4,
           children: [
-            Semantics(
-              header: true,
-              child: Text(
-                'Plantilla',
-                style: Theme.of(context).textTheme.headlineMedium,
+            if (_permiteCambios)
+              FilledButton.icon(
+                onPressed: _gestionando ? null : _invitar,
+                icon: const Icon(Icons.person_add_alt_1_outlined),
+                label: const Text('Invitar al equipo'),
               ),
-            ),
-            Wrap(
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: 4,
-              children: [
-                if (_permiteCambios)
-                  FilledButton.icon(
-                    onPressed: _gestionando ? null : _invitar,
-                    icon: const Icon(Icons.person_add_alt_1_outlined),
-                    label: const Text('Invitar al equipo'),
-                  ),
-                IconButton(
-                  onPressed: _gestionando ? null : widget.alActualizar,
-                  tooltip: 'Actualizar equipo',
-                  icon: const Icon(Icons.refresh),
-                ),
-              ],
+            IconButton(
+              onPressed: _gestionando ? null : widget.alActualizar,
+              tooltip: 'Actualizar equipo',
+              icon: const Icon(Icons.refresh),
             ),
           ],
         ),
-        const SizedBox(height: 12),
+      ],
+    );
+    final quinteto = FutureBuilder<List<(MiembroEquipo, DatosCarta)>>(
+      future: _cartas,
+      builder: (context, respuesta) {
+        final cartas = respuesta.data;
+        if (cartas == null || cartas.isEmpty) return const SizedBox.shrink();
+        final (:pista, :banquillo) = alinear(cartas);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 14,
+          children: [
+            PistaPlantilla(
+              pista: pista,
+              puedeEditar: _puedeEditarFicha,
+              alPulsar: _editarFicha,
+            ),
+            if (banquillo.isNotEmpty) ...[
+              const TituloHoja(
+                'Banquillo',
+                nota: 'Sin posición o con la suya ya ocupada.',
+                tamano: 22,
+              ),
+              Wrap(
+                spacing: 12,
+                runSpacing: 12,
+                children: [
+                  for (final (m, carta) in banquillo)
+                    CartaPulsable(
+                      datos: carta,
+                      ancho: 92,
+                      etiqueta: m.nombre,
+                      alPulsar: _puedeEditarFicha(m)
+                          ? () => _editarFicha(m)
+                          : null,
+                    ),
+                ],
+              ),
+            ],
+          ],
+        );
+      },
+    );
+    final cargos = Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        const TituloHoja('Cargos', tamano: 24),
+        const SizedBox(height: 8),
         _lista(_miembros, 'miembros', 'No hay miembros visibles.', _miembro),
       ],
     );
-    if (!widget.temporada.esResponsable) return miembros;
-    final invitaciones = Column(
+    final invitaciones = !widget.temporada.esResponsable
+        ? null
+        : Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Semantics(
+                header: true,
+                child: const TituloHoja('Invitaciones', tamano: 24),
+              ),
+              const SizedBox(height: 8),
+              _lista(
+                _invitaciones,
+                'invitaciones',
+                'Aún no hay invitaciones para esta temporada.',
+                _invitacion,
+              ),
+            ],
+          );
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
       children: [
-        Semantics(
-          header: true,
-          child: Text(
-            'Invitaciones',
-            style: Theme.of(context).textTheme.headlineMedium,
-          ),
-        ),
-        const SizedBox(height: 12),
-        _lista(
-          _invitaciones,
-          'invitaciones',
-          'Aún no hay invitaciones para esta temporada.',
-          _invitacion,
+        cabecera,
+        LayoutBuilder(
+          builder: (context, limites) =>
+              limites.maxWidth >= 860 &&
+                  MediaQuery.textScalerOf(context).scale(16) <= 23
+              ? Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: 36,
+                  children: [
+                    Expanded(flex: 5, child: quinteto),
+                    Expanded(
+                      flex: 4,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 24,
+                        children: [cargos, ?invitaciones],
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 24,
+                  children: [quinteto, cargos, ?invitaciones],
+                ),
         ),
       ],
-    );
-    return LayoutBuilder(
-      builder: (context, limites) =>
-          limites.maxWidth >= 860 &&
-              MediaQuery.textScalerOf(context).scale(16) <= 23
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(flex: 6, child: miembros),
-                const SizedBox(width: 48),
-                Expanded(flex: 5, child: invitaciones),
-              ],
-            )
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [miembros, const SizedBox(height: 24), invitaciones],
-            ),
     );
   }
 }
