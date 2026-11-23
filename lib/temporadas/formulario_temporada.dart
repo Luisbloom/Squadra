@@ -1,3 +1,4 @@
+import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -165,6 +166,69 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
       child: MarcoClub(
         color: TemaSquadra.accion,
         titulo: nueva ? 'Nueva temporada' : 'Editar temporada',
+        descripcion: nueva
+            ? 'Tú serás la persona responsable; después invitas al equipo.'
+            : null,
+        // Cómo quedará el bloque en Mis temporadas mientras escribes.
+        lado: ListenableBuilder(
+          listenable: Listenable.merge([
+            _nombre,
+            _equipo,
+            _sede,
+            _inicio,
+            _fin,
+          ]),
+          builder: (context, _) {
+            final inicio = leerFecha(_inicio.text);
+            final fin = leerFecha(_fin.text);
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                const SizedBox(height: 30),
+                SizedBox(
+                  height: 200,
+                  child: MosaicoPortada(
+                    color: TemaSquadra.colorBalance,
+                    titulo: _nombre.text.trim().isEmpty
+                        ? 'Tu temporada'
+                        : _nombre.text.trim(),
+                    mayusculas: false,
+                    subtitulo: [
+                      if (_equipo.text.trim().isNotEmpty) _equipo.text.trim(),
+                      if (_sede.text.trim().isNotEmpty) _sede.text.trim(),
+                    ].join(' · '),
+                    child: Align(
+                      alignment: Alignment.bottomLeft,
+                      child: FittedBox(
+                        child: Text(
+                          inicio == null || fin == null
+                              ? 'FECHAS'
+                              : '${fechaCorta(inicio)} – ${fechaCorta(fin)}'
+                                    .toUpperCase(),
+                          style: const TextStyle(
+                            fontFamily: TemaSquadra.marcador,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 40,
+                            color: TemaSquadra.linea,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                const Text(
+                  'Así se verá en Mis temporadas.',
+                  style: TextStyle(
+                    fontFamily: TemaSquadra.mano,
+                    fontSize: 17,
+                    color: TemaSquadra.tenue,
+                  ),
+                ),
+              ],
+            );
+          },
+        ),
         alVolver: _guardando ? null : () => Navigator.pop(context),
         etiquetaVolver: 'Volver',
         child: Form(
