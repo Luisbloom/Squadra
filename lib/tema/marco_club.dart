@@ -99,33 +99,40 @@ class BarraSquadra extends StatelessWidget {
               icon: const Icon(Icons.arrow_back),
             ),
           const MarcaSquadra(color: TemaSquadra.linea),
-          Flexible(
-            child: Text(
-              nombre.toUpperCase(),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: const TextStyle(
-                fontFamily: TemaSquadra.marcador,
-                fontWeight: FontWeight.w600,
-                fontSize: 28,
-                height: 1,
-                color: TemaSquadra.tinta,
-              ),
+          // Nombre y detalle ocupan el hueco; la acción queda pegada a la derecha.
+          Expanded(
+            child: Row(
+              spacing: 10,
+              children: [
+                Flexible(
+                  child: Text(
+                    nombre.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontFamily: TemaSquadra.marcador,
+                      fontWeight: FontWeight.w600,
+                      fontSize: 28,
+                      height: 1,
+                      color: TemaSquadra.tinta,
+                    ),
+                  ),
+                ),
+                if (detalle != null && amplio)
+                  Flexible(
+                    child: Text(
+                      detalle!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w600,
+                        color: TemaSquadra.tenue,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (detalle != null && amplio)
-            Flexible(
-              child: Text(
-                detalle!,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: TemaSquadra.tenue,
-                ),
-              ),
-            ),
-          const Spacer(),
           ?accion,
         ],
       ),
