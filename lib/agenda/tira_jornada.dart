@@ -69,20 +69,21 @@ class _Cita extends StatelessWidget {
     final dia =
         '${_dias[a.fecha.weekday - 1]} ${a.fecha.day} '
         '${_meses[a.fecha.month - 1]}';
+    final color = partido ? TemaSquadra.accion : TemaSquadra.colorAgenda;
     return Material(
-      color: partido ? TemaSquadra.elevada : TemaSquadra.superficie,
+      color: TemaSquadra.superficie,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-        side: BorderSide(
-          color: partido ? TemaSquadra.accion : TemaSquadra.borde,
-          width: partido ? 1.5 : 1,
-        ),
+        borderRadius: BorderRadius.circular(10),
+        side: const BorderSide(color: TemaSquadra.borde),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
         onTap: alPulsar,
-        child: SizedBox(
+        child: Container(
           width: 184,
+          decoration: BoxDecoration(
+            border: Border(top: BorderSide(color: color, width: 4)),
+          ),
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(
@@ -105,22 +106,20 @@ class _Cita extends StatelessWidget {
                       style: TextStyle(
                         fontSize: 12,
                         fontWeight: FontWeight.w700,
-                        color: partido ? TemaSquadra.acento : TemaSquadra.icono,
+                        color: partido ? color : TemaSquadra.icono,
                       ),
                     ),
                   ],
                 ),
-                Transform(
-                  transform: Matrix4.skewX(-.1),
-                  child: Text(
-                    a.inicio,
-                    style: const TextStyle(
-                      fontFamily: TemaSquadra.titular,
-                      fontSize: 28,
-                      height: 1.15,
-                      color: TemaSquadra.destacado,
-                      fontFeatures: TemaSquadra.cifras,
-                    ),
+                Text(
+                  a.inicio,
+                  style: TextStyle(
+                    fontFamily: TemaSquadra.marcador,
+                    fontWeight: FontWeight.w600,
+                    fontSize: 36,
+                    height: 1,
+                    color: color,
+                    fontFeatures: TemaSquadra.cifras,
                   ),
                 ),
                 Text(
