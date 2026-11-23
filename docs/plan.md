@@ -80,3 +80,9 @@ Contra Supabase real (`test/supabase/recorrido_real_test.dart`): otra sesión re
 - **Antes del módulo 8 (entrega y demo):** volver a activar «Confirm email» en Supabase → Authentication → Providers → Email. Está desactivada solo durante el desarrollo; sin ella, cualquiera podría registrarse con el correo de otro y aceptar su invitación.
 
 - Añadir en Supabase → Authentication → URL Configuration las direcciones `squadra://auth/callback` y `http://localhost:5301/` (solo afecta al enlace de recuperación de contraseña): https://supabase.com/dashboard/project/yjajovrwnpobcwxffhsz/auth/url-configuration
+
+## Pendiente de diseño (23/11/2026, sesión cortada)
+
+- El usuario prefiere el formato oscuro y le gustan los estilos «Pizarra» y «Cromos (FIFA)» de https://claude.ai/artifact/94gYyFqPtvUfQ8Lmu9Gie7, pero no cómo quedaron.
+- En curso: seis maquetas nuevas, tres de cromos (creador de plantilla sobre la pista, menú tipo FUT, cartas oro/plata/bronce según el saldo) y tres de pizarra (tablero magnético, análisis táctico de televisión con flechas de quién paga a quién, carpeta del entrenador). El generador a medias está en `.taste-skill/ejemplos/gen2.py`: le faltan el CSS de cada modelo (`EXTRA`) y las secciones.
+- Después: construir en Flutter la dirección elegida y seguir con el módulo 7 (documentos).
