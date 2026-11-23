@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/formulario_actividad.dart';
+import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
@@ -280,6 +281,16 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
+        if (!_cargando && _error == null)
+          if (proximaActividad(_actividades, DateTime.now()) case final cita?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 20),
+              child: ProximoPartido(
+                actividad: cita,
+                equipo: widget.temporada.datos.equipo,
+                ahora: DateTime.now(),
+              ),
+            ),
         if (puedeCrearActividad(widget.temporada))
           Align(
             alignment: Alignment.centerLeft,
@@ -434,7 +445,7 @@ class _FilaActividad extends StatelessWidget {
           actividad.inicio,
           style: textos.headlineSmall?.copyWith(
             fontSize: 28,
-            color: TemaSquadra.pista,
+            color: TemaSquadra.parque,
             fontFeatures: TemaSquadra.cifras,
           ),
         ),
