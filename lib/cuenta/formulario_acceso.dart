@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/plantilla/carta_jugador.dart';
 import 'package:squadra/tema/marco_club.dart';
+import 'package:squadra/tema/tema_squadra.dart';
 
 enum _Paso { entrar, alta, pedirEnlace, cambiarClave }
 
@@ -129,20 +131,76 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
   Widget build(BuildContext context) {
     final (titulo, accion) = switch (_paso) {
       _Paso.entrar => ('Entrar al club', 'Entrar'),
-      _Paso.alta => ('Crear una cuenta', 'Crear cuenta'),
+      _Paso.alta => ('Ficha de inscripción', 'Crear cuenta'),
       _Paso.pedirEnlace => ('Recuperar acceso', 'Enviar enlace'),
       _Paso.cambiarClave => ('Nueva contraseña', 'Guardar contraseña'),
     };
     final descripcion = switch (_paso) {
+      _Paso.entrar => 'Con la cuenta que usas en el equipo.',
+      _Paso.alta =>
+        'Rellénala una vez; luego te unes a las temporadas con un código.',
       _Paso.pedirEnlace =>
         'Te enviaremos un enlace para cambiar tu contraseña.',
       _Paso.cambiarClave =>
         'Elige una contraseña para ${widget.recuperacion!.correo}.',
-      _ => null,
     };
+    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    final pestanas = _paso == _Paso.cambiarClave
+        ? null
+        : _Pestanas(
+            paso: _paso,
+            vertical: amplio,
+            alElegir: _enviando ? null : _ir,
+          );
+    // Al inscribirte se ve la carta con la que empiezas: plata, al día.
+    final carta = _paso != _Paso.alta
+        ? null
+        : ListenableBuilder(
+            listenable: _nombre,
+            builder: (context, _) => CartaJugador(
+              DatosCarta(
+                nombre: _nombre.text.trim().isEmpty
+                    ? 'Tú'
+                    : _nombre.text.trim(),
+                posicion: 'NUE',
+                saldo: 0,
+                pagado: 0,
+                asignado: 0,
+                gastosPagados: 0,
+                repartos: 0,
+              ),
+              ancho: 190,
+            ),
+          );
     final cuerpo = MarcoClub(
       titulo: titulo,
       descripcion: descripcion,
+      encima: amplio ? null : pestanas,
+      lado: !amplio || pestanas == null
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 28,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.only(top: 48),
+                  child: pestanas,
+                ),
+                if (carta != null) ...[
+                  Center(child: carta),
+                  const Text(
+                    'Así empieza tu carta: plata, al día. Cambia con lo que '
+                    'pagues y te toque en cada temporada.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontFamily: TemaSquadra.mano,
+                      fontSize: 17,
+                      color: TemaSquadra.tenue,
+                    ),
+                  ),
+                ],
+              ],
+            ),
       child: AutofillGroup(
         onDisposeAction: AutofillContextAction.cancel,
         child: Form(
@@ -302,4 +360,90 @@ String? validarNombre(String? valor) {
   if (nombre.isEmpty) return 'Escribe el nombre que verá tu equipo.';
   if (nombre.runes.length > 100) return 'Usa un máximo de 100 caracteres.';
   return null;
+}
+
+/// Pestañas de la carpeta de acceso: en portátil, en columna junto a la hoja;
+/// en móvil, en fila encima.
+class _Pestanas extends StatelessWidget {
+  const _Pestanas({
+    required this.paso,
+    required this.vertical,
+    required this.alElegir,
+  });
+
+  final _Paso paso;
+  final bool vertical;
+  final void Function(_Paso)? alElegir;
+
+  static const _pasos = [
+    (_Paso.entrar, 'Acceso'),
+    (_Paso.alta, 'Inscripción'),
+    (_Paso.pedirEnlace, 'Recuperar'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    if (!vertical) {
+      return Wrap(
+        spacing: 8,
+        runSpacing: 6,
+        children: [
+          for (final (p, etiqueta) in _pasos)
+            ChoiceChip(
+              label: Text(etiqueta),
+              selected: p == paso,
+              // Activo aunque sea el actual, para que no parezca desactivado.
+              onSelected: alElegir == null
+                  ? null
+                  : (_) => p == paso ? null : alElegir!(p),
+            ),
+        ],
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      spacing: 8,
+      children: [
+        for (final (p, etiqueta) in _pasos)
+          Semantics(
+            selected: p == paso,
+            button: true,
+            child: Material(
+              color: p == paso ? TemaSquadra.pista : TemaSquadra.superficie,
+              shape: const RoundedRectangleBorder(
+                borderRadius: BorderRadius.horizontal(
+                  left: Radius.circular(10),
+                ),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: InkWell(
+                onTap: alElegir == null || p == paso
+                    ? null
+                    : () => alElegir!(p),
+                child: Container(
+                  width: p == paso ? 200 : 186,
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 13,
+                  ),
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      left: BorderSide(color: TemaSquadra.accion, width: 4),
+                    ),
+                  ),
+                  child: Text(
+                    etiqueta,
+                    style: TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      color: p == paso ? TemaSquadra.tinta : TemaSquadra.tenue,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
 }
