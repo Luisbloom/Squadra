@@ -180,10 +180,42 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
                 Text(
                   'Comparte este código con ${_intento!.correo}. Podrá usarlo en «Unirse con código» desde Mis temporadas.',
                 ),
-                SelectableText(
-                  _intento!.codigo,
-                  semanticsLabel: 'Código de invitación · ${_intento!.codigo}',
-                  style: Theme.of(context).textTheme.titleMedium,
+                // El código grande, para pasarlo por el grupo del equipo.
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    border: Border.all(
+                      color: TemaSquadra.colorPlantilla,
+                      width: 2,
+                    ),
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                  child: Column(
+                    children: [
+                      const Text(
+                        'Código de invitación',
+                        style: TextStyle(color: TemaSquadra.tenue),
+                      ),
+                      FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SelectableText(
+                          _intento!.codigo,
+                          semanticsLabel:
+                              'Código de invitación · ${_intento!.codigo}',
+                          style: const TextStyle(
+                            fontFamily: TemaSquadra.marcador,
+                            fontWeight: FontWeight.w600,
+                            fontSize: 44,
+                            letterSpacing: 1.5,
+                            color: TemaSquadra.colorPlantilla,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 const Text(
                   'Copia el código antes de salir. Caduca en siete días.',

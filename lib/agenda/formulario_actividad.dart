@@ -230,19 +230,26 @@ class _FormularioActividadState extends State<FormularioActividad> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 16,
           children: [
-            _texto(_titulo, 'Título'),
-            DropdownButtonFormField<CategoriaActividad>(
-              initialValue: _categoria,
-              isExpanded: true,
-              decoration: const InputDecoration(labelText: 'Categoría'),
-              items: [
-                for (final tipo in CategoriaActividad.values)
-                  DropdownMenuItem(value: tipo, child: Text(tipo.etiqueta)),
-              ],
-              onChanged: _editable
-                  ? (tipo) => setState(() => _categoria = tipo!)
-                  : null,
+            // El tipo arriba, como chips: se ve de un vistazo y se cambia de un toque.
+            Semantics(
+              container: true,
+              label: 'Categoría',
+              child: Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  for (final tipo in CategoriaActividad.values)
+                    ChoiceChip(
+                      label: Text(tipo.etiqueta),
+                      selected: _categoria == tipo,
+                      onSelected: _editable
+                          ? (_) => setState(() => _categoria = tipo)
+                          : null,
+                    ),
+                ],
+              ),
             ),
+            _texto(_titulo, 'Título'),
             TextFormField(
               controller: _fecha,
               enabled: _editable,
