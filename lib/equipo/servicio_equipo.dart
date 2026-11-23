@@ -7,7 +7,15 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 export 'package:squadra/temporadas/modelo_temporada.dart'
     show nombreCargoEquipo, nombreRolEquipo;
 
-typedef MiembroEquipo = ({String usuarioId, String nombre, String cargo});
+typedef MiembroEquipo = ({
+  String usuarioId,
+  String nombre,
+  String cargo,
+
+  /// portero, cierre, ala o pivot; `null` si aún no la ha elegido.
+  String? posicion,
+  int? dorsal,
+});
 typedef InvitacionEquipo = ({
   String id,
   String correo,
@@ -34,6 +42,13 @@ abstract interface class ServicioEquipo {
     String usuario,
     String cargo,
   );
+  Future<void> cambiarFicha(
+    String cuenta,
+    String temporada,
+    String usuario, {
+    String? posicion,
+    int? dorsal,
+  });
 }
 
 final _formatoCodigo = RegExp(
@@ -76,7 +91,9 @@ class EquipoSupabase implements ServicioEquipo {
       cuenta,
       _cliente
           .from('miembros')
-          .select('usuario_id,cargo,perfiles!inner(nombre_visible)')
+          .select(
+            'usuario_id,cargo,posicion,dorsal,perfiles!inner(nombre_visible)',
+          )
           .eq('temporada_id', temporada)
           .order('incorporado_el', ascending: true)
           .order('usuario_id', ascending: true),
@@ -87,6 +104,8 @@ class EquipoSupabase implements ServicioEquipo {
           usuarioId: fila['usuario_id'] as String,
           nombre: fila['perfiles']['nombre_visible'] as String,
           cargo: fila['cargo'] as String,
+          posicion: fila['posicion'] as String?,
+          dorsal: fila['dorsal'] as int?,
         ),
     ];
   }
@@ -167,6 +186,20 @@ class EquipoSupabase implements ServicioEquipo {
     'p_usuario': usuario,
     'p_cargo': cargo,
   });
+
+  @override
+  Future<void> cambiarFicha(
+    String cuenta,
+    String temporada,
+    String usuario, {
+    String? posicion,
+    int? dorsal,
+  }) => _rpc<void>(cuenta, 'cambiar_ficha', {
+    'p_temporada': temporada,
+    'p_usuario': usuario,
+    'p_posicion': posicion,
+    'p_dorsal': dorsal,
+  });
 }
 
 ErrorCuenta interpretarErrorEquipo(Object causa) {
@@ -183,6 +216,9 @@ ErrorCuenta interpretarErrorEquipo(Object causa) {
         'Esta cuenta ya pertenece al equipo.',
         'Selecciona entrenador, capitán o jugador.',
         'Selecciona otro miembro de la temporada.',
+        'Elige portero, cierre, ala o pívot.',
+        'El dorsal va del 1 al 99.',
+        'Ese dorsal ya lo lleva otro miembro.',
       }.contains(causa.message)) {
     return ErrorCuenta(causa.message);
   }

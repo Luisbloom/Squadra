@@ -48,9 +48,27 @@ class _Equipo implements ServicioEquipo {
   @override
   Future<List<MiembroEquipo>> miembros(String cuenta, String temporada) async =>
       const [
-        (usuarioId: 'lucia', nombre: 'Lucía', cargo: 'responsable'),
-        (usuarioId: 'ana', nombre: 'Ana', cargo: 'capitan'),
-        (usuarioId: 'marcos', nombre: 'Marcos', cargo: 'jugador'),
+        (
+          usuarioId: 'lucia',
+          nombre: 'Lucía',
+          cargo: 'responsable',
+          posicion: null,
+          dorsal: null,
+        ),
+        (
+          usuarioId: 'ana',
+          nombre: 'Ana',
+          cargo: 'capitan',
+          posicion: null,
+          dorsal: null,
+        ),
+        (
+          usuarioId: 'marcos',
+          nombre: 'Marcos',
+          cargo: 'jugador',
+          posicion: null,
+          dorsal: null,
+        ),
       ];
   @override
   dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);

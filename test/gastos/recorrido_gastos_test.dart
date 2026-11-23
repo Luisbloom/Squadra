@@ -12,10 +12,34 @@ import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 
 const List<MiembroEquipo> _miembros = [
-  (usuarioId: 'javi', nombre: 'Javi', cargo: 'entrenador'),
-  (usuarioId: 'marcos', nombre: 'Marcos', cargo: 'jugador'),
-  (usuarioId: 'dani', nombre: 'Dani', cargo: 'jugador'),
-  (usuarioId: 'sergio', nombre: 'Sergio', cargo: 'jugador'),
+  (
+    usuarioId: 'javi',
+    nombre: 'Javi',
+    cargo: 'entrenador',
+    posicion: null,
+    dorsal: null,
+  ),
+  (
+    usuarioId: 'marcos',
+    nombre: 'Marcos',
+    cargo: 'jugador',
+    posicion: null,
+    dorsal: null,
+  ),
+  (
+    usuarioId: 'dani',
+    nombre: 'Dani',
+    cargo: 'jugador',
+    posicion: null,
+    dorsal: null,
+  ),
+  (
+    usuarioId: 'sergio',
+    nombre: 'Sergio',
+    cargo: 'jugador',
+    posicion: null,
+    dorsal: null,
+  ),
 ];
 
 Temporada _temporada(String cargo) => Temporada(

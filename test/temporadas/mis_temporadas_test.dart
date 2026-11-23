@@ -29,7 +29,15 @@ final _datos = DatosTemporada(
 class _EquipoLectura implements ServicioEquipo {
   @override
   Future<List<MiembroEquipo>> miembros(String cuenta, String temporada) async =>
-      [(usuarioId: 'otro', nombre: 'Contenido de Miembros', cargo: 'jugador')];
+      [
+        (
+          usuarioId: 'otro',
+          nombre: 'Contenido de Miembros',
+          cargo: 'jugador',
+          posicion: null,
+          dorsal: null,
+        ),
+      ];
   @override
   Future<List<InvitacionEquipo>> invitaciones(
     String cuenta,

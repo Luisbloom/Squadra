@@ -89,6 +89,8 @@ class _Club extends Fake
           usuarioId: miembro.key,
           nombre: nombres[miembro.key]!,
           cargo: miembro.value,
+          posicion: null,
+          dorsal: null,
         ),
     ];
   }

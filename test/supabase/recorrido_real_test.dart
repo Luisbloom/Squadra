@@ -136,6 +136,43 @@ void main() {
         {idLucia: 'responsable', idAna: 'capitan', idMarcos: 'jugador'},
       );
 
+      // Ficha: el responsable edita a cualquiera y cada miembro la suya.
+      await equipoLucia.cambiarFicha(
+        idLucia,
+        temporada,
+        idAna,
+        posicion: 'pivot',
+        dorsal: 10,
+      );
+      final equipoMarcos = EquipoSupabase(cliente: marcos);
+      await equipoMarcos.cambiarFicha(
+        idMarcos,
+        temporada,
+        idMarcos,
+        posicion: 'ala',
+        dorsal: 11,
+      );
+      await expectLater(
+        equipoMarcos.cambiarFicha(idMarcos, temporada, idAna, dorsal: 7),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        equipoMarcos.cambiarFicha(idMarcos, temporada, idMarcos, dorsal: 10),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'Ese dorsal ya lo lleva otro miembro.',
+          ),
+        ),
+      );
+      final fichas = {
+        for (final m in await equipoMarcos.miembros(idMarcos, temporada))
+          m.usuarioId: (m.posicion, m.dorsal),
+      };
+      expect(fichas[idAna], ('pivot', 10));
+      expect(fichas[idMarcos], ('ala', 11));
+
       // Lucía vigila la agenda mientras Ana crea y cambia el pabellón.
       final eventos = StreamIterator(
         AgendaSupabase(cliente: lucia).vigilar(idLucia, temporada),

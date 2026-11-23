@@ -25,10 +25,10 @@ insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fe
 values ('d0000000-0000-4000-8000-000000000001', 'Liga de invierno 2026-27', 'Squadra FS',
         'Pabellón Municipal Norte', '2026-09-01', '2027-06-30',
         'Liga municipal de fútbol sala, categoría senior.');
-insert into public.miembros (temporada_id, usuario_id, cargo)
-select 'd0000000-0000-4000-8000-000000000001'::uuid, lucia, 'responsable' from demo_cuentas
-union all select 'd0000000-0000-4000-8000-000000000001', ana, 'capitan' from demo_cuentas
-union all select 'd0000000-0000-4000-8000-000000000001', marcos, 'jugador' from demo_cuentas;
+insert into public.miembros (temporada_id, usuario_id, cargo, posicion, dorsal)
+select 'd0000000-0000-4000-8000-000000000001'::uuid, lucia, 'responsable', 'portero', 1::smallint from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', ana, 'capitan', 'pivot', 10 from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000001', marcos, 'jugador', 'ala', 11 from demo_cuentas;
 
 insert into public.actividades (id, temporada_id, autor_id, titulo, fecha, hora_inicio, hora_fin,
     categoria, pabellon, direccion, hora_convocatoria, notas, notas_equipamiento)

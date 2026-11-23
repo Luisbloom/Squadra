@@ -118,6 +118,8 @@ void main() {
         usuarioId: 'nico',
         nombre: 'Nico',
         cargo: 'capitan',
+        posicion: null,
+        dorsal: null,
       ));
       await iniciar('hugo');
       final invitacion = (await equipo.invitaciones('hugo', 'liga')).single;
