@@ -178,6 +178,8 @@ class _AreaCuentaState extends State<_AreaCuenta> {
               sesion: widget.sesion,
               servicio: widget.servicio,
               alCaducar: widget.alCaducar,
+              servicioTemporadas: widget.servicioTemporadas,
+              servicioEquipo: widget.servicioEquipo,
             ),
           ),
         ),
