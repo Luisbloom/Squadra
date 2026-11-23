@@ -78,4 +78,34 @@ void main() {
     expect(estadoSaldo(-2500), 'Debe aportar');
     expect(estadoSaldo(0), 'Al día');
   });
+
+  test('liquidar deja todos los saldos a cero con pocos pagos', () {
+    SaldoMiembro s(String id, int saldo) =>
+        (usuarioId: id, pagado: 0, asignado: 0, saldo: saldo);
+    final saldos = [
+      s('ana', 12400),
+      s('lucia', 7000),
+      s('javi', -4000),
+      s('dani', -3533),
+      s('sergio', -5933),
+      s('marcos', -5934),
+    ];
+    final pagos = liquidar(saldos);
+    // Quien más debe paga primero a quien más tiene que recibir.
+    expect(pagos, [
+      (de: 'marcos', a: 'ana', importe: 5934),
+      (de: 'sergio', a: 'ana', importe: 5933),
+      (de: 'javi', a: 'ana', importe: 533),
+      (de: 'javi', a: 'lucia', importe: 3467),
+      (de: 'dani', a: 'lucia', importe: 3533),
+    ]);
+    final resto = {for (final x in saldos) x.usuarioId: x.saldo};
+    for (final p in pagos) {
+      resto[p.de] = resto[p.de]! + p.importe;
+      resto[p.a] = resto[p.a]! - p.importe;
+    }
+    expect(resto.values.every((v) => v == 0), isTrue);
+    expect(pagos.length, lessThan(saldos.length));
+    expect(liquidar([s('a', 0), s('b', 0)]), isEmpty);
+  });
 }
