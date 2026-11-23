@@ -61,4 +61,6 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 
 ## Pendiente del usuario
 
+- **Antes del módulo 8 (entrega y demo):** volver a activar «Confirm email» en Supabase → Authentication → Providers → Email. Está desactivada solo durante el desarrollo; sin ella, cualquiera podría registrarse con el correo de otro y aceptar su invitación.
+
 - Añadir en Supabase → Authentication → URL Configuration las direcciones `squadra://auth/callback` y `http://localhost:5301/` (solo afecta al enlace de recuperación de contraseña): https://supabase.com/dashboard/project/yjajovrwnpobcwxffhsz/auth/url-configuration
