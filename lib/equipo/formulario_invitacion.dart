@@ -1,3 +1,4 @@
+import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -157,7 +158,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
     return PopScope(
       canPop: !_enviando,
       child: MarcoClub(
-        imagen: 'invitaciones',
+        color: TemaSquadra.colorPlantilla,
         titulo: _creada
             ? 'Invitación creada'
             : _crear

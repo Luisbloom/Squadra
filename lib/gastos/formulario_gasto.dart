@@ -164,7 +164,7 @@ class _FormularioGastoState extends State<FormularioGasto> {
     return PopScope(
       canPop: !_guardando,
       child: MarcoClub(
-        imagen: 'gastos',
+        color: TemaSquadra.colorGastos,
         titulo: _anterior == null ? 'Nuevo gasto' : 'Editar gasto',
         descripcion:
             'Importes en euros. Quien registra el gasto puede ser '

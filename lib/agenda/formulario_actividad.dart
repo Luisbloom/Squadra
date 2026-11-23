@@ -1,3 +1,4 @@
+import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
@@ -217,7 +218,7 @@ class _FormularioActividadState extends State<FormularioActividad> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_guardando,
     child: MarcoClub(
-      imagen: 'agenda',
+      color: TemaSquadra.colorAgenda,
       titulo: _anterior == null ? 'Nueva actividad' : 'Editar actividad',
       descripcion: 'Hora local de ${widget.temporada.datos.sede}.',
       etiquetaVolver: 'Volver a la agenda',

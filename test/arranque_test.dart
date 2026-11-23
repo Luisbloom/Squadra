@@ -22,7 +22,7 @@ void main() {
           ),
         );
         await tester.pump();
-        expect(find.text('Squadra'), findsOneWidget);
+        expect(find.text('SQUADRA'), findsOneWidget);
         expect(find.text('Preparando Squadra…'), findsOneWidget);
         expect(find.byType(CircularProgressIndicator), findsOneWidget);
 

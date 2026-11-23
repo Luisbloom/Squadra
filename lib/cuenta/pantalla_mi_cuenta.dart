@@ -1,3 +1,4 @@
+import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/cuenta/formulario_acceso.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -99,7 +100,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   Widget build(BuildContext context) => PopScope(
     canPop: !_guardando,
     child: MarcoClub(
-      imagen: 'miembros',
+      color: TemaSquadra.accion,
       titulo: 'Mi perfil',
       descripcion: widget.sesion.correo,
       child: Column(

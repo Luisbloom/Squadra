@@ -1,7 +1,7 @@
 import 'dart:math';
 
 import 'package:flutter/material.dart';
-import 'package:squadra/tema/pista.dart';
+import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 Duration duracionClub(BuildContext context) =>
@@ -60,70 +60,120 @@ class _PintorMarca extends CustomPainter {
   bool shouldRepaint(_PintorMarca anterior) => anterior.color != color;
 }
 
-/// Marca y nombre, con el botón de volver cuando la pantalla lo necesita.
-/// [sobrePista] usa blanco para leerse sobre el azul de la pista.
-class CabeceraSquadra extends StatelessWidget {
-  const CabeceraSquadra({
+/// Barra superior común: volver si hace falta, la marca, el nombre del club o
+/// de la app y una acción a la derecha.
+class BarraSquadra extends StatelessWidget {
+  const BarraSquadra({
     super.key,
+    this.nombre = 'SQUADRA',
+    this.detalle,
     this.alVolver,
     this.etiquetaVolver = 'Volver',
     this.accion,
-    this.sobrePista = true,
   });
 
+  final String nombre;
+
+  /// Texto tenue junto al nombre en pantallas anchas: temporada y cargo.
+  final String? detalle;
   final VoidCallback? alVolver;
   final String etiquetaVolver;
   final Widget? accion;
-  final bool sobrePista;
 
   @override
   Widget build(BuildContext context) {
-    final color = sobrePista ? TemaSquadra.linea : TemaSquadra.tinta;
-    return IconButtonTheme(
-      data: IconButtonThemeData(
-        style: IconButton.styleFrom(
-          foregroundColor: color,
-          minimumSize: const Size.square(44),
-        ),
+    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    return Container(
+      height: 60,
+      padding: EdgeInsets.only(left: alVolver == null ? 16 : 4, right: 12),
+      decoration: const BoxDecoration(
+        border: Border(bottom: BorderSide(color: TemaSquadra.regla)),
       ),
-      child: SizedBox(
-        height: 56,
-        child: Row(
-          children: [
-            if (alVolver != null)
-              IconButton(
-                tooltip: etiquetaVolver,
-                onPressed: alVolver,
-                icon: const Icon(Icons.arrow_back),
-              )
-            else
-              const SizedBox(width: 4),
-            MarcaSquadra(
-              color: sobrePista ? TemaSquadra.linea : TemaSquadra.acento,
+      child: Row(
+        spacing: 10,
+        children: [
+          if (alVolver != null)
+            IconButton(
+              tooltip: etiquetaVolver,
+              onPressed: alVolver,
+              icon: const Icon(Icons.arrow_back),
             ),
-            const SizedBox(width: 10),
-            Expanded(
+          const MarcaSquadra(color: TemaSquadra.linea),
+          Flexible(
+            child: Text(
+              nombre.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontFamily: TemaSquadra.marcador,
+                fontWeight: FontWeight.w600,
+                fontSize: 28,
+                height: 1,
+                color: TemaSquadra.tinta,
+              ),
+            ),
+          ),
+          if (detalle != null && amplio)
+            Flexible(
               child: Text(
-                'Squadra',
+                detalle!,
+                maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontFamily: TemaSquadra.titular,
-                  fontSize: 24,
-                  letterSpacing: .4,
-                  color: color,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w600,
+                  color: TemaSquadra.tenue,
                 ),
               ),
             ),
-            ?accion,
-          ],
-        ),
+          const Spacer(),
+          ?accion,
+        ],
       ),
     );
   }
 }
 
-/// Marco común del acceso y los formularios. En portátil, la pista a la
-/// izquierda y el formulario a la derecha; en móvil, la pista arriba.
+/// Título escrito a mano de una hoja y, debajo, una nota en su color.
+class TituloHoja extends StatelessWidget {
+  const TituloHoja(this.titulo, {super.key, this.nota, this.tamano = 28});
+  final String titulo;
+  final String? nota;
+  final double tamano;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: [
+      Semantics(
+        header: true,
+        child: Text(
+          titulo,
+          style: TextStyle(
+            fontFamily: TemaSquadra.mano,
+            fontWeight: FontWeight.w700,
+            fontSize: tamano,
+            height: 1.15,
+            color: TemaSquadra.tinta,
+          ),
+        ),
+      ),
+      if (nota != null)
+        Text(
+          nota!,
+          style: TextStyle(
+            fontFamily: TemaSquadra.mano,
+            fontSize: 17,
+            height: 1.3,
+            color: Theme.of(context).colorScheme.primary,
+          ),
+        ),
+    ],
+  );
+}
+
+/// Marco común del acceso, la cuenta y los formularios: la barra arriba y una
+/// hoja de la carpeta con la franja de [color]. En portátil, [lado] se
+/// muestra a la izquierda de la carpeta (una vista previa, una carta).
 class MarcoClub extends StatelessWidget {
   const MarcoClub({
     super.key,
@@ -132,141 +182,84 @@ class MarcoClub extends StatelessWidget {
     this.descripcion,
     this.alVolver,
     this.etiquetaVolver = 'Volver',
-    this.imagen = 'acceso',
+    this.color = TemaSquadra.accion,
+    this.lado,
+    this.encima,
   });
 
-  /// Fotografía de la pista, en `recursos/imagenes`.
-  final String imagen;
   final String titulo;
   final String? descripcion;
   final Widget child;
   final VoidCallback? alVolver;
   final String etiquetaVolver;
+  final Color color;
+  final Widget? lado;
+
+  /// Algo sobre la carpeta a todo el ancho, como unas pestañas.
+  final Widget? encima;
 
   @override
   Widget build(BuildContext context) {
-    final textos = Theme.of(context).textTheme;
     final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
-    final teclado = MediaQuery.viewInsetsOf(context).bottom > 0;
-    final cabecera = CabeceraSquadra(
-      alVolver: alVolver,
-      etiquetaVolver: etiquetaVolver,
-    );
-    final titular = Semantics(
-      header: true,
-      child: Text(
-        titulo,
-        style: (amplio ? textos.displaySmall : textos.headlineLarge)?.copyWith(
-          color: TemaSquadra.linea,
-          fontSize: amplio ? 64 : null,
-        ),
+    final hoja = CarpetaEntrenador(
+      color: color,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          TituloHoja(titulo, nota: descripcion, tamano: amplio ? 32 : 26),
+          const SizedBox(height: 12),
+          child,
+        ],
       ),
     );
-    final subtitulo = descripcion == null
-        ? null
-        : Text(
-            descripcion!,
-            style: textos.bodyLarge?.copyWith(
-              color: TemaSquadra.linea.withValues(alpha: .86),
-            ),
-          );
-    final formulario = Padding(
-      padding: EdgeInsets.fromLTRB(20, amplio ? 48 : 24, 20, 32),
-      child: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 460),
-          child: child,
-        ),
-      ),
-    );
-
-    if (amplio) {
-      return Scaffold(
-        body: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              flex: 5,
-              child: FondoFoto(
-                imagen: imagen,
-                child: SafeArea(
-                  child: Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 12, 48, 24),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        cabecera,
-                        const Spacer(),
-                        titular,
-                        if (subtitulo != null) ...[
-                          const SizedBox(height: 12),
-                          ConstrainedBox(
-                            constraints: const BoxConstraints(maxWidth: 520),
-                            child: subtitulo,
-                          ),
-                        ],
-                      ],
-                    ),
+    return ColorSeccion(
+      color: color,
+      child: Scaffold(
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              BarraSquadra(alVolver: alVolver, etiquetaVolver: etiquetaVolver),
+              Expanded(
+                child: SingleChildScrollView(
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: EdgeInsets.fromLTRB(
+                    amplio ? 28 : 10,
+                    amplio ? 28 : 14,
+                    amplio ? 28 : 10,
+                    32,
                   ),
-                ),
-              ),
-            ),
-            Expanded(
-              flex: 4,
-              child: SafeArea(
-                child: LayoutBuilder(
-                  builder: (context, limites) => SingleChildScrollView(
-                    keyboardDismissBehavior:
-                        ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: Align(
+                    alignment: Alignment.topCenter,
                     child: ConstrainedBox(
-                      constraints: BoxConstraints(minHeight: limites.maxHeight),
-                      child: Center(child: formulario),
+                      constraints: BoxConstraints(
+                        maxWidth: lado != null && amplio ? 1040 : 620,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 14,
+                        children: [
+                          ?encima,
+                          if (lado != null && amplio)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              spacing: 28,
+                              children: [
+                                SizedBox(width: 320, child: lado),
+                                Expanded(child: hoja),
+                              ],
+                            )
+                          else
+                            hoja,
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          ],
-        ),
-      );
-    }
-    return Scaffold(
-      body: SingleChildScrollView(
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            FondoFoto(
-              imagen: imagen,
-              child: SafeArea(
-                bottom: false,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(12, 0, 20, teclado ? 16 : 28),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      cabecera,
-                      // Con el teclado cerrado la pista gana presencia.
-                      SizedBox(
-                        height: teclado
-                            ? 4
-                            : max(28, MediaQuery.sizeOf(context).height * .14),
-                      ),
-                      Padding(
-                        padding: const EdgeInsets.only(left: 8),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          spacing: 8,
-                          children: [titular, ?subtitulo],
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-            SafeArea(top: false, child: formulario),
-          ],
+            ],
+          ),
         ),
       ),
     );

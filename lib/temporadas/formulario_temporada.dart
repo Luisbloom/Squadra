@@ -1,3 +1,4 @@
+import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -162,7 +163,7 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
     return PopScope(
       canPop: !_guardando,
       child: MarcoClub(
-        imagen: 'temporada',
+        color: TemaSquadra.accion,
         titulo: nueva ? 'Nueva temporada' : 'Editar temporada',
         alVolver: _guardando ? null : () => Navigator.pop(context),
         etiquetaVolver: 'Volver',
