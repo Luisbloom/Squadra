@@ -1,5 +1,6 @@
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/agenda/tira_jornada.dart';
 import 'package:squadra/balance/panel_balance.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -151,16 +152,19 @@ class _FichaTemporadaState extends State<FichaTemporada> {
       return MarcoTemporadas(
         imagen: temporada?.archivada == true
             ? 'archivadas'
-            : switch (_seccion) {
-                SeccionTemporada.agenda => 'agenda',
-                SeccionTemporada.gastos => 'gastos',
-                SeccionTemporada.balance => 'balance',
-                SeccionTemporada.documentos => 'documentos',
-                SeccionTemporada.miembros => 'miembros',
-              },
+            : fotoSeccion(_seccion),
         lateral: temporada == null
             ? null
             : _MenuSecciones(seleccion: _seccion, alElegir: elegir),
+        superior: temporada == null
+            ? null
+            : _TiraTemporada(
+                key: ValueKey(('tira', temporada.id, _version)),
+                cuenta: widget.usuarioId,
+                temporada: temporada,
+                servicio: widget.servicioAgenda,
+                alPulsar: () => elegir(SeccionTemporada.agenda),
+              ),
         derecha: temporada == null
             ? null
             : ResumenTemporada(
@@ -381,11 +385,25 @@ class _MenuSecciones extends StatelessWidget {
                 child: Row(
                   spacing: 12,
                   children: [
-                    Icon(
-                      seccion.icono,
-                      color: seccion == seleccion
-                          ? TemaSquadra.acento
-                          : TemaSquadra.icono,
+                    // Cada sección con su foto, como las historias de una liga.
+                    Container(
+                      padding: const EdgeInsets.all(2),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: seccion == seleccion
+                              ? TemaSquadra.accion
+                              : TemaSquadra.borde,
+                          width: 2,
+                        ),
+                      ),
+                      child: CircleAvatar(
+                        radius: 17,
+                        backgroundColor: TemaSquadra.elevada,
+                        backgroundImage: AssetImage(
+                          'recursos/imagenes/${fotoSeccion(seccion)}.jpg',
+                        ),
+                      ),
                     ),
                     Flexible(
                       child: Text(
@@ -408,5 +426,54 @@ class _MenuSecciones extends StatelessWidget {
           ),
         ),
     ],
+  );
+}
+
+/// Foto de cada sección en `recursos/imagenes`.
+String fotoSeccion(SeccionTemporada seccion) => switch (seccion) {
+  SeccionTemporada.agenda => 'agenda',
+  SeccionTemporada.gastos => 'gastos',
+  SeccionTemporada.balance => 'balance',
+  SeccionTemporada.documentos => 'documentos',
+  SeccionTemporada.miembros => 'miembros',
+};
+
+/// La tira de jornada de esta temporada, sobre las columnas.
+class _TiraTemporada extends StatefulWidget {
+  const _TiraTemporada({
+    super.key,
+    required this.cuenta,
+    required this.temporada,
+    required this.alPulsar,
+    this.servicio,
+  });
+
+  final String cuenta;
+  final Temporada temporada;
+  final VoidCallback alPulsar;
+  final ServicioAgenda? servicio;
+
+  @override
+  State<_TiraTemporada> createState() => _TiraTemporadaState();
+}
+
+class _TiraTemporadaState extends State<_TiraTemporada> {
+  late final _citas = (widget.servicio ?? AgendaSupabase())
+      .listar(widget.cuenta, widget.temporada.id)
+      .then(
+        (actividades) => citasPendientes([
+          for (final a in actividades)
+            (actividad: a, temporada: null, id: widget.temporada.id),
+        ], DateTime.now()),
+      );
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<List<CitaJornada>>(
+    future: _citas,
+    // La agenda ya avisa si la lectura falla; la tira solo acompaña.
+    builder: (context, respuesta) => TiraJornada(
+      citas: (respuesta.data ?? const []).take(12).toList(),
+      alPulsar: (_) => widget.alPulsar(),
+    ),
   );
 }

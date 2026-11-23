@@ -44,7 +44,11 @@ class MarcoTemporadas extends StatelessWidget {
     this.accion,
     this.imagen = 'temporadas',
     this.derecha,
+    this.superior,
   });
+
+  /// Franja a todo el ancho entre la cabecera y las columnas.
+  final Widget? superior;
 
   /// Resumen a la derecha en pantallas muy anchas (portátil y escritorio).
   final Widget? derecha;
@@ -152,23 +156,30 @@ class MarcoTemporadas extends StatelessWidget {
         ),
       ),
     );
+    final columnas = amplio && lateral != null
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              SizedBox(width: 210, child: lateral),
+              const SizedBox(width: 28),
+              Expanded(child: child),
+              if (derecha != null &&
+                  MediaQuery.sizeOf(context).width >= anchoResumen) ...[
+                const SizedBox(width: 28),
+                SizedBox(width: 340, child: derecha),
+              ],
+            ],
+          )
+        : child;
     final contenido = Padding(
       padding: EdgeInsets.fromLTRB(margen, 24, margen, 40),
-      child: amplio && lateral != null
-          ? Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                SizedBox(width: 210, child: lateral),
-                const SizedBox(width: 28),
-                Expanded(child: child),
-                if (derecha != null &&
-                    MediaQuery.sizeOf(context).width >= anchoResumen) ...[
-                  const SizedBox(width: 28),
-                  SizedBox(width: 340, child: derecha),
-                ],
-              ],
-            )
-          : child,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          if (superior != null) ...[superior!, const SizedBox(height: 24)],
+          columnas,
+        ],
+      ),
     );
     return Scaffold(
       bottomNavigationBar: amplio ? null : barraInferior,

@@ -449,7 +449,7 @@ class _FilaActividad extends StatelessWidget {
           actividad.inicio,
           style: textos.headlineSmall?.copyWith(
             fontSize: 28,
-            color: TemaSquadra.parque,
+            color: TemaSquadra.destacado,
             fontFeatures: TemaSquadra.cifras,
           ),
         ),

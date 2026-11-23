@@ -244,7 +244,7 @@ class _FilaSaldo extends StatelessWidget {
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final recibe = fila.saldo > 0;
-    final color = recibe ? TemaSquadra.parque : TemaSquadra.acento;
+    final color = recibe ? TemaSquadra.destacado : TemaSquadra.acento;
     return Container(
       padding: const EdgeInsets.symmetric(vertical: 12),
       decoration: BoxDecoration(

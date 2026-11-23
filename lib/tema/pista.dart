@@ -175,7 +175,7 @@ class _FranjaGranate extends CustomPainter {
       ..lineTo(size.width, size.height - FondoFoto.corte)
       ..lineTo(0, size.height)
       ..close();
-    canvas.drawPath(banda, Paint()..color = TemaSquadra.granate);
+    canvas.drawPath(banda, Paint()..color = TemaSquadra.accion);
   }
 
   @override

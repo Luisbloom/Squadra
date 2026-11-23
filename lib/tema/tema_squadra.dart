@@ -1,35 +1,152 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Estilo «noche de partido»: el pabellón de noche (azul marino), el granate
-/// de las equipaciones y el dorado del parqué. Anton para titulares y cifras
-/// de marcador; Barlow para el texto.
+/// Paletas de Squadra. Se elige al compilar con
+/// `--dart-define=PALETA=volt|cesped|champions`; sin ella, `noche`.
+/// Anton para titulares y cifras de marcador; Barlow para el texto.
 abstract final class TemaSquadra {
-  // Azules del pabellón: cabeceras y superficies.
-  static const pista = Color(0xFF2747A8);
-  static const pistaProfunda = Color(0xFF13265F);
-  static const pistaNoche = Color(0xFF0A1430);
+  static const _paleta = String.fromEnvironment('PALETA');
+
+  // Cabeceras y fondos de pista.
+  static const pista = _paleta == 'volt'
+      ? Color(0xFF2A2D33)
+      : _paleta == 'cesped'
+      ? Color(0xFF1F6B45)
+      : _paleta == 'champions'
+      ? Color(0xFF1E3CFF)
+      : Color(0xFF2747A8);
+  static const pistaProfunda = _paleta == 'volt'
+      ? Color(0xFF16181C)
+      : _paleta == 'cesped'
+      ? Color(0xFF0F3B27)
+      : _paleta == 'champions'
+      ? Color(0xFF0A1A8A)
+      : Color(0xFF13265F);
+  static const pistaNoche = _paleta == 'volt'
+      ? Color(0xFF0B0C0E)
+      : _paleta == 'cesped'
+      ? Color(0xFF062016)
+      : _paleta == 'champions'
+      ? Color(0xFF040B3A)
+      : Color(0xFF0A1430);
   static const linea = Color(0xFFFFFFFF);
 
-  static const fondo = Color(0xFF0A1128);
-  static const superficie = Color(0xFF121C3D);
-  static const elevada = Color(0xFF1B2852);
-  static const borde = Color(0xFF263563);
-  static const regla = Color(0xFF1E2B55);
-  static const control = Color(0xFF3A4B80);
-  static const tinta = Color(0xFFF3F5FF);
-  static const tenue = Color(0xFFA7B2D4);
-  static const icono = Color(0xFF8A97C2);
+  static const fondo = _paleta == 'volt'
+      ? Color(0xFF0B0C0E)
+      : _paleta == 'cesped'
+      ? Color(0xFF061A11)
+      : _paleta == 'champions'
+      ? Color(0xFF030828)
+      : Color(0xFF0A1128);
+  static const superficie = _paleta == 'volt'
+      ? Color(0xFF16181C)
+      : _paleta == 'cesped'
+      ? Color(0xFF0C2A1C)
+      : _paleta == 'champions'
+      ? Color(0xFF0A1550)
+      : Color(0xFF121C3D);
+  static const elevada = _paleta == 'volt'
+      ? Color(0xFF1F2228)
+      : _paleta == 'cesped'
+      ? Color(0xFF123724)
+      : _paleta == 'champions'
+      ? Color(0xFF102068)
+      : Color(0xFF1B2852);
+  static const borde = _paleta == 'volt'
+      ? Color(0xFF2C3038)
+      : _paleta == 'cesped'
+      ? Color(0xFF1C4A32)
+      : _paleta == 'champions'
+      ? Color(0xFF1B2F86)
+      : Color(0xFF263563);
+  static const regla = _paleta == 'volt'
+      ? Color(0xFF22252B)
+      : _paleta == 'cesped'
+      ? Color(0xFF15402B)
+      : _paleta == 'champions'
+      ? Color(0xFF132672)
+      : Color(0xFF1E2B55);
+  static const control = _paleta == 'volt'
+      ? Color(0xFF434852)
+      : _paleta == 'cesped'
+      ? Color(0xFF2E6A4B)
+      : _paleta == 'champions'
+      ? Color(0xFF2C45A8)
+      : Color(0xFF3A4B80);
+  static const tinta = _paleta == 'volt'
+      ? Color(0xFFF5F6F2)
+      : _paleta == 'cesped'
+      ? Color(0xFFF1F7F2)
+      : _paleta == 'champions'
+      ? Color(0xFFF2F5FF)
+      : Color(0xFFF3F5FF);
+  static const tenue = _paleta == 'volt'
+      ? Color(0xFFA9ADB5)
+      : _paleta == 'cesped'
+      ? Color(0xFFA4C2B0)
+      : _paleta == 'champions'
+      ? Color(0xFFA6B2E8)
+      : Color(0xFFA7B2D4);
+  static const icono = _paleta == 'volt'
+      ? Color(0xFF8B9099)
+      : _paleta == 'cesped'
+      ? Color(0xFF84A894)
+      : _paleta == 'champions'
+      ? Color(0xFF8394D6)
+      : Color(0xFF8A97C2);
 
-  // El granate del club: la acción principal y lo que hay que mirar.
-  static const granate = Color(0xFFB5174A);
-  static const acento = Color(0xFFF2385F);
-  static const acentoSuave = Color(0xFF3A1534);
-  static const acentoPista = Color(0xFFFF9BB0);
-  static const acentoTinta = Color(0xFFFFC2CF);
+  // La acción principal y lo que hay que mirar.
+  static const accion = _paleta == 'volt'
+      ? Color(0xFFD7FF3A)
+      : _paleta == 'cesped'
+      ? Color(0xFFF2C14E)
+      : _paleta == 'champions'
+      ? Color(0xFF00D4FF)
+      : Color(0xFFB5174A);
+  static const sobreAccion = _paleta == 'volt'
+      ? Color(0xFF0B0C0E)
+      : _paleta == 'cesped'
+      ? Color(0xFF1A1405)
+      : _paleta == 'champions'
+      ? Color(0xFF02122E)
+      : Color(0xFFFFFFFF);
+  static const acento = _paleta == 'volt'
+      ? Color(0xFFD7FF3A)
+      : _paleta == 'cesped'
+      ? Color(0xFFF2C14E)
+      : _paleta == 'champions'
+      ? Color(0xFF00D4FF)
+      : Color(0xFFF2385F);
+  static const acentoSuave = _paleta == 'volt'
+      ? Color(0xFF2B3313)
+      : _paleta == 'cesped'
+      ? Color(0xFF3A3112)
+      : _paleta == 'champions'
+      ? Color(0xFF0A2E5E)
+      : Color(0xFF3A1534);
+  static const acentoPista = _paleta == 'volt'
+      ? Color(0xFFE8FF8A)
+      : _paleta == 'cesped'
+      ? Color(0xFFF8DC8F)
+      : _paleta == 'champions'
+      ? Color(0xFF7FE9FF)
+      : Color(0xFFFF9BB0);
+  static const acentoTinta = _paleta == 'volt'
+      ? Color(0xFFE3FF7A)
+      : _paleta == 'cesped'
+      ? Color(0xFFFBE3A1)
+      : _paleta == 'champions'
+      ? Color(0xFF9FEFFF)
+      : Color(0xFFFFC2CF);
 
-  // El parqué: lo que se recibe y los detalles cálidos.
-  static const parque = Color(0xFFE8A75C);
+  // Segundo acento: lo que se recibe y las cifras de marcador.
+  static const destacado = _paleta == 'volt'
+      ? Color(0xFFFF6A2B)
+      : _paleta == 'cesped'
+      ? Color(0xFF6FE3A8)
+      : _paleta == 'champions'
+      ? Color(0xFFFFD23F)
+      : Color(0xFFE8A75C);
   static const error = Color(0xFFFF7A8A);
   static const errorSuave = Color(0xFF3A1220);
 
@@ -70,8 +187,8 @@ abstract final class TemaSquadra {
     canvasColor: fondo,
     splashFactory: InkSparkle.splashFactory,
     colorScheme: const ColorScheme.dark(
-      primary: granate,
-      onPrimary: linea,
+      primary: accion,
+      onPrimary: sobreAccion,
       primaryContainer: acentoSuave,
       onPrimaryContainer: acentoTinta,
       secondary: acento,
@@ -191,8 +308,8 @@ abstract final class TemaSquadra {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: granate,
-        foregroundColor: linea,
+        backgroundColor: accion,
+        foregroundColor: sobreAccion,
         disabledBackgroundColor: control,
         minimumSize: const Size(48, 48),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -264,8 +381,8 @@ abstract final class TemaSquadra {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         backgroundColor: elevada,
-        selectedBackgroundColor: granate,
-        selectedForegroundColor: linea,
+        selectedBackgroundColor: accion,
+        selectedForegroundColor: sobreAccion,
         foregroundColor: tenue,
         side: const BorderSide(color: elevada),
         shape: _forma,
@@ -328,8 +445,9 @@ abstract final class TemaSquadra {
     ),
     timePickerTheme: const TimePickerThemeData(backgroundColor: superficie),
     checkboxTheme: CheckboxThemeData(
+      checkColor: const WidgetStatePropertyAll(sobreAccion),
       fillColor: WidgetStateProperty.resolveWith(
-        (estados) => estados.contains(WidgetState.selected) ? granate : null,
+        (estados) => estados.contains(WidgetState.selected) ? accion : null,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
     ),

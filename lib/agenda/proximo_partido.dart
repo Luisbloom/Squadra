@@ -73,8 +73,11 @@ class ProximoPartido extends StatelessWidget {
     required this.equipo,
     required this.ahora,
     this.compacto = false,
+    this.imagen,
   });
 
+  /// Foto de fondo en `recursos/imagenes`; sin ella, la pista dibujada.
+  final String? imagen;
   final Actividad actividad;
   final String equipo;
   final DateTime ahora;
@@ -104,7 +107,7 @@ class ProximoPartido extends StatelessWidget {
         actividad.inicio,
         style: textos.displaySmall?.copyWith(
           fontSize: compacto ? 36 : 52,
-          color: TemaSquadra.parque,
+          color: TemaSquadra.destacado,
           fontFeatures: TemaSquadra.cifras,
         ),
       ),
@@ -116,8 +119,8 @@ class ProximoPartido extends StatelessWidget {
           '${actividad.titulo}, $dia a las ${actividad.inicio}'
           '${lugar == null ? '' : ' en $lugar'}. ${cuentaAtras(fecha, ahora)}.',
       excludeSemantics: true,
-      child: FondoPista(
-        radio: 16,
+      child: _Fondo(
+        imagen: imagen,
         child: Padding(
           padding: const EdgeInsets.fromLTRB(20, 16, 20, 20),
           child: Column(
@@ -135,7 +138,7 @@ class ProximoPartido extends StatelessWidget {
                   ),
                   DecoratedBox(
                     decoration: BoxDecoration(
-                      color: TemaSquadra.granate,
+                      color: TemaSquadra.accion,
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Padding(
@@ -148,7 +151,7 @@ class ProximoPartido extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w700,
-                          color: TemaSquadra.linea,
+                          color: TemaSquadra.sobreAccion,
                         ),
                       ),
                     ),
@@ -250,14 +253,14 @@ class _Equipo extends StatelessWidget {
           height: compacto ? 46 : 64,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: propio ? TemaSquadra.granate : TemaSquadra.linea,
+            color: propio ? TemaSquadra.accion : TemaSquadra.linea,
             border: Border.all(color: TemaSquadra.linea, width: 3),
           ),
           alignment: Alignment.center,
           child: propio
               ? MarcaSquadra(
                   tamano: compacto ? 26 : 36,
-                  color: TemaSquadra.linea,
+                  color: TemaSquadra.sobreAccion,
                 )
               : Text(
                   iniciales,
@@ -280,6 +283,50 @@ class _Equipo extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+class _Fondo extends StatelessWidget {
+  const _Fondo({required this.imagen, required this.child});
+  final String? imagen;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (imagen == null) return FondoPista(radio: 16, child: child);
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(18),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'recursos/imagenes/$imagen.jpg',
+              fit: BoxFit.cover,
+              alignment: const Alignment(.6, -.3),
+              excludeFromSemantics: true,
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    TemaSquadra.pistaNoche.withValues(alpha: .96),
+                    TemaSquadra.pistaNoche.withValues(alpha: .78),
+                    TemaSquadra.pistaNoche.withValues(alpha: .35),
+                  ],
+                  stops: const [0, .55, 1],
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(
+            child: CustomPaint(painter: PintorPista(opacidad: .1)),
+          ),
+          child,
+        ],
+      ),
     );
   }
 }

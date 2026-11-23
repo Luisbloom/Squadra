@@ -1,4 +1,5 @@
-import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/tira_jornada.dart';
+import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -129,9 +130,17 @@ class _MisTemporadasState extends State<MisTemporadas> {
         final temporadas = respuesta.requireData;
         final activas = temporadas.where((t) => !t.archivada).toList();
         final archivadas = temporadas.where((t) => t.archivada).toList();
-        final lista = Column(
+        return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (activas.isNotEmpty)
+              JornadaDelClub(
+                key: ValueKey(activas.map((t) => t.id).join()),
+                cuenta: widget.usuarioId,
+                temporadas: activas,
+                servicio: widget.servicioAgenda,
+                alAbrir: (id) => _abrir(temporadaId: id),
+              ),
             LayoutBuilder(
               builder: (context, limites) {
                 final nueva = FilledButton.icon(
@@ -214,35 +223,15 @@ class _MisTemporadasState extends State<MisTemporadas> {
             ],
           ],
         );
-        // En portátil, lo próximo de todas las temporadas a la derecha.
-        if (MediaQuery.sizeOf(context).width < 1100 || activas.isEmpty) {
-          return lista;
-        }
-        return Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Expanded(child: lista),
-            const SizedBox(width: 28),
-            SizedBox(
-              width: 360,
-              child: LoProximo(
-                key: ValueKey(activas.map((t) => t.id).join()),
-                cuenta: widget.usuarioId,
-                temporadas: activas,
-                servicio: widget.servicioAgenda,
-                alAbrir: (id) => _abrir(temporadaId: id),
-              ),
-            ),
-          ],
-        );
       },
     ),
   );
 }
 
-/// Las próximas actividades de todas las temporadas activas, por fecha.
-class LoProximo extends StatefulWidget {
-  const LoProximo({
+/// Lo que viene en todas las temporadas activas: el próximo partido como
+/// portada y la tira de jornada con el resto de citas.
+class JornadaDelClub extends StatefulWidget {
+  const JornadaDelClub({
     super.key,
     required this.cuenta,
     required this.temporadas,
@@ -256,156 +245,77 @@ class LoProximo extends StatefulWidget {
   final ServicioAgenda? servicio;
 
   @override
-  State<LoProximo> createState() => _LoProximoState();
+  State<JornadaDelClub> createState() => _JornadaDelClubState();
 }
 
-class _LoProximoState extends State<LoProximo> {
+class _JornadaDelClubState extends State<JornadaDelClub> {
   late final _citas = _leer();
 
-  Future<List<(Temporada, Actividad)>> _leer() async {
+  Future<List<CitaJornada>> _leer() async {
     final servicio = widget.servicio ?? AgendaSupabase();
-    final hoy = DateTime.now();
-    final inicio = DateTime(hoy.year, hoy.month, hoy.day);
     final listas = await Future.wait([
       for (final t in widget.temporadas)
         servicio
             .listar(widget.cuenta, t.id)
-            .then((actividades) => [for (final a in actividades) (t, a)]),
+            .then(
+              (actividades) => [
+                for (final a in actividades)
+                  (actividad: a, temporada: t.datos.nombre, id: t.id),
+              ],
+            ),
     ]);
-    String clave((Temporada, Actividad) c) =>
-        '${c.$2.fecha.toIso8601String()} ${c.$2.inicio}';
-    return [
-      for (final lista in listas)
-        for (final cita in lista)
-          if (!cita.$2.fecha.isBefore(inicio)) cita,
-    ]..sort((a, b) => clave(a).compareTo(clave(b)));
+    return citasPendientes([for (final l in listas) ...l], DateTime.now());
   }
 
   @override
-  Widget build(BuildContext context) {
-    final textos = Theme.of(context).textTheme;
-    return Card(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 16, 18, 10),
+  Widget build(BuildContext context) => FutureBuilder<List<CitaJornada>>(
+    future: _citas,
+    builder: (context, respuesta) {
+      // La jornada acompaña a la lista; si falla, las tarjetas siguen ahí.
+      final citas = respuesta.data ?? const <CitaJornada>[];
+      if (citas.isEmpty) return const SizedBox.shrink();
+      final ahora = DateTime.now();
+      final destacada = proximaActividad([
+        for (final c in citas) c.actividad,
+      ], ahora);
+      final suya = citas.firstWhere((c) => c.actividad == destacada);
+      final equipo = widget.temporadas
+          .firstWhere((t) => t.id == suya.id)
+          .datos
+          .equipo;
+      final textos = Theme.of(context).textTheme;
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 28),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (destacada != null)
+              Semantics(
+                button: true,
+                child: GestureDetector(
+                  onTap: () => widget.alAbrir(suya.id),
+                  child: ProximoPartido(
+                    actividad: destacada,
+                    equipo: equipo,
+                    ahora: ahora,
+                    imagen: 'portada',
+                  ),
+                ),
+              ),
+            const SizedBox(height: 24),
             Semantics(
               header: true,
-              child: Text('Lo próximo', style: textos.headlineSmall),
+              child: Text('Lo que viene', style: textos.headlineSmall),
             ),
-            const SizedBox(height: 8),
-            FutureBuilder(
-              future: _citas,
-              builder: (context, respuesta) {
-                if (respuesta.connectionState != ConnectionState.done) {
-                  return const LinearProgressIndicator(
-                    semanticsLabel: 'Cargando lo próximo',
-                  );
-                }
-                final citas = respuesta.data ?? const [];
-                if (citas.isEmpty) {
-                  return Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    child: Text(
-                      respuesta.hasError
-                          ? 'No se pudo leer la agenda.'
-                          : 'Nada en el calendario de tus temporadas.',
-                      style: textos.bodySmall,
-                    ),
-                  );
-                }
-                return Column(
-                  children: [
-                    for (final (temporada, cita) in citas.take(6))
-                      InkWell(
-                        onTap: () => widget.alAbrir(temporada.id),
-                        borderRadius: BorderRadius.circular(10),
-                        child: Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 10),
-                          child: Row(
-                            spacing: 14,
-                            children: [
-                              _Dia(cita.fecha),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      cita.titulo,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textos.titleMedium,
-                                    ),
-                                    Text(
-                                      '${cita.inicio}, ${temporada.datos.nombre}',
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      style: textos.bodySmall,
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                  ],
-                );
-              },
+            const SizedBox(height: 10),
+            TiraJornada(
+              citas: citas.take(10).toList(),
+              alPulsar: (c) => widget.alAbrir(c.id),
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-/// Fecha como la hoja de un calendario: el día grande y el mes debajo.
-class _Dia extends StatelessWidget {
-  const _Dia(this.fecha);
-  final DateTime fecha;
-
-  static const _meses = [
-    'ene',
-    'feb',
-    'mar',
-    'abr',
-    'may',
-    'jun',
-    'jul',
-    'ago',
-    'sep',
-    'oct',
-    'nov',
-    'dic',
-  ];
-
-  @override
-  Widget build(BuildContext context) => Container(
-    width: 52,
-    padding: const EdgeInsets.symmetric(vertical: 6),
-    decoration: const BoxDecoration(
-      color: TemaSquadra.elevada,
-      border: Border(top: BorderSide(color: TemaSquadra.granate, width: 4)),
-    ),
-    child: Column(
-      children: [
-        Text(
-          '${fecha.day}',
-          style: const TextStyle(
-            fontFamily: TemaSquadra.titular,
-            fontSize: 24,
-            height: 1.1,
-            color: TemaSquadra.tinta,
-          ),
-        ),
-        Text(
-          _meses[fecha.month - 1],
-          style: const TextStyle(fontSize: 13, color: TemaSquadra.tenue),
-        ),
-      ],
-    ),
+      );
+    },
   );
 }
 

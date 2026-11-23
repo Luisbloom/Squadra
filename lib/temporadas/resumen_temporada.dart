@@ -92,6 +92,27 @@ class _ResumenTemporadaState extends State<ResumenTemporada> {
               ahora: ahora,
               compacto: true,
             ),
+          // Las cifras de la temporada, como el marcador de un pabellón.
+          GridView.count(
+            crossAxisCount: 2,
+            shrinkWrap: true,
+            physics: const NeverScrollableScrollPhysics(),
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 1.55,
+            children: [
+              _Cifra(
+                '${agenda.where((a) => a.categoria == CategoriaActividad.partido).length}',
+                'Partidos',
+              ),
+              _Cifra(
+                '${agenda.where((a) => a.categoria == CategoriaActividad.entrenamiento).length}',
+                'Entrenamientos',
+              ),
+              _Cifra(euros(gastos.fold(0, (s, g) => s + g.importe)), 'Gastado'),
+              _Cifra('${miembros.length}', 'Miembros'),
+            ],
+          ),
           if (mio != null)
             _Bloque(
               titulo: 'Tu saldo',
@@ -150,7 +171,7 @@ class _ResumenTemporadaState extends State<ResumenTemporada> {
                               style: const TextStyle(
                                 fontFamily: TemaSquadra.titular,
                                 fontSize: 18,
-                                color: TemaSquadra.parque,
+                                color: TemaSquadra.destacado,
                                 fontFeatures: TemaSquadra.cifras,
                               ),
                             ),
@@ -222,7 +243,7 @@ class _MiSaldo extends StatelessWidget {
           fontSize: 34,
           height: 1.1,
           color: saldo > 0
-              ? TemaSquadra.parque
+              ? TemaSquadra.destacado
               : saldo < 0
               ? TemaSquadra.acento
               : TemaSquadra.tinta,
@@ -291,4 +312,45 @@ class _Plantilla extends StatelessWidget {
       ],
     );
   }
+}
+
+class _Cifra extends StatelessWidget {
+  const _Cifra(this.valor, this.etiqueta);
+  final String valor, etiqueta;
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: TemaSquadra.superficie,
+      borderRadius: BorderRadius.circular(12),
+      border: Border.all(color: TemaSquadra.borde),
+    ),
+    child: Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(
+              valor,
+              style: const TextStyle(
+                fontFamily: TemaSquadra.titular,
+                fontSize: 30,
+                height: 1.1,
+                color: TemaSquadra.tinta,
+                fontFeatures: TemaSquadra.cifras,
+              ),
+            ),
+          ),
+          Text(
+            etiqueta,
+            style: const TextStyle(fontSize: 13, color: TemaSquadra.tenue),
+          ),
+        ],
+      ),
+    ),
+  );
 }
