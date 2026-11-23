@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:squadra/tema/marco_club.dart';
+import 'package:squadra/tema/pista.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
@@ -8,8 +9,23 @@ Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
         transitionDuration: duracionClub(context),
         reverseTransitionDuration: duracionClub(context),
         pageBuilder: (_, _, _) => pantalla,
-        transitionsBuilder: (_, animacion, _, child) =>
-            FadeTransition(opacity: animacion, child: child),
+        // Entra deslizándose desde la banda, como un jugador que sale al campo.
+        transitionsBuilder: (_, animacion, _, child) {
+          final curva = CurvedAnimation(
+            parent: animacion,
+            curve: Curves.easeOutCubic,
+          );
+          return FadeTransition(
+            opacity: curva,
+            child: SlideTransition(
+              position: Tween(
+                begin: const Offset(.06, 0),
+                end: Offset.zero,
+              ).animate(curva),
+              child: child,
+            ),
+          );
+        },
       ),
     );
 
@@ -19,33 +35,48 @@ class MarcoTemporadas extends StatelessWidget {
     required this.titulo,
     required this.child,
     this.subtitulo,
+    this.detalle,
     this.alPerfil,
     this.alVolver,
     this.barraInferior,
+    this.lateral,
     this.accion,
   });
+
+  final String titulo;
+  final String? subtitulo;
+
+  /// Datos bajo el título, sobre la pista.
+  final Widget? detalle;
+  final Widget child;
+  final VoidCallback? alPerfil;
+  final VoidCallback? alVolver;
+  final Widget? barraInferior;
+
+  /// Navegación de secciones a la izquierda en pantallas amplias.
+  final Widget? lateral;
 
   /// Acción de la barra superior cuando no se muestra «Mi perfil».
   final Widget? accion;
 
-  final Widget? barraInferior;
-  final String titulo;
-  final String? subtitulo;
-  final Widget child;
-  final VoidCallback? alPerfil;
-  final VoidCallback? alVolver;
-
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    return Scaffold(
-      bottomNavigationBar: barraInferior,
-      body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 40),
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 1100),
+    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    final margen = amplio ? 32.0 : 16.0;
+    final cabecera = FondoPista(
+      child: SafeArea(
+        bottom: false,
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1240),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(
+                margen - 8,
+                0,
+                margen,
+                amplio ? 36 : 24,
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -57,39 +88,88 @@ class MarcoTemporadas extends StatelessWidget {
                         : TextButton.icon(
                             onPressed: alPerfil,
                             style: TextButton.styleFrom(
-                              foregroundColor: TemaSquadra.tinta,
+                              foregroundColor: TemaSquadra.linea,
                             ),
                             icon: const Icon(Icons.person_outline),
                             label: const Text('Mi perfil'),
                           ),
                   ),
+                  SizedBox(height: amplio ? 28 : 16),
                   Padding(
-                    padding: const EdgeInsets.fromLTRB(4, 12, 4, 20),
+                    padding: const EdgeInsets.only(left: 8),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 6,
                       children: [
                         Semantics(
                           header: true,
-                          child: Text(titulo, style: textos.headlineMedium),
+                          child: Text(
+                            titulo,
+                            style:
+                                (amplio
+                                        ? textos.displaySmall?.copyWith(
+                                            fontSize: 56,
+                                          )
+                                        : textos.headlineLarge)
+                                    ?.copyWith(color: TemaSquadra.linea),
+                          ),
                         ),
-                        if (subtitulo != null) ...[
-                          const SizedBox(height: 4),
+                        if (subtitulo != null)
                           Text(
                             subtitulo!,
-                            style: textos.bodySmall?.copyWith(fontSize: 14),
+                            style: textos.titleMedium?.copyWith(
+                              color: TemaSquadra.linea.withValues(alpha: .88),
+                            ),
+                          ),
+                        if (detalle != null) ...[
+                          const SizedBox(height: 6),
+                          DefaultTextStyle.merge(
+                            style: const TextStyle(color: TemaSquadra.linea),
+                            child: IconTheme.merge(
+                              data: const IconThemeData(
+                                color: TemaSquadra.acentoPista,
+                              ),
+                              child: detalle!,
+                            ),
                           ),
                         ],
                       ],
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 4),
-                    child: child,
-                  ),
                 ],
               ),
             ),
           ),
+        ),
+      ),
+    );
+    final contenido = Padding(
+      padding: EdgeInsets.fromLTRB(margen, 24, margen, 40),
+      child: amplio && lateral != null
+          ? Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                SizedBox(width: 220, child: lateral),
+                const SizedBox(width: 32),
+                Expanded(child: child),
+              ],
+            )
+          : child,
+    );
+    return Scaffold(
+      bottomNavigationBar: amplio ? null : barraInferior,
+      body: SingleChildScrollView(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            cabecera,
+            Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1240),
+                child: contenido,
+              ),
+            ),
+          ],
         ),
       ),
     );

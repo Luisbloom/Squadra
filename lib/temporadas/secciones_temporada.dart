@@ -16,6 +16,7 @@ class SeccionesTemporada extends StatefulWidget {
     this.miembros,
     this.agenda,
     this.gastos,
+    this.balance,
     this.mostrarSelector = true,
   });
   final String temporadaId;
@@ -26,6 +27,7 @@ class SeccionesTemporada extends StatefulWidget {
   final Widget? miembros;
   final Widget? agenda;
   final Widget? gastos;
+  final Widget? balance;
 
   /// En pantallas estrechas la ficha muestra la barra inferior en su lugar.
   final bool mostrarSelector;
@@ -64,6 +66,7 @@ class _SeccionesTemporadaState extends State<SeccionesTemporada> {
     SeccionTemporada.agenda => widget.agenda,
     SeccionTemporada.miembros => widget.miembros,
     SeccionTemporada.gastos => widget.gastos,
+    SeccionTemporada.balance => widget.balance,
     _ => null,
   };
 

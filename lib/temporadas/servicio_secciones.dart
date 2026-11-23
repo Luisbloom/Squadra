@@ -13,6 +13,7 @@ enum SeccionTemporada {
     Icons.receipt_long_outlined,
     'Aún no hay gastos registrados.',
   ),
+  balance('Balance', Icons.balance_outlined, 'Aún no hay gastos que repartir.'),
   documentos(
     'Documentos',
     Icons.folder_open_outlined,
@@ -56,7 +57,7 @@ class SeccionesSupabase implements ServicioSecciones {
         'actividades',
         'id,titulo,fecha,hora_inicio,pabellon',
       ),
-      SeccionTemporada.gastos => (
+      SeccionTemporada.gastos || SeccionTemporada.balance => (
         'gastos',
         'id,concepto,fecha,importe_centimos',
       ),
@@ -79,7 +80,7 @@ class SeccionesSupabase implements ServicioSecciones {
             .order('fecha', ascending: true)
             .order('hora_inicio', ascending: true)
             .order('id'),
-      SeccionTemporada.gastos =>
+      SeccionTemporada.gastos || SeccionTemporada.balance =>
         consulta.order('fecha', ascending: false).order('id'),
       SeccionTemporada.documentos =>
         consulta.order('subido_el', ascending: false).order('id'),
@@ -101,7 +102,7 @@ class SeccionesSupabase implements ServicioSecciones {
                 sede,
             ].join(' · '),
           ),
-          SeccionTemporada.gastos => (
+          SeccionTemporada.gastos || SeccionTemporada.balance => (
             titulo: fila['concepto'] as String,
             detalle:
                 '${_importe(fila['importe_centimos'] as int)} · ${_fecha(fila['fecha'] as String)}',

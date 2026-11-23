@@ -11,6 +11,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/balance/balance.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/gastos/gasto.dart';
@@ -290,6 +291,28 @@ void main() {
       expect(despues, hasLength(1));
       expect(despues.single.importe, 1000);
       expect(despues.single.partes.map((p) => p.importe), [334, 333, 333]);
+
+      // El balance calculado en Dart coincide con la vista saldos de Supabase.
+      final vista = await marcos
+          .from('saldos')
+          .select('usuario_id,pagado_centimos,asignado_centimos,saldo_centimos')
+          .eq('temporada_id', temporada);
+      final calculado = calcularBalance(despues, [idLucia, idAna, idMarcos]);
+      expect(
+        {
+          for (final f in vista)
+            f['usuario_id']: (
+              (f['pagado_centimos'] as num).toInt(),
+              (f['asignado_centimos'] as num).toInt(),
+              (f['saldo_centimos'] as num).toInt(),
+            ),
+        },
+        {
+          for (final f in calculado)
+            f.usuarioId: (f.pagado, f.asignado, f.saldo),
+        },
+      );
+      expect(calculado.fold(0, (s, f) => s + f.saldo), 0);
 
       // El jugador puede leer el gasto pero no escribirlo.
       await expectLater(

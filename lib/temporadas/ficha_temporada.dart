@@ -1,5 +1,6 @@
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/balance/panel_balance.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -144,13 +145,36 @@ class _FichaTemporadaState extends State<FichaTemporada> {
       final cargando = respuesta.connectionState != ConnectionState.done;
       final temporada = cargando ? null : respuesta.data;
       final datos = temporada?.datos;
-      final estrecha = MediaQuery.sizeOf(context).width < 760;
+      void elegir(SeccionTemporada seccion) =>
+          setState(() => _seccion = seccion);
       return MarcoTemporadas(
-        barraInferior: estrecha && temporada != null
+        lateral: temporada == null
+            ? null
+            : _MenuSecciones(seleccion: _seccion, alElegir: elegir),
+        detalle: temporada == null
+            ? null
+            : Wrap(
+                spacing: 18,
+                runSpacing: 6,
+                children: [
+                  _Dato(Icons.location_on_outlined, temporada.datos.sede),
+                  _Dato(
+                    Icons.calendar_month_outlined,
+                    '${fechaCorta(temporada.datos.inicio)} – ${fechaCorta(temporada.datos.fin)}',
+                  ),
+                  _Dato(Icons.badge_outlined, temporada.nombreCargo),
+                  if (temporada.archivada)
+                    const _Dato(
+                      Icons.inventory_2_outlined,
+                      'Archivada · Solo lectura',
+                    ),
+                ],
+              ),
+        barraInferior: temporada != null
             ? NavigationBar(
                 selectedIndex: _seccion.index,
                 onDestinationSelected: (i) =>
-                    setState(() => _seccion = SeccionTemporada.values[i]),
+                    elegir(SeccionTemporada.values[i]),
                 destinations: [
                   for (final seccion in SeccionTemporada.values)
                     NavigationDestination(
@@ -180,37 +204,16 @@ class _FichaTemporadaState extends State<FichaTemporada> {
             : Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Wrap(
-                    spacing: 16,
-                    runSpacing: 6,
-                    children: [
-                      _Dato(Icons.location_on_outlined, temporada.datos.sede),
-                      _Dato(
-                        Icons.calendar_month_outlined,
-                        '${fechaCorta(temporada.datos.inicio)} – ${fechaCorta(temporada.datos.fin)}',
-                      ),
-                      _Dato(Icons.badge_outlined, temporada.nombreCargo),
-                    ],
-                  ),
                   if (temporada.datos.descripcion case final descripcion?
                       when descripcion.trim().isNotEmpty)
                     Padding(
-                      padding: const EdgeInsets.only(top: 10),
+                      padding: const EdgeInsets.only(bottom: 8),
                       child: Text(
                         descripcion,
                         style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(fontSize: 14),
+                            ?.copyWith(fontSize: 15),
                       ),
                     ),
-                  if (temporada.archivada)
-                    const Padding(
-                      padding: EdgeInsets.only(top: 16),
-                      child: _Dato(
-                        Icons.inventory_2_outlined,
-                        'Archivada · Solo lectura',
-                      ),
-                    ),
-                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 8,
                     runSpacing: 6,
@@ -249,7 +252,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                     alCaducar: widget.alCaducar,
                     servicio: widget.servicioSecciones,
                     inicial: _seccion,
-                    mostrarSelector: !estrecha,
+                    mostrarSelector: false,
                     alSeleccionar: (seccion) {
                       if (_seccion != seccion) {
                         setState(() => _seccion = seccion);
@@ -277,6 +280,19 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                       alCaducar: widget.alCaducar,
                       alActualizarFicha: _recargar,
                     ),
+                    balance: PanelBalance(
+                      key: ValueKey((
+                        'balance',
+                        widget.usuarioId,
+                        temporada.id,
+                        _version,
+                      )),
+                      cuenta: widget.usuarioId,
+                      temporada: temporada,
+                      servicio: widget.servicioGastos,
+                      servicioEquipo: widget.servicioEquipo,
+                      alCaducar: widget.alCaducar,
+                    ),
                     miembros: PanelEquipo(
                       usuarioId: widget.usuarioId,
                       temporada: temporada,
@@ -301,14 +317,75 @@ class _Dato extends StatelessWidget {
   Widget build(BuildContext context) => Row(
     mainAxisSize: MainAxisSize.min,
     children: [
-      Icon(icono, size: 16, color: TemaSquadra.icono),
+      Icon(icono, size: 18),
       const SizedBox(width: 6),
-      Flexible(
-        child: Text(
-          texto,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(fontSize: 14),
+      Flexible(child: Text(texto, style: const TextStyle(fontSize: 15))),
+    ],
+  );
+}
+
+/// Secciones de la temporada en un menú vertical, para portátil.
+class _MenuSecciones extends StatelessWidget {
+  const _MenuSecciones({required this.seleccion, required this.alElegir});
+  final SeccionTemporada seleccion;
+  final ValueChanged<SeccionTemporada> alElegir;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 4,
+    children: [
+      for (final seccion in SeccionTemporada.values)
+        Semantics(
+          selected: seccion == seleccion,
+          button: true,
+          child: Material(
+            color: seccion == seleccion
+                ? TemaSquadra.superficie
+                : Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+              side: seccion == seleccion
+                  ? const BorderSide(color: TemaSquadra.borde)
+                  : BorderSide.none,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: () => alElegir(seccion),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                child: Row(
+                  spacing: 12,
+                  children: [
+                    Icon(
+                      seccion.icono,
+                      color: seccion == seleccion
+                          ? TemaSquadra.acento
+                          : TemaSquadra.icono,
+                    ),
+                    Flexible(
+                      child: Text(
+                        seccion.etiqueta,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: seccion == seleccion
+                              ? FontWeight.w700
+                              : FontWeight.w500,
+                          color: seccion == seleccion
+                              ? TemaSquadra.tinta
+                              : TemaSquadra.tenue,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
-      ),
     ],
   );
 }

@@ -432,8 +432,9 @@ class _FilaActividad extends StatelessWidget {
       children: [
         Text(
           actividad.inicio,
-          style: textos.titleLarge?.copyWith(
-            fontSize: 20,
+          style: textos.headlineSmall?.copyWith(
+            fontSize: 28,
+            color: TemaSquadra.pista,
             fontFeatures: TemaSquadra.cifras,
           ),
         ),
