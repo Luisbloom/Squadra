@@ -1,154 +1,51 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Paletas de Squadra. Se elige al compilar con
-/// `--dart-define=PALETA=volt|cesped|champions`; sin ella, `noche`.
-/// Anton para titulares y cifras de marcador; Barlow para el texto.
+/// Estilo de Squadra: la carpeta del entrenador sobre gris pizarra, con un
+/// color por sección (lleno en la portada, como acento dentro de cada una) y
+/// el dorado de las cartas para las acciones generales. Anton para titulares,
+/// Teko para cifras de marcador, Kalam para lo escrito a mano y Barlow para
+/// el texto.
 abstract final class TemaSquadra {
-  static const _paleta = String.fromEnvironment('PALETA');
-
-  // Cabeceras y fondos de pista.
-  static const pista = _paleta == 'volt'
-      ? Color(0xFF2A2D33)
-      : _paleta == 'cesped'
-      ? Color(0xFF1F6B45)
-      : _paleta == 'champions'
-      ? Color(0xFF1E3CFF)
-      : Color(0xFF2747A8);
-  static const pistaProfunda = _paleta == 'volt'
-      ? Color(0xFF16181C)
-      : _paleta == 'cesped'
-      ? Color(0xFF0F3B27)
-      : _paleta == 'champions'
-      ? Color(0xFF0A1A8A)
-      : Color(0xFF13265F);
-  static const pistaNoche = _paleta == 'volt'
-      ? Color(0xFF0B0C0E)
-      : _paleta == 'cesped'
-      ? Color(0xFF062016)
-      : _paleta == 'champions'
-      ? Color(0xFF040B3A)
-      : Color(0xFF0A1430);
+  // La carpeta y sus hojas.
+  static const pista = Color(0xFF2B3038);
+  static const pistaProfunda = Color(0xFF22262D);
+  static const pistaNoche = Color(0xFF14171C);
   static const linea = Color(0xFFFFFFFF);
 
-  static const fondo = _paleta == 'volt'
-      ? Color(0xFF0B0C0E)
-      : _paleta == 'cesped'
-      ? Color(0xFF061A11)
-      : _paleta == 'champions'
-      ? Color(0xFF030828)
-      : Color(0xFF0A1128);
-  static const superficie = _paleta == 'volt'
-      ? Color(0xFF16181C)
-      : _paleta == 'cesped'
-      ? Color(0xFF0C2A1C)
-      : _paleta == 'champions'
-      ? Color(0xFF0A1550)
-      : Color(0xFF121C3D);
-  static const elevada = _paleta == 'volt'
-      ? Color(0xFF1F2228)
-      : _paleta == 'cesped'
-      ? Color(0xFF123724)
-      : _paleta == 'champions'
-      ? Color(0xFF102068)
-      : Color(0xFF1B2852);
-  static const borde = _paleta == 'volt'
-      ? Color(0xFF2C3038)
-      : _paleta == 'cesped'
-      ? Color(0xFF1C4A32)
-      : _paleta == 'champions'
-      ? Color(0xFF1B2F86)
-      : Color(0xFF263563);
-  static const regla = _paleta == 'volt'
-      ? Color(0xFF22252B)
-      : _paleta == 'cesped'
-      ? Color(0xFF15402B)
-      : _paleta == 'champions'
-      ? Color(0xFF132672)
-      : Color(0xFF1E2B55);
-  static const control = _paleta == 'volt'
-      ? Color(0xFF434852)
-      : _paleta == 'cesped'
-      ? Color(0xFF2E6A4B)
-      : _paleta == 'champions'
-      ? Color(0xFF2C45A8)
-      : Color(0xFF3A4B80);
-  static const tinta = _paleta == 'volt'
-      ? Color(0xFFF5F6F2)
-      : _paleta == 'cesped'
-      ? Color(0xFFF1F7F2)
-      : _paleta == 'champions'
-      ? Color(0xFFF2F5FF)
-      : Color(0xFFF3F5FF);
-  static const tenue = _paleta == 'volt'
-      ? Color(0xFFA9ADB5)
-      : _paleta == 'cesped'
-      ? Color(0xFFA4C2B0)
-      : _paleta == 'champions'
-      ? Color(0xFFA6B2E8)
-      : Color(0xFFA7B2D4);
-  static const icono = _paleta == 'volt'
-      ? Color(0xFF8B9099)
-      : _paleta == 'cesped'
-      ? Color(0xFF84A894)
-      : _paleta == 'champions'
-      ? Color(0xFF8394D6)
-      : Color(0xFF8A97C2);
+  static const fondo = Color(0xFF14171C);
+  static const superficie = Color(0xFF1B1E24);
+  static const elevada = Color(0xFF22262D);
+  static const borde = Color(0xFF2C313A);
+  static const regla = Color(0xFF262A31);
+  static const control = Color(0xFF3A404A);
+  static const tinta = Color(0xFFECEEF2);
+  static const tenue = Color(0xFF9AA1AD);
+  static const icono = Color(0xFF7D8591);
 
-  // La acción principal y lo que hay que mirar.
-  static const accion = _paleta == 'volt'
-      ? Color(0xFFD7FF3A)
-      : _paleta == 'cesped'
-      ? Color(0xFFF2C14E)
-      : _paleta == 'champions'
-      ? Color(0xFF00D4FF)
-      : Color(0xFFB5174A);
-  static const sobreAccion = _paleta == 'volt'
-      ? Color(0xFF0B0C0E)
-      : _paleta == 'cesped'
-      ? Color(0xFF1A1405)
-      : _paleta == 'champions'
-      ? Color(0xFF02122E)
-      : Color(0xFFFFFFFF);
-  static const acento = _paleta == 'volt'
-      ? Color(0xFFD7FF3A)
-      : _paleta == 'cesped'
-      ? Color(0xFFF2C14E)
-      : _paleta == 'champions'
-      ? Color(0xFF00D4FF)
-      : Color(0xFFF2385F);
-  static const acentoSuave = _paleta == 'volt'
-      ? Color(0xFF2B3313)
-      : _paleta == 'cesped'
-      ? Color(0xFF3A3112)
-      : _paleta == 'champions'
-      ? Color(0xFF0A2E5E)
-      : Color(0xFF3A1534);
-  static const acentoPista = _paleta == 'volt'
-      ? Color(0xFFE8FF8A)
-      : _paleta == 'cesped'
-      ? Color(0xFFF8DC8F)
-      : _paleta == 'champions'
-      ? Color(0xFF7FE9FF)
-      : Color(0xFFFF9BB0);
-  static const acentoTinta = _paleta == 'volt'
-      ? Color(0xFFE3FF7A)
-      : _paleta == 'cesped'
-      ? Color(0xFFFBE3A1)
-      : _paleta == 'champions'
-      ? Color(0xFF9FEFFF)
-      : Color(0xFFFFC2CF);
+  // El dorado de las cartas: acciones que no pertenecen a una sección.
+  static const accion = Color(0xFFE8C25A);
+  static const sobreAccion = Color(0xFF1A1405);
+  static const acento = Color(0xFFE8C25A);
+  static const acentoSuave = Color(0xFF3A3112);
+  static const acentoPista = Color(0xFFF3DC93);
+  static const acentoTinta = Color(0xFFF6E3A6);
 
-  // Segundo acento: lo que se recibe y las cifras de marcador.
-  static const destacado = _paleta == 'volt'
-      ? Color(0xFFFF6A2B)
-      : _paleta == 'cesped'
-      ? Color(0xFF6FE3A8)
-      : _paleta == 'champions'
-      ? Color(0xFFFFD23F)
-      : Color(0xFFE8A75C);
+  // Saldos: lo que se recibe y lo que se aporta.
+  static const destacado = Color(0xFF5FE08A);
+  static const negativo = Color(0xFFFF7B72);
   static const error = Color(0xFFFF7A8A);
   static const errorSuave = Color(0xFF3A1220);
+
+  // Un color por sección.
+  static const colorAgenda = Color(0xFF3D8BFD);
+  static const colorGastos = Color(0xFF2FBF8A);
+  static const colorBalance = Color(0xFFE8743B);
+  static const colorPlantilla = Color(0xFF8B6CF0);
+  static const colorDocumentos = Color(0xFFE0569B);
+
+  static const marcador = 'Teko';
+  static const mano = 'Kalam';
 
   static const degradadoPista = LinearGradient(
     begin: Alignment.topLeft,

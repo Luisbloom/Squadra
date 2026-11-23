@@ -73,6 +73,16 @@ flutter:
           weight: 600
         - asset: recursos/fuentes/Barlow-Bold.ttf
           weight: 700
+    - family: Teko
+      fonts:
+        - asset: recursos/fuentes/Teko-SemiBold.ttf
+          weight: 600
+    - family: Kalam
+      fonts:
+        - asset: recursos/fuentes/Kalam-Regular.ttf
+          weight: 400
+        - asset: recursos/fuentes/Kalam-Bold.ttf
+          weight: 700
   assets:
     - recursos/imagenes/
 
