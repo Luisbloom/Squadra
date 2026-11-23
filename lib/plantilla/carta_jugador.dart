@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:squadra/balance/balance.dart';
+import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
@@ -343,21 +345,47 @@ class _Silueta extends CustomPainter {
       anterior.camiseta != camiseta || anterior.dorsal != dorsal;
 }
 
-/// Las cartas de todos los miembros a partir del balance.
-List<DatosCarta> cartasDeBalance(
-  List<SaldoMiembro> saldos,
-  Map<String, ({String nombre, String posicion, int? dorsal})> miembros,
-  Map<String, ({int pagados, int repartos})> cuentas,
-) => [
-  for (final s in saldos)
-    DatosCarta(
-      nombre: miembros[s.usuarioId]?.nombre ?? 'Antiguo miembro',
-      posicion: miembros[s.usuarioId]?.posicion ?? '—',
-      dorsal: miembros[s.usuarioId]?.dorsal,
-      saldo: s.saldo,
-      pagado: s.pagado,
-      asignado: s.asignado,
-      gastosPagados: cuentas[s.usuarioId]?.pagados ?? 0,
-      repartos: cuentas[s.usuarioId]?.repartos ?? 0,
-    ),
-];
+/// Tres letras para la carta: la posición en la pista o, si no la tiene, el cargo.
+String abreviaturaPosicion(String? posicion, String cargo) =>
+    switch (posicion) {
+      'portero' => 'POR',
+      'cierre' => 'CIE',
+      'ala' => 'ALA',
+      'pivot' => 'PIV',
+      _ => switch (cargo) {
+        'responsable' => 'RES',
+        'entrenador' => 'ENT',
+        'capitan' => 'CAP',
+        _ => 'JUG',
+      },
+    };
+
+/// Las cartas de todos los miembros, ordenadas de quien más debe recibir a
+/// quien más debe aportar.
+List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
+  List<Gasto> gastos,
+  List<MiembroEquipo> miembros,
+) {
+  final porId = {for (final m in miembros) m.usuarioId: m};
+  return [
+    for (final s in calcularBalance(gastos, porId.keys))
+      if (porId[s.usuarioId] case final m?)
+        (
+          m,
+          DatosCarta(
+            nombre: m.nombre,
+            posicion: abreviaturaPosicion(m.posicion, m.cargo),
+            dorsal: m.dorsal,
+            saldo: s.saldo,
+            pagado: s.pagado,
+            asignado: s.asignado,
+            gastosPagados: gastos
+                .where((g) => g.pagadorId == m.usuarioId)
+                .length,
+            repartos: gastos
+                .where((g) => g.partes.any((p) => p.usuarioId == m.usuarioId))
+                .length,
+          ),
+        ),
+  ];
+}
