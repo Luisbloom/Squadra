@@ -1,0 +1,123 @@
+import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/gastos/gasto.dart';
+import 'package:squadra/temporadas/servicio_temporadas.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+abstract interface class ServicioGastos {
+  Future<List<Gasto>> listar(String cuenta, String temporada);
+
+  /// Crea o edita el gasto con su reparto en una sola operación.
+  Future<void> guardar(
+    String cuenta,
+    String temporada,
+    Gasto gasto, {
+    required bool editar,
+  });
+  Future<void> eliminar(String cuenta, String temporada, String id);
+}
+
+class GastosSupabase implements ServicioGastos {
+  GastosSupabase({SupabaseClient? cliente})
+    : _cliente = cliente ?? Supabase.instance.client;
+  final SupabaseClient _cliente;
+
+  void _comprobarCuenta(String cuenta) {
+    if (_cliente.auth.currentUser?.id != cuenta) throw const SesionCaducada();
+  }
+
+  @override
+  Future<List<Gasto>> listar(String cuenta, String temporada) async {
+    _comprobarCuenta(cuenta);
+    final filas = await _cliente
+        .from('gastos')
+        .select(
+          'id,autor_id,pagador_id,concepto,importe_centimos,fecha,categoria,'
+          'modalidad,repartos(usuario_id,orden,importe_centimos)',
+        )
+        .eq('temporada_id', temporada)
+        .order('fecha', ascending: false)
+        .order('id');
+    _comprobarCuenta(cuenta);
+    return [
+      for (final fila in filas)
+        Gasto(
+          id: fila['id'] as String,
+          autorId: fila['autor_id'] as String,
+          pagadorId: fila['pagador_id'] as String,
+          concepto: fila['concepto'] as String,
+          importe: fila['importe_centimos'] as int,
+          fecha: DateTime.parse(fila['fecha'] as String),
+          categoria: CategoriaGasto.deClave(fila['categoria'] as String),
+          personalizado: fila['modalidad'] == 'personalizado',
+          partes: [
+            for (final parte
+                in (fila['repartos'] as List).cast<Map>().toList()..sort(
+                  (a, b) => (a['orden'] as int).compareTo(b['orden'] as int),
+                ))
+              (
+                usuarioId: parte['usuario_id'] as String,
+                importe: parte['importe_centimos'] as int,
+              ),
+          ],
+        ),
+    ];
+  }
+
+  @override
+  Future<void> guardar(
+    String cuenta,
+    String temporada,
+    Gasto gasto, {
+    required bool editar,
+  }) async {
+    _comprobarCuenta(cuenta);
+    final fecha = gasto.fecha;
+    await _cliente.rpc(
+      'guardar_gasto',
+      params: {
+        'p_temporada': temporada,
+        'p_id': gasto.id,
+        'p_editar': editar,
+        'p_concepto': gasto.concepto,
+        'p_importe_centimos': gasto.importe,
+        'p_fecha':
+            '${fecha.year.toString().padLeft(4, '0')}-${fecha.month.toString().padLeft(2, '0')}-${fecha.day.toString().padLeft(2, '0')}',
+        'p_categoria': gasto.categoria.clave,
+        'p_pagador': gasto.pagadorId,
+        'p_participantes': [for (final p in gasto.partes) p.usuarioId],
+        // A partes iguales reparte la base de datos con la misma regla.
+        'p_importes': gasto.personalizado
+            ? [for (final p in gasto.partes) p.importe]
+            : null,
+      },
+    );
+  }
+
+  @override
+  Future<void> eliminar(String cuenta, String temporada, String id) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'eliminar_gasto',
+      params: {'p_temporada': temporada, 'p_id': id},
+    );
+  }
+}
+
+ErrorCuenta interpretarErrorGasto(Object causa) {
+  if (causa is PostgrestException) {
+    if (const {
+      'El gasto ya no existe.',
+      'El importe debe ser positivo.',
+      'Selecciona al menos un participante.',
+      'El reparto debe contener miembros distintos de esta temporada.',
+      'Los importes del reparto deben sumar exactamente el total.',
+    }.contains(causa.message)) {
+      return ErrorCuenta(causa.message);
+    }
+    // Clave foránea: el pagador dejó de ser miembro de la temporada.
+    if (causa.code == '23503') {
+      return const ErrorCuenta('Quien pagó debe ser miembro de la temporada.');
+    }
+  }
+  return interpretarErrorTemporada(causa);
+}
