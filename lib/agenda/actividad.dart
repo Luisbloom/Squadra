@@ -32,17 +32,13 @@ class Actividad {
   final String? fin, convocatoria, pabellon, direccion, equipamiento, notas;
 }
 
-bool puedeCrearActividad(Temporada temporada) =>
-    !temporada.archivada &&
-    const {'responsable', 'capitan', 'entrenador'}.contains(temporada.cargo);
+bool puedeCrearActividad(Temporada temporada) => temporada.puedeEscribir;
 
 bool puedeModificarActividad(
   Temporada temporada,
   String cuenta,
   Actividad actividad,
-) =>
-    puedeCrearActividad(temporada) &&
-    (temporada.esResponsable || actividad.autorId == cuenta);
+) => temporada.puedeModificar(cuenta, actividad.autorId);
 
 // PostgreSQL devuelve horas locales, con segundos y fracciones opcionales.
 // Conservamos la precisión del valor al volver a editar la actividad.

@@ -1,0 +1,438 @@
+import 'package:flutter/material.dart';
+import 'package:squadra/comun/fecha.dart';
+import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/formulario_gasto.dart';
+import 'package:squadra/gastos/gasto.dart';
+import 'package:squadra/gastos/reparto.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
+import 'package:squadra/tema/tema_squadra.dart';
+import 'package:squadra/temporadas/marco_temporadas.dart';
+import 'package:squadra/temporadas/modelo_temporada.dart';
+import 'package:squadra/temporadas/servicio_temporadas.dart';
+
+class PanelGastos extends StatefulWidget {
+  const PanelGastos({
+    super.key,
+    required this.cuenta,
+    required this.temporada,
+    required this.alCaducar,
+    required this.alActualizarFicha,
+    this.servicio,
+    this.servicioEquipo,
+  });
+
+  final String cuenta;
+  final Temporada temporada;
+  final ServicioGastos? servicio;
+  final ServicioEquipo? servicioEquipo;
+  final VoidCallback alCaducar, alActualizarFicha;
+
+  @override
+  State<PanelGastos> createState() => _PanelGastosState();
+}
+
+class _PanelGastosState extends State<PanelGastos> {
+  late final _servicio = widget.servicio ?? GastosSupabase();
+  late final _equipo = widget.servicioEquipo ?? EquipoSupabase();
+  Future<(List<Gasto>, List<MiembroEquipo>)>? _consulta;
+  CategoriaGasto? _categoria;
+  String? _pagador;
+  bool _ocupado = false;
+  String? _aviso;
+
+  Future<(List<Gasto>, List<MiembroEquipo>)> _leer() async {
+    // Las dos lecturas van en paralelo; ignore() evita un error sin atender
+    // si la primera falla antes de esperar la segunda.
+    final miembros = _equipo.miembros(widget.cuenta, widget.temporada.id)
+      ..ignore();
+    try {
+      final gastos = await _servicio.listar(widget.cuenta, widget.temporada.id);
+      return (gastos, await miembros);
+    } catch (causa) {
+      throw _interpretar(causa);
+    }
+  }
+
+  ErrorCuenta _interpretar(Object causa) {
+    final error = interpretarErrorGasto(causa);
+    if (mounted && error is SesionCaducada) widget.alCaducar();
+    return error;
+  }
+
+  void _recargar() => setState(() => _consulta = null);
+
+  Future<void> _abrir(List<MiembroEquipo> miembros, [Gasto? gasto]) async {
+    if (_ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _aviso = null;
+    });
+    final guardado = await abrirPantallaTemporada<Gasto>(
+      context,
+      FormularioGasto(
+        cuenta: widget.cuenta,
+        temporada: widget.temporada,
+        miembros: miembros,
+        gasto: gasto,
+        servicio: _servicio,
+        alCaducar: widget.alCaducar,
+        alCambiarPermiso: widget.alActualizarFicha,
+      ),
+    );
+    if (!mounted) return;
+    setState(() {
+      _ocupado = false;
+      if (guardado != null) {
+        _aviso = gasto == null ? 'Gasto guardado.' : 'Cambios guardados.';
+        _consulta = null;
+      }
+    });
+  }
+
+  Future<void> _eliminar(Gasto gasto) async {
+    if (_ocupado) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar gasto?'),
+        content: Text(
+          'Se borrará «${gasto.concepto}» y su reparto. El balance se '
+          'recalculará sin él.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || confirmado != true) return;
+    setState(() => _ocupado = true);
+    try {
+      await _servicio.eliminar(widget.cuenta, widget.temporada.id, gasto.id);
+      if (!mounted) return;
+      setState(() {
+        _aviso = 'Gasto eliminado.';
+        _consulta = null;
+      });
+    } catch (causa) {
+      if (!mounted) return;
+      final error = _interpretar(causa);
+      if (error is TemporadaSoloLectura) widget.alActualizarFicha();
+      setState(() => _aviso = error.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<void> _detalle(Gasto gasto, Map<String, String> nombres) =>
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: false,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (contexto) => _DetalleGasto(
+          gasto: gasto,
+          nombres: nombres,
+          puedeModificar: widget.temporada.puedeModificar(
+            widget.cuenta,
+            gasto.autorId,
+          ),
+          editar: () {
+            Navigator.pop(contexto);
+            _consulta?.then((datos) => _abrir(datos.$2, gasto));
+          },
+          eliminar: () {
+            Navigator.pop(contexto);
+            _eliminar(gasto);
+          },
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context) =>
+      FutureBuilder<(List<Gasto>, List<MiembroEquipo>)>(
+        future: _consulta ??= _leer(),
+        builder: (context, respuesta) {
+          if (respuesta.connectionState != ConnectionState.done) {
+            return const LinearProgressIndicator(
+              semanticsLabel: 'Cargando gastos',
+            );
+          }
+          if (respuesta.hasError) {
+            final error = respuesta.error;
+            return ErrorLecturaTemporada(
+              error is ErrorCuenta
+                  ? error.mensaje
+                  : interpretarErrorGasto(error!).mensaje,
+              reintentar: _recargar,
+            );
+          }
+          final (gastos, miembros) = respuesta.requireData;
+          return _lista(gastos, miembros);
+        },
+      );
+
+  Widget _lista(List<Gasto> gastos, List<MiembroEquipo> miembros) {
+    final textos = Theme.of(context).textTheme;
+    final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
+    String nombre(String id) => nombres[id] ?? 'Antiguo miembro';
+    final visibles = [
+      for (final g in gastos)
+        if ((_categoria == null || g.categoria == _categoria) &&
+            (_pagador == null || g.pagadorId == _pagador))
+          g,
+    ];
+    final total = gastos.fold(0, (suma, g) => suma + g.importe);
+    final filtrado = visibles.fold(0, (suma, g) => suma + g.importe);
+    final pagadores = {for (final g in gastos) g.pagadorId};
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Total registrado', style: textos.bodySmall),
+                  Text(
+                    euros(total),
+                    style: textos.headlineSmall?.copyWith(
+                      fontFeatures: TemaSquadra.cifras,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            if (widget.temporada.puedeEscribir)
+              FilledButton.icon(
+                onPressed: _ocupado ? null : () => _abrir(miembros),
+                icon: const Icon(Icons.add),
+                label: const Text('Nuevo gasto'),
+              ),
+          ],
+        ),
+        const SizedBox(height: 12),
+        SingleChildScrollView(
+          scrollDirection: Axis.horizontal,
+          child: Row(
+            spacing: 8,
+            children: [
+              ChoiceChip(
+                label: const Text('Todas'),
+                selected: _categoria == null,
+                onSelected: (_) => setState(() => _categoria = null),
+              ),
+              for (final tipo in CategoriaGasto.values)
+                ChoiceChip(
+                  label: Text(tipo.etiqueta),
+                  selected: _categoria == tipo,
+                  onSelected: (_) => setState(
+                    () => _categoria = _categoria == tipo ? null : tipo,
+                  ),
+                ),
+            ],
+          ),
+        ),
+        if (pagadores.length > 1)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: PopupMenuButton<String>(
+              tooltip: 'Filtrar por quién pagó',
+              initialValue: _pagador ?? '',
+              onSelected: (id) =>
+                  setState(() => _pagador = id.isEmpty ? null : id),
+              itemBuilder: (_) => [
+                const PopupMenuItem(value: '', child: Text('Pagó cualquiera')),
+                for (final id in pagadores)
+                  PopupMenuItem(value: id, child: Text('Pagó ${nombre(id)}')),
+              ],
+              child: Padding(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: 6,
+                  children: [
+                    const Icon(Icons.filter_list, size: 20),
+                    Text(
+                      _pagador == null
+                          ? 'Pagó cualquiera'
+                          : 'Pagó ${nombre(_pagador!)}',
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        if (_aviso != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: Semantics(liveRegion: true, child: Text(_aviso!)),
+          ),
+        const SizedBox(height: 8),
+        if (gastos.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Text(
+              widget.temporada.puedeEscribir
+                  ? 'Aún no hay gastos. Registra el primero con «Nuevo gasto».'
+                  : 'Aún no hay gastos registrados.',
+            ),
+          )
+        else if (visibles.isEmpty)
+          Padding(
+            padding: const EdgeInsets.symmetric(vertical: 16),
+            child: Semantics(
+              liveRegion: true,
+              child: const Text('Ningún gasto coincide con los filtros.'),
+            ),
+          )
+        else ...[
+          if (visibles.length != gastos.length)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Text(
+                '${visibles.length} de ${gastos.length} gastos · '
+                '${euros(filtrado)}',
+                style: textos.bodySmall?.copyWith(
+                  fontFeatures: TemaSquadra.cifras,
+                ),
+              ),
+            ),
+          Card(
+            child: Column(
+              children: [
+                for (final (i, gasto) in visibles.indexed) ...[
+                  if (i > 0) const Divider(),
+                  ListTile(
+                    onTap: () => _detalle(gasto, nombres),
+                    contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+                    title: Text(gasto.concepto),
+                    subtitle: Text(
+                      '${gasto.categoria.etiqueta} · pagó '
+                      '${nombre(gasto.pagadorId)} · ${fechaCorta(gasto.fecha)}',
+                    ),
+                    trailing: Text(
+                      euros(gasto.importe),
+                      style: textos.titleMedium?.copyWith(
+                        fontFeatures: TemaSquadra.cifras,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class _DetalleGasto extends StatelessWidget {
+  const _DetalleGasto({
+    required this.gasto,
+    required this.nombres,
+    required this.puedeModificar,
+    required this.editar,
+    required this.eliminar,
+  });
+
+  final Gasto gasto;
+  final Map<String, String> nombres;
+  final bool puedeModificar;
+  final VoidCallback editar, eliminar;
+
+  @override
+  Widget build(BuildContext context) {
+    final textos = Theme.of(context).textTheme;
+    String nombre(String id) => nombres[id] ?? 'Antiguo miembro';
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 6,
+          children: [
+            Semantics(
+              header: true,
+              child: Text(gasto.concepto, style: textos.headlineSmall),
+            ),
+            Text(
+              euros(gasto.importe),
+              style: textos.headlineMedium?.copyWith(
+                fontFeatures: TemaSquadra.cifras,
+              ),
+            ),
+            Text(
+              '${gasto.categoria.etiqueta} · ${fechaCorta(gasto.fecha)}',
+              style: textos.bodySmall?.copyWith(fontSize: 14),
+            ),
+            Text(
+              'Pagó ${nombre(gasto.pagadorId)} · registrado por '
+              '${nombre(gasto.autorId)}',
+              style: textos.bodySmall?.copyWith(fontSize: 14),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              gasto.personalizado
+                  ? 'Reparto personalizado'
+                  : 'Reparto a partes iguales',
+              style: textos.titleSmall,
+            ),
+            Card(
+              child: Column(
+                children: [
+                  for (final (i, parte) in gasto.partes.indexed) ...[
+                    if (i > 0) const Divider(),
+                    ListTile(
+                      dense: true,
+                      title: Text('${i + 1}. ${nombre(parte.usuarioId)}'),
+                      trailing: Text(
+                        euros(parte.importe),
+                        style: const TextStyle(
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          fontFeatures: TemaSquadra.cifras,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+            if (puedeModificar) ...[
+              const SizedBox(height: 12),
+              Row(
+                spacing: 8,
+                children: [
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: editar,
+                      child: const Text('Editar'),
+                    ),
+                  ),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: eliminar,
+                      child: const Text('Eliminar'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

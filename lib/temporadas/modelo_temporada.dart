@@ -30,6 +30,15 @@ class Temporada {
   final bool archivada;
 
   bool get esResponsable => cargo == 'responsable';
+
+  /// Propietario y editores crean contenido mientras no esté archivada.
+  bool get puedeEscribir =>
+      !archivada &&
+      const {'responsable', 'capitan', 'entrenador'}.contains(cargo);
+
+  /// Editar o borrar: el responsable cualquier elemento; el editor, los suyos.
+  bool puedeModificar(String cuenta, String autorId) =>
+      puedeEscribir && (esResponsable || autorId == cuenta);
   String get nombreRol => nombreRolEquipo(cargo);
   String get nombreCargo => nombreCargoEquipo(cargo);
 }
