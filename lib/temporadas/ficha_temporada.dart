@@ -1,3 +1,5 @@
+import 'package:squadra/gastos/reparto.dart';
+import 'package:squadra/balance/balance.dart';
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/balance/panel_balance.dart';
@@ -187,8 +189,6 @@ class _FichaTemporadaState extends State<FichaTemporada> {
         contenido = Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _cabecera(temporada),
-            const SizedBox(height: 20),
             PortadaTemporada(
               key: ValueKey(('portada', temporada.id, _version)),
               cuenta: widget.usuarioId,
@@ -198,12 +198,17 @@ class _FichaTemporadaState extends State<FichaTemporada> {
               servicioGastos: widget.servicioGastos,
               servicioEquipo: widget.servicioEquipo,
             ),
+            const SizedBox(height: 20),
+            HojaCuadriculada(
+              color: TemaSquadra.accion,
+              child: _cabecera(temporada),
+            ),
           ],
         );
       }
       final desplazable = SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          amplio ? 24 : 12,
+          amplio ? (_seccion == null ? 24 : 0) : 12,
           16,
           amplio ? 24 : 12,
           32,
@@ -223,6 +228,15 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                 cargando: cargando || _gestionando,
                 alVolver: () => Navigator.maybePop(context),
                 alRecargar: _recargar,
+                moneda: temporada == null
+                    ? null
+                    : _MonedaSaldo(
+                        key: ValueKey(('moneda', temporada.id, _version)),
+                        cuenta: widget.usuarioId,
+                        temporada: temporada.id,
+                        servicioGastos: widget.servicioGastos,
+                        servicioEquipo: widget.servicioEquipo,
+                      ),
               ),
               Expanded(
                 child: Align(
@@ -236,7 +250,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                               Padding(
                                 padding: const EdgeInsets.only(
                                   left: 20,
-                                  top: 30,
+                                  top: 64,
                                 ),
                                 child: SizedBox(
                                   width: 190,
@@ -398,41 +412,26 @@ class _BarraFicha extends StatelessWidget {
     required this.cargando,
     required this.alVolver,
     required this.alRecargar,
+    required this.moneda,
   });
 
   final Temporada? temporada;
   final bool cargando;
   final VoidCallback alVolver, alRecargar;
+  final Widget? moneda;
 
   @override
-  Widget build(BuildContext context) => Container(
-    height: 60,
-    padding: const EdgeInsets.symmetric(horizontal: 8),
-    decoration: const BoxDecoration(
-      border: Border(bottom: BorderSide(color: TemaSquadra.regla)),
-    ),
-    child: Row(
-      spacing: 8,
+  Widget build(BuildContext context) => BarraSquadra(
+    nombre: temporada?.datos.equipo ?? 'Squadra',
+    detalle: temporada == null
+        ? null
+        : '${temporada!.datos.nombre} · ${temporada!.nombreCargo.toLowerCase()}',
+    alVolver: alVolver,
+    etiquetaVolver: 'Volver a mis temporadas',
+    accion: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
-        IconButton(
-          tooltip: 'Volver a mis temporadas',
-          onPressed: alVolver,
-          icon: const Icon(Icons.arrow_back),
-        ),
-        const MarcaSquadra(color: TemaSquadra.linea),
-        Expanded(
-          child: Text(
-            (temporada?.datos.equipo ?? 'Squadra').toUpperCase(),
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              fontFamily: TemaSquadra.marcador,
-              fontWeight: FontWeight.w600,
-              fontSize: 28,
-              height: 1,
-            ),
-          ),
-        ),
+        ?moneda,
         IconButton(
           onPressed: cargando ? null : alRecargar,
           tooltip: 'Actualizar ficha',
@@ -440,6 +439,83 @@ class _BarraFicha extends StatelessWidget {
         ),
       ],
     ),
+  );
+}
+
+/// Tu saldo en la temporada como las monedas de un juego, en la barra.
+class _MonedaSaldo extends StatefulWidget {
+  const _MonedaSaldo({
+    super.key,
+    required this.cuenta,
+    required this.temporada,
+    this.servicioGastos,
+    this.servicioEquipo,
+  });
+
+  final String cuenta, temporada;
+  final ServicioGastos? servicioGastos;
+  final ServicioEquipo? servicioEquipo;
+
+  @override
+  State<_MonedaSaldo> createState() => _MonedaSaldoState();
+}
+
+class _MonedaSaldoState extends State<_MonedaSaldo> {
+  late final Future<int?> _saldo = _leer();
+
+  Future<int?> _leer() async {
+    final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
+      widget.cuenta,
+      widget.temporada,
+    )..ignore();
+    final gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+      widget.cuenta,
+      widget.temporada,
+    );
+    final saldos = calcularBalance(gastos, [
+      for (final m in await miembros) m.usuarioId,
+    ]);
+    return saldos.where((s) => s.usuarioId == widget.cuenta).firstOrNull?.saldo;
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<int?>(
+    future: _saldo,
+    builder: (context, respuesta) {
+      // La moneda acompaña; si no se puede leer, la barra sigue sin ella.
+      final saldo = respuesta.data;
+      if (saldo == null) return const SizedBox.shrink();
+      final estrecho = MediaQuery.sizeOf(context).width < 420;
+      return Semantics(
+        label:
+            'Tu saldo: ${estadoSaldo(saldo).toLowerCase()} ${euros(saldo.abs())}',
+        excludeSemantics: true,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+          decoration: BoxDecoration(
+            color: TemaSquadra.elevada,
+            border: Border.all(color: TemaSquadra.borde),
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text.rich(
+            TextSpan(
+              children: [
+                if (!estrecho) const TextSpan(text: 'Tu saldo '),
+                TextSpan(
+                  text: euros(saldo, signo: true),
+                  style: TextStyle(
+                    color: saldo < 0
+                        ? TemaSquadra.negativo
+                        : TemaSquadra.destacado,
+                  ),
+                ),
+              ],
+            ),
+            style: const TextStyle(fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
+    },
   );
 }
 
