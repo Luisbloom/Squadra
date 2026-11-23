@@ -1,6 +1,5 @@
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
-import 'package:squadra/agenda/tira_jornada.dart';
 import 'package:squadra/balance/panel_balance.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -13,7 +12,9 @@ import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/formulario_temporada.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
-import 'package:squadra/temporadas/resumen_temporada.dart';
+import 'package:squadra/temporadas/portada_temporada.dart';
+import 'package:squadra/tema/carpeta.dart';
+import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/temporadas/secciones_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 
@@ -51,9 +52,11 @@ class _FichaTemporadaState extends State<FichaTemporada> {
   late String? _aviso = widget.incorporacion
       ? 'Ya formas parte del equipo.'
       : null;
-  late SeccionTemporada _seccion = widget.incorporacion
+
+  /// `null` es la portada de la temporada.
+  late SeccionTemporada? _seccion = widget.incorporacion
       ? SeccionTemporada.miembros
-      : SeccionTemporada.agenda;
+      : null;
 
   Future<Temporada> _leer() async {
     try {
@@ -146,191 +149,230 @@ class _FichaTemporadaState extends State<FichaTemporada> {
     builder: (context, respuesta) {
       final cargando = respuesta.connectionState != ConnectionState.done;
       final temporada = cargando ? null : respuesta.data;
-      final datos = temporada?.datos;
-      void elegir(SeccionTemporada seccion) =>
+      final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+      void elegir(SeccionTemporada? seccion) =>
           setState(() => _seccion = seccion);
-      return MarcoTemporadas(
-        imagen: temporada?.archivada == true
-            ? 'archivadas'
-            : fotoSeccion(_seccion),
-        lateral: temporada == null
-            ? null
-            : _MenuSecciones(seleccion: _seccion, alElegir: elegir),
-        superior: temporada == null
-            ? null
-            : _TiraTemporada(
-                key: ValueKey(('tira', temporada.id, _version)),
-                cuenta: widget.usuarioId,
-                temporada: temporada,
-                servicio: widget.servicioAgenda,
-                alPulsar: () => elegir(SeccionTemporada.agenda),
+      final Widget contenido;
+      if (cargando) {
+        contenido = const LinearProgressIndicator(
+          semanticsLabel: 'Cargando temporada',
+        );
+      } else if (temporada == null) {
+        contenido = ErrorLecturaTemporada(
+          interpretarErrorTemporada(respuesta.error!).mensaje,
+          reintentar: _recargar,
+        );
+      } else if (_seccion case final seccion?) {
+        contenido = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            if (temporada.archivada)
+              const _Dato(
+                Icons.inventory_2_outlined,
+                'Archivada · Solo lectura',
               ),
-        derecha: temporada == null
-            ? null
-            : ResumenTemporada(
-                key: ValueKey(('resumen', temporada.id, _version)),
-                cuenta: widget.usuarioId,
-                temporada: temporada,
-                alIr: elegir,
-                servicioAgenda: widget.servicioAgenda,
-                servicioGastos: widget.servicioGastos,
-                servicioEquipo: widget.servicioEquipo,
+            if (_aviso != null)
+              Semantics(liveRegion: true, child: Text(_aviso!)),
+            ColorSeccion(
+              color: colorSeccion(seccion),
+              child: CarpetaEntrenador(
+                color: colorSeccion(seccion),
+                child: _secciones(temporada, seccion),
               ),
-        detalle: temporada == null
-            ? null
-            : Wrap(
-                spacing: 18,
-                runSpacing: 6,
-                children: [
-                  _Dato(Icons.location_on_outlined, temporada.datos.sede),
-                  _Dato(
-                    Icons.calendar_month_outlined,
-                    '${fechaCorta(temporada.datos.inicio)} – ${fechaCorta(temporada.datos.fin)}',
-                  ),
-                  _Dato(Icons.badge_outlined, temporada.nombreCargo),
-                  if (temporada.archivada)
-                    const _Dato(
-                      Icons.inventory_2_outlined,
-                      'Archivada · Solo lectura',
-                    ),
-                ],
-              ),
-        barraInferior: temporada != null
-            ? NavigationBar(
-                selectedIndex: _seccion.index,
-                onDestinationSelected: (i) =>
-                    elegir(SeccionTemporada.values[i]),
-                destinations: [
-                  for (final seccion in SeccionTemporada.values)
-                    NavigationDestination(
-                      icon: Icon(seccion.icono),
-                      label: seccion.etiqueta,
-                    ),
-                ],
-              )
-            : null,
-        accion: IconButton(
-          onPressed: _gestionando || cargando ? null : _recargar,
-          tooltip: 'Actualizar ficha',
-          icon: const Icon(Icons.refresh),
+            ),
+          ],
+        );
+      } else {
+        contenido = Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            _cabecera(temporada),
+            const SizedBox(height: 20),
+            PortadaTemporada(
+              key: ValueKey(('portada', temporada.id, _version)),
+              cuenta: widget.usuarioId,
+              temporada: temporada,
+              alIr: elegir,
+              servicioAgenda: widget.servicioAgenda,
+              servicioGastos: widget.servicioGastos,
+              servicioEquipo: widget.servicioEquipo,
+            ),
+          ],
+        );
+      }
+      final desplazable = SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          amplio ? 24 : 12,
+          16,
+          amplio ? 24 : 12,
+          32,
         ),
-        titulo: datos?.nombre ?? 'Ficha de temporada',
-        subtitulo: datos?.equipo,
-        alVolver: () => Navigator.maybePop(context),
-        child: cargando
-            ? const LinearProgressIndicator(
-                semanticsLabel: 'Cargando temporada',
-              )
-            : temporada == null
-            ? ErrorLecturaTemporada(
-                interpretarErrorTemporada(respuesta.error!).mensaje,
-                reintentar: _recargar,
-              )
-            : Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (temporada.datos.descripcion case final descripcion?
-                      when descripcion.trim().isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(
-                        descripcion,
-                        style: Theme.of(context).textTheme.bodySmall
-                            ?.copyWith(fontSize: 15),
-                      ),
-                    ),
-                  Wrap(
-                    spacing: 8,
-                    runSpacing: 6,
-                    children: [
-                      if (temporada.esResponsable && !temporada.archivada)
-                        FilledButton.icon(
-                          onPressed: _gestionando
-                              ? null
-                              : () => _editar(temporada),
-                          icon: const Icon(Icons.edit_outlined),
-                          label: const Text('Editar temporada'),
-                        ),
-                      if (temporada.esResponsable)
-                        TextButton.icon(
-                          onPressed: _gestionando
-                              ? null
-                              : () => _archivar(temporada),
-                          icon: Icon(
-                            temporada.archivada
-                                ? Icons.unarchive_outlined
-                                : Icons.archive_outlined,
-                          ),
-                          label: Text(
-                            temporada.archivada
-                                ? 'Reactivar temporada'
-                                : 'Archivar temporada',
-                          ),
-                        ),
-                    ],
-                  ),
-                  if (_aviso != null)
-                    Semantics(liveRegion: true, child: Text(_aviso!)),
-                  const SizedBox(height: 20),
-                  SeccionesTemporada(
-                    temporadaId: temporada.id,
-                    alCaducar: widget.alCaducar,
-                    servicio: widget.servicioSecciones,
-                    inicial: _seccion,
-                    mostrarSelector: false,
-                    alSeleccionar: (seccion) {
-                      if (_seccion != seccion) {
-                        setState(() => _seccion = seccion);
-                      }
-                    },
-                    agenda: PanelAgenda(
-                      key: ValueKey((widget.usuarioId, temporada.id)),
-                      cuenta: widget.usuarioId,
-                      temporada: temporada,
-                      servicio: widget.servicioAgenda,
-                      alCaducar: widget.alCaducar,
-                      alActualizarFicha: _recargar,
-                    ),
-                    gastos: PanelGastos(
-                      key: ValueKey((
-                        'gastos',
-                        widget.usuarioId,
-                        temporada.id,
-                        _version,
-                      )),
-                      cuenta: widget.usuarioId,
-                      temporada: temporada,
-                      servicio: widget.servicioGastos,
-                      servicioEquipo: widget.servicioEquipo,
-                      alCaducar: widget.alCaducar,
-                      alActualizarFicha: _recargar,
-                    ),
-                    balance: PanelBalance(
-                      key: ValueKey((
-                        'balance',
-                        widget.usuarioId,
-                        temporada.id,
-                        _version,
-                      )),
-                      cuenta: widget.usuarioId,
-                      temporada: temporada,
-                      servicio: widget.servicioGastos,
-                      servicioEquipo: widget.servicioEquipo,
-                      alCaducar: widget.alCaducar,
-                    ),
-                    miembros: PanelEquipo(
-                      usuarioId: widget.usuarioId,
-                      temporada: temporada,
-                      servicio: widget.servicioEquipo,
-                      alCaducar: widget.alCaducar,
-                      alActualizar: _recargar,
-                    ),
-                  ),
-                ],
+        child: contenido,
+      );
+      return Scaffold(
+        bottomNavigationBar: !amplio && temporada != null
+            ? _BarraSecciones(seleccion: _seccion, alElegir: elegir)
+            : null,
+        body: SafeArea(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _BarraFicha(
+                temporada: temporada,
+                cargando: cargando || _gestionando,
+                alVolver: () => Navigator.maybePop(context),
+                alRecargar: _recargar,
               ),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.topCenter,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1400),
+                    child: amplio && temporada != null
+                        ? Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Padding(
+                                padding: const EdgeInsets.only(
+                                  left: 20,
+                                  top: 30,
+                                ),
+                                child: SizedBox(
+                                  width: 190,
+                                  child: SingleChildScrollView(
+                                    child: _PestanasCarpeta(
+                                      seleccion: _seccion,
+                                      alElegir: elegir,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              Expanded(child: desplazable),
+                            ],
+                          )
+                        : desplazable,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       );
     },
   );
+
+  Widget _cabecera(Temporada temporada) {
+    final textos = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 8,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(temporada.datos.nombre, style: textos.headlineLarge),
+        ),
+        DefaultTextStyle.merge(
+          style: const TextStyle(color: TemaSquadra.tenue),
+          child: IconTheme.merge(
+            data: const IconThemeData(color: TemaSquadra.icono),
+            child: Wrap(
+              spacing: 18,
+              runSpacing: 6,
+              children: [
+                _Dato(Icons.shield_outlined, temporada.datos.equipo),
+                _Dato(Icons.location_on_outlined, temporada.datos.sede),
+                _Dato(
+                  Icons.calendar_month_outlined,
+                  '${fechaCorta(temporada.datos.inicio)} – ${fechaCorta(temporada.datos.fin)}',
+                ),
+                _Dato(Icons.badge_outlined, temporada.nombreCargo),
+                if (temporada.archivada)
+                  const _Dato(
+                    Icons.inventory_2_outlined,
+                    'Archivada · Solo lectura',
+                  ),
+              ],
+            ),
+          ),
+        ),
+        if (temporada.datos.descripcion case final descripcion?
+            when descripcion.trim().isNotEmpty)
+          Text(descripcion, style: textos.bodySmall?.copyWith(fontSize: 15)),
+        if (temporada.esResponsable)
+          Wrap(
+            spacing: 8,
+            runSpacing: 6,
+            children: [
+              if (!temporada.archivada)
+                FilledButton.icon(
+                  onPressed: _gestionando ? null : () => _editar(temporada),
+                  icon: const Icon(Icons.edit_outlined),
+                  label: const Text('Editar temporada'),
+                ),
+              TextButton.icon(
+                onPressed: _gestionando ? null : () => _archivar(temporada),
+                icon: Icon(
+                  temporada.archivada
+                      ? Icons.unarchive_outlined
+                      : Icons.archive_outlined,
+                ),
+                label: Text(
+                  temporada.archivada
+                      ? 'Reactivar temporada'
+                      : 'Archivar temporada',
+                ),
+              ),
+            ],
+          ),
+        if (_aviso != null) Semantics(liveRegion: true, child: Text(_aviso!)),
+      ],
+    );
+  }
+
+  Widget _secciones(Temporada temporada, SeccionTemporada seccion) =>
+      SeccionesTemporada(
+        temporadaId: temporada.id,
+        alCaducar: widget.alCaducar,
+        servicio: widget.servicioSecciones,
+        inicial: seccion,
+        mostrarSelector: false,
+        alSeleccionar: (elegida) {
+          if (_seccion != elegida) setState(() => _seccion = elegida);
+        },
+        agenda: PanelAgenda(
+          key: ValueKey((widget.usuarioId, temporada.id)),
+          cuenta: widget.usuarioId,
+          temporada: temporada,
+          servicio: widget.servicioAgenda,
+          alCaducar: widget.alCaducar,
+          alActualizarFicha: _recargar,
+        ),
+        gastos: PanelGastos(
+          key: ValueKey(('gastos', widget.usuarioId, temporada.id, _version)),
+          cuenta: widget.usuarioId,
+          temporada: temporada,
+          servicio: widget.servicioGastos,
+          servicioEquipo: widget.servicioEquipo,
+          alCaducar: widget.alCaducar,
+          alActualizarFicha: _recargar,
+        ),
+        balance: PanelBalance(
+          key: ValueKey(('balance', widget.usuarioId, temporada.id, _version)),
+          cuenta: widget.usuarioId,
+          temporada: temporada,
+          servicio: widget.servicioGastos,
+          servicioEquipo: widget.servicioEquipo,
+          alCaducar: widget.alCaducar,
+        ),
+        miembros: PanelEquipo(
+          usuarioId: widget.usuarioId,
+          temporada: temporada,
+          servicio: widget.servicioEquipo,
+          alCaducar: widget.alCaducar,
+          alActualizar: _recargar,
+        ),
+      );
 }
 
 class _Dato extends StatelessWidget {
@@ -349,131 +391,181 @@ class _Dato extends StatelessWidget {
   );
 }
 
-/// Secciones de la temporada en un menú vertical, para portátil.
-class _MenuSecciones extends StatelessWidget {
-  const _MenuSecciones({required this.seleccion, required this.alElegir});
-  final SeccionTemporada seleccion;
-  final ValueChanged<SeccionTemporada> alElegir;
+/// Barra superior de la ficha: volver, la marca, el equipo y actualizar.
+class _BarraFicha extends StatelessWidget {
+  const _BarraFicha({
+    required this.temporada,
+    required this.cargando,
+    required this.alVolver,
+    required this.alRecargar,
+  });
+
+  final Temporada? temporada;
+  final bool cargando;
+  final VoidCallback alVolver, alRecargar;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    height: 60,
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+    decoration: const BoxDecoration(
+      border: Border(bottom: BorderSide(color: TemaSquadra.regla)),
+    ),
+    child: Row(
+      spacing: 8,
+      children: [
+        IconButton(
+          tooltip: 'Volver a mis temporadas',
+          onPressed: alVolver,
+          icon: const Icon(Icons.arrow_back),
+        ),
+        const MarcaSquadra(color: TemaSquadra.linea),
+        Expanded(
+          child: Text(
+            (temporada?.datos.equipo ?? 'Squadra').toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontFamily: TemaSquadra.marcador,
+              fontWeight: FontWeight.w600,
+              fontSize: 28,
+              height: 1,
+            ),
+          ),
+        ),
+        IconButton(
+          onPressed: cargando ? null : alRecargar,
+          tooltip: 'Actualizar ficha',
+          icon: const Icon(Icons.refresh),
+        ),
+      ],
+    ),
+  );
+}
+
+/// Pestañas de la carpeta para portátil: la portada y cada sección con su color.
+class _PestanasCarpeta extends StatelessWidget {
+  const _PestanasCarpeta({required this.seleccion, required this.alElegir});
+  final SeccionTemporada? seleccion;
+  final ValueChanged<SeccionTemporada?> alElegir;
 
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 4,
+    spacing: 8,
     children: [
+      _pestana(null, 'Inicio', TemaSquadra.accion),
       for (final seccion in SeccionTemporada.values)
-        Semantics(
-          selected: seccion == seleccion,
-          button: true,
-          child: Material(
-            color: seccion == seleccion
-                ? TemaSquadra.superficie
-                : Colors.transparent,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10),
-              side: seccion == seleccion
-                  ? const BorderSide(color: TemaSquadra.borde)
-                  : BorderSide.none,
+        _pestana(seccion, seccion.etiqueta, colorSeccion(seccion)),
+    ],
+  );
+
+  Widget _pestana(SeccionTemporada? seccion, String etiqueta, Color color) {
+    final activa = seccion == seleccion;
+    return Semantics(
+      selected: activa,
+      button: true,
+      child: Material(
+        color: activa ? TemaSquadra.pista : TemaSquadra.superficie,
+        shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.horizontal(left: Radius.circular(10)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: () => alElegir(seccion),
+          child: Container(
+            margin: EdgeInsets.only(right: activa ? 0 : 14),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            decoration: BoxDecoration(
+              border: Border(left: BorderSide(color: color, width: 4)),
             ),
-            clipBehavior: Clip.antiAlias,
-            child: InkWell(
-              onTap: () => alElegir(seccion),
-              child: Padding(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 14,
-                  vertical: 12,
-                ),
-                child: Row(
-                  spacing: 12,
-                  children: [
-                    // Cada sección con su foto, como las historias de una liga.
-                    Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: seccion == seleccion
-                              ? TemaSquadra.accion
-                              : TemaSquadra.borde,
-                          width: 2,
-                        ),
-                      ),
-                      child: CircleAvatar(
-                        radius: 17,
-                        backgroundColor: TemaSquadra.elevada,
-                        backgroundImage: AssetImage(
-                          'recursos/imagenes/${fotoSeccion(seccion)}.jpg',
-                        ),
-                      ),
-                    ),
-                    Flexible(
-                      child: Text(
-                        seccion.etiqueta,
-                        style: TextStyle(
-                          fontSize: 17,
-                          fontWeight: seccion == seleccion
-                              ? FontWeight.w700
-                              : FontWeight.w500,
-                          color: seccion == seleccion
-                              ? TemaSquadra.tinta
-                              : TemaSquadra.tenue,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
+            child: Text(
+              etiqueta,
+              style: TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w700,
+                color: activa ? TemaSquadra.tinta : TemaSquadra.tenue,
               ),
             ),
           ),
         ),
-    ],
-  );
+      ),
+    );
+  }
 }
 
-/// Foto de cada sección en `recursos/imagenes`.
-String fotoSeccion(SeccionTemporada seccion) => switch (seccion) {
-  SeccionTemporada.agenda => 'agenda',
-  SeccionTemporada.gastos => 'gastos',
-  SeccionTemporada.balance => 'balance',
-  SeccionTemporada.documentos => 'documentos',
-  SeccionTemporada.miembros => 'miembros',
-};
-
-/// La tira de jornada de esta temporada, sobre las columnas.
-class _TiraTemporada extends StatefulWidget {
-  const _TiraTemporada({
-    super.key,
-    required this.cuenta,
-    required this.temporada,
-    required this.alPulsar,
-    this.servicio,
-  });
-
-  final String cuenta;
-  final Temporada temporada;
-  final VoidCallback alPulsar;
-  final ServicioAgenda? servicio;
+/// Barra inferior de móvil: la portada y las secciones, cada una con su color.
+class _BarraSecciones extends StatelessWidget {
+  const _BarraSecciones({required this.seleccion, required this.alElegir});
+  final SeccionTemporada? seleccion;
+  final ValueChanged<SeccionTemporada?> alElegir;
 
   @override
-  State<_TiraTemporada> createState() => _TiraTemporadaState();
-}
-
-class _TiraTemporadaState extends State<_TiraTemporada> {
-  late final _citas = (widget.servicio ?? AgendaSupabase())
-      .listar(widget.cuenta, widget.temporada.id)
-      .then(
-        (actividades) => citasPendientes([
-          for (final a in actividades)
-            (actividad: a, temporada: null, id: widget.temporada.id),
-        ], DateTime.now()),
-      );
-
-  @override
-  Widget build(BuildContext context) => FutureBuilder<List<CitaJornada>>(
-    future: _citas,
-    // La agenda ya avisa si la lectura falla; la tira solo acompaña.
-    builder: (context, respuesta) => TiraJornada(
-      citas: (respuesta.data ?? const []).take(12).toList(),
-      alPulsar: (_) => widget.alPulsar(),
+  Widget build(BuildContext context) => Material(
+    color: TemaSquadra.superficie,
+    child: SafeArea(
+      top: false,
+      child: SizedBox(
+        height: 62,
+        child: Row(
+          children: [
+            _boton(null, 'Inicio', Icons.home_outlined, TemaSquadra.accion),
+            for (final s in SeccionTemporada.values)
+              _boton(s, s.etiqueta, s.icono, colorSeccion(s)),
+          ],
+        ),
+      ),
     ),
   );
+
+  Widget _boton(
+    SeccionTemporada? seccion,
+    String etiqueta,
+    IconData icono,
+    Color color,
+  ) {
+    final activa = seccion == seleccion;
+    return Expanded(
+      child: Semantics(
+        selected: activa,
+        button: true,
+        child: InkWell(
+          onTap: () => alElegir(seccion),
+          child: Container(
+            decoration: BoxDecoration(
+              color: activa ? TemaSquadra.pista : null,
+              border: Border(
+                top: BorderSide(
+                  color: activa ? color : Colors.transparent,
+                  width: 3,
+                ),
+              ),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              spacing: 2,
+              children: [
+                Icon(
+                  icono,
+                  size: 20,
+                  color: activa ? color : TemaSquadra.icono,
+                ),
+                Text(
+                  etiqueta,
+                  maxLines: 1,
+                  overflow: TextOverflow.fade,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: activa ? TemaSquadra.tinta : TemaSquadra.tenue,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

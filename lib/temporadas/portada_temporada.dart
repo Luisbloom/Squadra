@@ -1,0 +1,600 @@
+import 'package:flutter/material.dart';
+import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/proximo_partido.dart';
+import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/balance/balance.dart';
+import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/gasto.dart';
+import 'package:squadra/gastos/reparto.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
+import 'package:squadra/plantilla/carta_jugador.dart';
+import 'package:squadra/tema/carpeta.dart';
+import 'package:squadra/tema/tema_squadra.dart';
+import 'package:squadra/temporadas/marco_temporadas.dart';
+import 'package:squadra/temporadas/modelo_temporada.dart';
+import 'package:squadra/temporadas/servicio_secciones.dart';
+
+/// Color de cada sección: lleno en la portada, acento dentro de la carpeta.
+Color colorSeccion(SeccionTemporada seccion) => switch (seccion) {
+  SeccionTemporada.agenda => TemaSquadra.colorAgenda,
+  SeccionTemporada.gastos => TemaSquadra.colorGastos,
+  SeccionTemporada.balance => TemaSquadra.colorBalance,
+  SeccionTemporada.miembros => TemaSquadra.colorPlantilla,
+  SeccionTemporada.documentos => TemaSquadra.colorDocumentos,
+};
+
+typedef _Datos = (List<Actividad>, List<Gasto>, List<MiembroEquipo>);
+
+/// Portada de la temporada al estilo del menú de un juego de fútbol: cada
+/// bloque lleva el color de su sección y abre esa sección.
+class PortadaTemporada extends StatefulWidget {
+  const PortadaTemporada({
+    super.key,
+    required this.cuenta,
+    required this.temporada,
+    required this.alIr,
+    this.servicioAgenda,
+    this.servicioGastos,
+    this.servicioEquipo,
+  });
+
+  final String cuenta;
+  final Temporada temporada;
+  final ValueChanged<SeccionTemporada> alIr;
+  final ServicioAgenda? servicioAgenda;
+  final ServicioGastos? servicioGastos;
+  final ServicioEquipo? servicioEquipo;
+
+  @override
+  State<PortadaTemporada> createState() => _PortadaTemporadaState();
+}
+
+class _PortadaTemporadaState extends State<PortadaTemporada> {
+  late Future<_Datos> _datos = _leer();
+
+  Future<_Datos> _leer() async {
+    final id = widget.temporada.id;
+    final gastos = (widget.servicioGastos ?? GastosSupabase()).listar(
+      widget.cuenta,
+      id,
+    )..ignore();
+    final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
+      widget.cuenta,
+      id,
+    )..ignore();
+    final agenda = await (widget.servicioAgenda ?? AgendaSupabase()).listar(
+      widget.cuenta,
+      id,
+    );
+    return (agenda, await gastos, await miembros);
+  }
+
+  @override
+  Widget build(BuildContext context) => FutureBuilder<_Datos>(
+    future: _datos,
+    builder: (context, respuesta) {
+      if (respuesta.connectionState != ConnectionState.done) {
+        return const LinearProgressIndicator(
+          semanticsLabel: 'Cargando la portada',
+        );
+      }
+      if (respuesta.hasError) {
+        return ErrorLecturaTemporada(
+          'No se pudo cargar la portada de la temporada.',
+          reintentar: () => setState(() => _datos = _leer()),
+        );
+      }
+      final (agenda, gastos, miembros) = respuesta.requireData;
+      return LayoutBuilder(
+        builder: (context, limites) {
+          final amplio = limites.maxWidth >= 720;
+          final partido = SizedBox(
+            height: amplio ? 300 : 260,
+            child: _Partido(
+              cita: proximaActividad(agenda, DateTime.now()),
+              equipo: widget.temporada.datos.equipo,
+              alPulsar: () => widget.alIr(SeccionTemporada.agenda),
+            ),
+          );
+          final plantilla = _Plantilla(
+            cartas: cartasDelEquipo(gastos, miembros),
+            cuenta: widget.cuenta,
+            alPulsar: () => widget.alIr(SeccionTemporada.miembros),
+          );
+          final mercado = _Mercado(
+            gastos: gastos,
+            alPulsar: () => widget.alIr(SeccionTemporada.gastos),
+          );
+          final objetivos = _Objetivos(
+            temporada: widget.temporada,
+            saldos: calcularBalance(gastos, miembros.map((m) => m.usuarioId)),
+            cuenta: widget.cuenta,
+            alPulsar: () => widget.alIr(SeccionTemporada.balance),
+          );
+          final documentos = SizedBox(
+            height: 110,
+            child: MosaicoPortada(
+              color: TemaSquadra.colorDocumentos,
+              titulo: 'Documentos',
+              subtitulo: 'Reservas de pista, reglamentos y recibos del equipo.',
+              accion: 'Abrir',
+              alPulsar: () => widget.alIr(SeccionTemporada.documentos),
+              child: const SizedBox.shrink(),
+            ),
+          );
+          if (amplio) {
+            const alto = 300.0, hueco = 16.0;
+            return Column(
+              spacing: hueco,
+              children: [
+                SizedBox(
+                  height: alto * 2 + hueco,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: hueco,
+                    children: [
+                      Expanded(flex: 5, child: plantilla),
+                      Expanded(
+                        flex: 8,
+                        child: Column(
+                          spacing: hueco,
+                          children: [
+                            partido,
+                            Expanded(
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                spacing: hueco,
+                                children: [
+                                  Expanded(child: mercado),
+                                  Expanded(child: objetivos),
+                                ],
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                documentos,
+              ],
+            );
+          }
+          return Column(
+            spacing: 12,
+            children: [
+              partido,
+              SizedBox(height: 380, child: plantilla),
+              SizedBox(height: 210, child: mercado),
+              SizedBox(height: 210, child: objetivos),
+              documentos,
+            ],
+          );
+        },
+      );
+    },
+  );
+}
+
+class _Partido extends StatelessWidget {
+  const _Partido({
+    required this.cita,
+    required this.equipo,
+    required this.alPulsar,
+  });
+  final Actividad? cita;
+  final String equipo;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final cita = this.cita;
+    final ahora = DateTime.now();
+    final rival = cita == null
+        ? null
+        : RegExp(
+            r'(?:contra|vs\.?|frente a)\s+(.+)$',
+            caseSensitive: false,
+          ).firstMatch(cita.titulo)?.group(1);
+    return MosaicoPortada(
+      color: TemaSquadra.colorAgenda,
+      titulo: cita?.categoria == CategoriaActividad.partido
+          ? 'Partido de la semana'
+          : 'Próxima cita',
+      subtitulo: cita == null
+          ? 'No hay nada en el calendario.'
+          : [
+              diaLargo(cita.fecha),
+              ?cita.pabellon,
+              if (cita.convocatoria case final c?) 'convocatoria $c',
+            ].join(' · '),
+      accion: 'Abrir agenda',
+      alPulsar: alPulsar,
+      fondo: Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset(
+            'recursos/imagenes/pabellon.jpg',
+            fit: BoxFit.cover,
+            alignment: const Alignment(.4, -.2),
+            excludeFromSemantics: true,
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: [const Color(0xF20B1D3D), const Color(0x400B1D3D)],
+              ),
+            ),
+          ),
+        ],
+      ),
+      child: cita == null
+          ? const SizedBox.shrink()
+          : Align(
+              alignment: Alignment.centerLeft,
+              child: FittedBox(
+                child: Row(
+                  spacing: 16,
+                  children: [
+                    const EscudoEquipo(
+                      texto: 'SQ',
+                      fondo: TemaSquadra.colorAgenda,
+                      tinta: TemaSquadra.linea,
+                    ),
+                    Text(
+                      cita.inicio,
+                      style: const TextStyle(
+                        fontFamily: TemaSquadra.marcador,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 64,
+                        height: 1,
+                        color: TemaSquadra.linea,
+                      ),
+                    ),
+                    if (rival != null) ...[
+                      EscudoEquipo(
+                        texto: iniciales(rival),
+                        fondo: TemaSquadra.linea,
+                        tinta: TemaSquadra.pistaNoche,
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            rival,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 20,
+                              color: TemaSquadra.linea,
+                            ),
+                          ),
+                          Text(
+                            cuentaAtras(cita.fecha, ahora),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF9CC6FF),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ] else
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            cita.titulo,
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              fontSize: 20,
+                              color: TemaSquadra.linea,
+                            ),
+                          ),
+                          Text(
+                            cuentaAtras(cita.fecha, ahora),
+                            style: const TextStyle(
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF9CC6FF),
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+    );
+  }
+}
+
+/// «SQ», «AL»: las iniciales de las palabras en mayúscula del nombre.
+String iniciales(String nombre) => nombre
+    .split(RegExp(r'\s+'))
+    .where((p) => p.isNotEmpty && p[0] == p[0].toUpperCase())
+    .take(2)
+    .map((p) => p[0])
+    .join();
+
+const _diasSemana = [
+  'Lunes',
+  'Martes',
+  'Miércoles',
+  'Jueves',
+  'Viernes',
+  'Sábado',
+  'Domingo',
+];
+const _mesesCortos = [
+  'ene',
+  'feb',
+  'mar',
+  'abr',
+  'may',
+  'jun',
+  'jul',
+  'ago',
+  'sep',
+  'oct',
+  'nov',
+  'dic',
+];
+
+/// «Sábado 28 nov».
+String diaLargo(DateTime fecha) =>
+    '${_diasSemana[fecha.weekday - 1]} ${fecha.day} ${_mesesCortos[fecha.month - 1]}';
+
+/// Escudo con forma de blasón e iniciales.
+class EscudoEquipo extends StatelessWidget {
+  const EscudoEquipo({
+    super.key,
+    required this.texto,
+    required this.fondo,
+    required this.tinta,
+    this.tamano = 64,
+  });
+
+  final String texto;
+  final Color fondo, tinta;
+  final double tamano;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    child: ClipPath(
+      clipper: const _Blason(),
+      child: Container(
+        width: tamano,
+        height: tamano * 1.12,
+        color: fondo,
+        alignment: Alignment.center,
+        child: Text(
+          texto,
+          style: TextStyle(
+            fontFamily: TemaSquadra.marcador,
+            fontWeight: FontWeight.w600,
+            fontSize: tamano * .42,
+            color: tinta,
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _Blason extends CustomClipper<Path> {
+  const _Blason();
+
+  @override
+  Path getClip(Size t) => Path()
+    ..moveTo(t.width / 2, 0)
+    ..lineTo(t.width, t.height * .18)
+    ..lineTo(t.width * .92, t.height * .72)
+    ..lineTo(t.width / 2, t.height)
+    ..lineTo(t.width * .08, t.height * .72)
+    ..lineTo(0, t.height * .18)
+    ..close();
+
+  @override
+  bool shouldReclip(_Blason anterior) => false;
+}
+
+class _Plantilla extends StatelessWidget {
+  const _Plantilla({
+    required this.cartas,
+    required this.cuenta,
+    required this.alPulsar,
+  });
+  final List<(MiembroEquipo, DatosCarta)> cartas;
+  final String cuenta;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    // Tu carta delante y dos compañeros detrás, como un abanico de cromos.
+    final mia = cartas.where((c) => c.$1.usuarioId == cuenta).firstOrNull;
+    final otras = cartas.where((c) => c.$1.usuarioId != cuenta).take(2);
+    final abanico = [...otras, ?mia];
+    return MosaicoPortada(
+      color: TemaSquadra.colorPlantilla,
+      titulo: 'Plantilla',
+      subtitulo: cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros',
+      accion: 'Ver equipo',
+      alPulsar: alPulsar,
+      child: LayoutBuilder(
+        builder: (context, limites) {
+          final ancho = (limites.maxHeight * 0.66).clamp(90.0, 190.0);
+          return Stack(
+            alignment: Alignment.bottomCenter,
+            children: [
+              for (final (i, carta) in abanico.indexed)
+                Transform.rotate(
+                  angle: abanico.length == 1
+                      ? 0
+                      : (i == abanico.length - 1 ? 0 : (i == 0 ? -.28 : .28)),
+                  alignment: const Alignment(0, 2),
+                  child: CartaJugador(carta.$2, ancho: ancho),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _Mercado extends StatelessWidget {
+  const _Mercado({required this.gastos, required this.alPulsar});
+  final List<Gasto> gastos;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final recientes = [...gastos]..sort((a, b) => b.fecha.compareTo(a.fecha));
+    return MosaicoPortada(
+      color: TemaSquadra.colorGastos,
+      titulo: 'Mercado',
+      subtitulo:
+          'Gastos de la temporada: ${euros(gastos.fold(0, (s, g) => s + g.importe))}',
+      accion: 'Ver gastos',
+      alPulsar: alPulsar,
+      child: recientes.isEmpty
+          ? const Text(
+              'Aún no hay gastos.',
+              style: TextStyle(color: TemaSquadra.linea),
+            )
+          : SingleChildScrollView(
+              physics: const NeverScrollableScrollPhysics(),
+              child: Column(
+                children: [
+                  for (final g in recientes.take(3))
+                    Container(
+                      padding: const EdgeInsets.symmetric(vertical: 5),
+                      decoration: const BoxDecoration(
+                        border: Border(
+                          bottom: BorderSide(color: Color(0x24FFFFFF)),
+                        ),
+                      ),
+                      child: Row(
+                        spacing: 8,
+                        children: [
+                          Expanded(
+                            child: Text(
+                              g.concepto,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 15,
+                                color: TemaSquadra.linea,
+                              ),
+                            ),
+                          ),
+                          Flexible(
+                            child: Text(
+                              euros(g.importe),
+                              maxLines: 1,
+                              style: const TextStyle(
+                                fontFamily: TemaSquadra.marcador,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 22,
+                                color: TemaSquadra.linea,
+                                fontFeatures: TemaSquadra.cifras,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                ],
+              ),
+            ),
+    );
+  }
+}
+
+class _Objetivos extends StatelessWidget {
+  const _Objetivos({
+    required this.temporada,
+    required this.saldos,
+    required this.cuenta,
+    required this.alPulsar,
+  });
+  final Temporada temporada;
+  final List<SaldoMiembro> saldos;
+  final String cuenta;
+  final VoidCallback alPulsar;
+
+  @override
+  Widget build(BuildContext context) {
+    final hoy = DateTime.now();
+    final total = temporada.datos.fin.difference(temporada.datos.inicio).inDays;
+    final jugada = total <= 0
+        ? 1.0
+        : (hoy.difference(temporada.datos.inicio).inDays / total).clamp(
+            0.0,
+            1.0,
+          );
+    final alDia = saldos.where((s) => s.saldo == 0).length;
+    final mio = saldos.where((s) => s.usuarioId == cuenta).firstOrNull;
+    return MosaicoPortada(
+      color: TemaSquadra.colorBalance,
+      titulo: 'Objetivos',
+      subtitulo: mio == null
+          ? 'Saldos y temporada'
+          : 'Tu saldo: ${estadoSaldo(mio.saldo).toLowerCase()} ${euros(mio.saldo.abs())}',
+      accion: 'Ver balance',
+      alPulsar: alPulsar,
+      // Desplazable sin gestos: con letra grande se recorta sin desbordar.
+      child: SingleChildScrollView(
+        physics: const NeverScrollableScrollPhysics(),
+        child: Column(
+          spacing: 10,
+          children: [
+            _Barra('Temporada jugada', '${(jugada * 100).round()} %', jugada),
+            _Barra(
+              'Miembros al día',
+              '$alDia de ${saldos.length}',
+              saldos.isEmpty ? 0 : alDia / saldos.length,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Barra extends StatelessWidget {
+  const _Barra(this.etiqueta, this.valor, this.avance);
+  final String etiqueta, valor;
+  final double avance;
+
+  @override
+  Widget build(BuildContext context) => Column(
+    spacing: 4,
+    children: [
+      Row(
+        children: [
+          Expanded(
+            child: Text(
+              etiqueta,
+              style: const TextStyle(fontSize: 14, color: TemaSquadra.linea),
+            ),
+          ),
+          Text(
+            valor,
+            style: const TextStyle(
+              fontWeight: FontWeight.w700,
+              color: TemaSquadra.linea,
+            ),
+          ),
+        ],
+      ),
+      ClipRRect(
+        borderRadius: BorderRadius.circular(4),
+        child: LinearProgressIndicator(
+          value: avance,
+          minHeight: 8,
+          color: TemaSquadra.linea,
+          backgroundColor: const Color(0x40000000),
+        ),
+      ),
+    ],
+  );
+}

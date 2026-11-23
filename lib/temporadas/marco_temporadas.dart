@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/pista.dart';
 import 'package:squadra/tema/tema_squadra.dart';
-import 'package:squadra/temporadas/resumen_temporada.dart' show anchoResumen;
 
 Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
     Navigator.of(context).push<T>(
@@ -164,7 +163,7 @@ class MarcoTemporadas extends StatelessWidget {
               const SizedBox(width: 28),
               Expanded(child: child),
               if (derecha != null &&
-                  MediaQuery.sizeOf(context).width >= anchoResumen) ...[
+                  MediaQuery.sizeOf(context).width >= 1200) ...[
                 const SizedBox(width: 28),
                 SizedBox(width: 340, child: derecha),
               ],
