@@ -17,7 +17,7 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 | [x] | 1. Auditoría y limpieza: quitar la portada, cerrar avisos de seguridad, historial de migraciones, recorrido real contra Supabase | Crear temporada, invitar, correo equivocado y correcto, cambiar cargo, archivar y reactivar, actividad, en Chrome y Android contra Supabase |
 | [x] | 2. Dirección de diseño: maquetas de las pantallas clave en móvil y escritorio | Aprobación del usuario |
 | [x] | 3. Tema y pantallas existentes con el nuevo diseño | Capturas a 390 y 1440 px, teclado abierto, texto al 200 %, tests al día |
-| [ ] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
+| [x] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
 | [ ] | 5. Gastos y repartos (`lib/gastos/`) | 10 € → 3,34 / 3,33 / 3,33 y se conserva al reabrir; 20 € con 19,99 € rechazado sin registros parciales; filtros; doble envío |
 | [ ] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
 | [ ] | 7. Documentos privados (`lib/documentos/`) | PDF/JPEG/PNG ≤ 10 MB con progreso, reintento sin fichas rotas, descarga legítima y rechazo a cuenta ajena |
@@ -54,6 +54,10 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 Maquetas aprobadas: https://claude.ai/artifact/U9zVXyKePX7Z5axSEFyao2. Estilo «accent ladder» claro: fondo `#FBF7F8`, superficies blancas con borde `#EFE6E9`, tinta `#1A1416`, una sola frambuesa `#B8336A` en marcas pequeñas y sus tintes en áreas. DM Sans en cuatro pesos fijos (`recursos/fuentes`), cifras tabulares, sin sombras, degradados, vidrio ni fotos. Tokens en `lib/tema/tema_squadra.dart`; marca, cabecera, marco de formularios y pastilla en `lib/tema/marco_club.dart`.
 
 Pendiente de diseño: la barra inferior de secciones (Agenda, Gastos, Balance, Documentos, Equipo) entra en el módulo 5, cuando existan Gastos y Balance.
+
+## Verificación del módulo 4
+
+Contra Supabase real (`test/supabase/recorrido_real_test.dart`): otra sesión recibe por Realtime el alta, el cambio de pabellón y la baja de una actividad y vuelve a leer la agenda. En los tests de widget (`test/agenda/recorrido_agenda_test.dart`): el jugador ve altas, cambios y bajas sin refrescar, la agenda se vuelve a leer al reconectar y un formulario abierto conserva el borrador y avisa si la temporada se archiva o el cargo baja mientras se edita.
 
 ## Cuentas de prueba
 
