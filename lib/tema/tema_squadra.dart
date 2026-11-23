@@ -260,15 +260,16 @@ abstract final class TemaSquadra {
             ? const BorderSide(color: acentoSuave)
             : const BorderSide(color: borde),
       ),
-      labelStyle: WidgetStateTextStyle.resolveWith(
-        (estados) => estados.contains(WidgetState.selected)
-            ? const TextStyle(
-                fontFamily: _fuente,
-                fontSize: 14,
-                fontWeight: FontWeight.w600,
-                color: acentoTinta,
-              )
-            : const TextStyle(fontFamily: _fuente, fontSize: 14, color: tinta),
+      // El chip fusiona este estilo con el suyo y pierde un
+      // WidgetStateTextStyle; un WidgetStateColor sí lo resuelve.
+      labelStyle: TextStyle(
+        fontFamily: _fuente,
+        fontSize: 14,
+        fontWeight: FontWeight.w600,
+        color: WidgetStateColor.resolveWith(
+          (estados) =>
+              estados.contains(WidgetState.selected) ? acentoTinta : tinta,
+        ),
       ),
       iconTheme: const IconThemeData(color: icono, size: 18),
       showCheckmark: false,
