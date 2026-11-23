@@ -132,8 +132,11 @@ class MarcoClub extends StatelessWidget {
     this.descripcion,
     this.alVolver,
     this.etiquetaVolver = 'Volver',
+    this.imagen = 'acceso',
   });
 
+  /// Fotografía de la pista, en `recursos/imagenes`.
+  final String imagen;
   final String titulo;
   final String? descripcion;
   final Widget child;
@@ -184,10 +187,11 @@ class MarcoClub extends StatelessWidget {
           children: [
             Expanded(
               flex: 5,
-              child: FondoPista(
+              child: FondoFoto(
+                imagen: imagen,
                 child: SafeArea(
                   child: Padding(
-                    padding: const EdgeInsets.fromLTRB(28, 12, 48, 48),
+                    padding: const EdgeInsets.fromLTRB(28, 12, 48, 24),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -232,7 +236,8 @@ class MarcoClub extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            FondoPista(
+            FondoFoto(
+              imagen: imagen,
               child: SafeArea(
                 bottom: false,
                 child: Padding(

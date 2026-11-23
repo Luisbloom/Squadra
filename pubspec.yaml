@@ -73,6 +73,8 @@ flutter:
           weight: 600
         - asset: recursos/fuentes/Barlow-Bold.ttf
           weight: 700
+  assets:
+    - recursos/imagenes/
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in

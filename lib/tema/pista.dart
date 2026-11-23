@@ -81,3 +81,103 @@ class FondoPista extends StatelessWidget {
     ),
   );
 }
+
+/// Cabecera con fotografía del club: la foto a sangre, un velo azul de
+/// pabellón para leer el texto y el borde inferior cortado en diagonal con
+/// una franja granate. Al cambiar de foto, la nueva entra fundiéndose.
+class FondoFoto extends StatelessWidget {
+  const FondoFoto({
+    super.key,
+    required this.imagen,
+    required this.child,
+    this.alineacion = const Alignment(.4, -.2),
+  });
+
+  /// Nombre del archivo en `recursos/imagenes`, sin extensión.
+  final String imagen;
+  final Widget child;
+  final Alignment alineacion;
+
+  static const corte = 36.0;
+
+  @override
+  Widget build(BuildContext context) {
+    final sinMovimiento = MediaQuery.disableAnimationsOf(context);
+    return ClipPath(
+      clipper: const _CorteDiagonal(),
+      child: Stack(
+        children: [
+          Positioned.fill(
+            child: AnimatedSwitcher(
+              duration: sinMovimiento
+                  ? Duration.zero
+                  : const Duration(milliseconds: 450),
+              child: Image.asset(
+                'recursos/imagenes/$imagen.jpg',
+                key: ValueKey(imagen),
+                fit: BoxFit.cover,
+                alignment: alineacion,
+                width: double.infinity,
+                height: double.infinity,
+                excludeFromSemantics: true,
+                errorBuilder: (_, _, _) =>
+                    const ColoredBox(color: TemaSquadra.pistaProfunda),
+              ),
+            ),
+          ),
+          Positioned.fill(
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [
+                    TemaSquadra.pistaNoche.withValues(alpha: .97),
+                    TemaSquadra.pistaProfunda.withValues(alpha: .82),
+                    TemaSquadra.pistaProfunda.withValues(alpha: .28),
+                  ],
+                  stops: const [0, .5, 1],
+                ),
+              ),
+            ),
+          ),
+          const Positioned.fill(child: CustomPaint(painter: _FranjaGranate())),
+          Padding(
+            padding: const EdgeInsets.only(bottom: corte),
+            child: child,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _CorteDiagonal extends CustomClipper<Path> {
+  const _CorteDiagonal();
+
+  @override
+  Path getClip(Size size) => Path()
+    ..lineTo(size.width, 0)
+    ..lineTo(size.width, size.height - FondoFoto.corte)
+    ..lineTo(0, size.height)
+    ..close();
+
+  @override
+  bool shouldReclip(_CorteDiagonal anterior) => false;
+}
+
+class _FranjaGranate extends CustomPainter {
+  const _FranjaGranate();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final banda = Path()
+      ..moveTo(0, size.height - 7)
+      ..lineTo(size.width, size.height - FondoFoto.corte - 7)
+      ..lineTo(size.width, size.height - FondoFoto.corte)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(banda, Paint()..color = TemaSquadra.granate);
+  }
+
+  @override
+  bool shouldRepaint(_FranjaGranate anterior) => false;
+}

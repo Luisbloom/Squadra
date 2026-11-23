@@ -1,49 +1,54 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-/// Estilo «pista»: el suelo azul de una pista de fútbol sala, sus líneas
-/// blancas y la banda naranja. Anton para títulos y cifras; Barlow para texto.
+/// Estilo «noche de partido»: el pabellón de noche (azul marino), el granate
+/// de las equipaciones y el dorado del parqué. Anton para titulares y cifras
+/// de marcador; Barlow para el texto.
 abstract final class TemaSquadra {
-  // La pista: cabeceras, acceso y botón principal.
-  static const pista = Color(0xFF1F4FD8);
-  static const pistaProfunda = Color(0xFF0E2A8A);
-  static const pistaNoche = Color(0xFF081A5C);
+  // Azules del pabellón: cabeceras y superficies.
+  static const pista = Color(0xFF2747A8);
+  static const pistaProfunda = Color(0xFF13265F);
+  static const pistaNoche = Color(0xFF0A1430);
   static const linea = Color(0xFFFFFFFF);
 
-  static const fondo = Color(0xFFF2F4FA);
-  static const superficie = Color(0xFFFFFFFF);
-  static const elevada = Color(0xFFE8ECF7);
-  static const borde = Color(0xFFDCE2F0);
-  static const regla = Color(0xFFEAEEF7);
-  static const control = Color(0xFFC3CCE0);
-  static const tinta = Color(0xFF0C1633);
-  static const tenue = Color(0xFF4A5675);
-  static const icono = Color(0xFF6D7898);
+  static const fondo = Color(0xFF0A1128);
+  static const superficie = Color(0xFF121C3D);
+  static const elevada = Color(0xFF1B2852);
+  static const borde = Color(0xFF263563);
+  static const regla = Color(0xFF1E2B55);
+  static const control = Color(0xFF3A4B80);
+  static const tinta = Color(0xFFF3F5FF);
+  static const tenue = Color(0xFFA7B2D4);
+  static const icono = Color(0xFF8A97C2);
 
-  // La banda naranja: lo que hay que mirar (saldo, aviso, selección).
-  static const acento = Color(0xFFFF7A1A);
-  static const acentoSuave = Color(0xFFFFEEDF);
-  static const acentoPista = Color(0xFFFFD2B0);
-  static const acentoTinta = Color(0xFF8A3300);
-  static const error = Color(0xFFC0182A);
-  static const errorSuave = Color(0xFFFFF1F2);
+  // El granate del club: la acción principal y lo que hay que mirar.
+  static const granate = Color(0xFFB5174A);
+  static const acento = Color(0xFFF2385F);
+  static const acentoSuave = Color(0xFF3A1534);
+  static const acentoPista = Color(0xFFFF9BB0);
+  static const acentoTinta = Color(0xFFFFC2CF);
+
+  // El parqué: lo que se recibe y los detalles cálidos.
+  static const parque = Color(0xFFE8A75C);
+  static const error = Color(0xFFFF7A8A);
+  static const errorSuave = Color(0xFF3A1220);
 
   static const degradadoPista = LinearGradient(
     begin: Alignment.topLeft,
     end: Alignment.bottomRight,
     colors: [pista, pistaProfunda, pistaNoche],
-    stops: [0, .6, 1],
+    stops: [0, .55, 1],
   );
 
   static const titular = 'Anton';
   static const _fuente = 'Barlow';
 
-  /// Fondo pálido y tinta de cada persona, estables para su identificador.
+  /// Fondo y tinta de cada persona, estables para su identificador.
   static (Color, Color) tonoPersona(String id) {
     final tono = (id.codeUnits.fold(0, (a, b) => a * 31 + b) % 6) * 60.0 + 10;
     return (
-      HSLColor.fromAHSL(1, tono, .6, .94).toColor(),
-      HSLColor.fromAHSL(1, tono, .55, .3).toColor(),
+      HSLColor.fromAHSL(1, tono, .45, .26).toColor(),
+      HSLColor.fromAHSL(1, tono, .85, .84).toColor(),
     );
   }
 
@@ -59,13 +64,13 @@ abstract final class TemaSquadra {
 
   static final tema = ThemeData(
     useMaterial3: true,
-    brightness: Brightness.light,
+    brightness: Brightness.dark,
     fontFamily: _fuente,
     scaffoldBackgroundColor: fondo,
     canvasColor: fondo,
     splashFactory: InkSparkle.splashFactory,
-    colorScheme: const ColorScheme.light(
-      primary: pista,
+    colorScheme: const ColorScheme.dark(
+      primary: granate,
       onPrimary: linea,
       primaryContainer: acentoSuave,
       onPrimaryContainer: acentoTinta,
@@ -146,7 +151,7 @@ abstract final class TemaSquadra {
       elevation: 0,
       scrolledUnderElevation: 0,
       centerTitle: false,
-      systemOverlayStyle: SystemUiOverlayStyle.dark,
+      systemOverlayStyle: SystemUiOverlayStyle.light,
     ),
     cardTheme: CardThemeData(
       color: superficie,
@@ -175,7 +180,7 @@ abstract final class TemaSquadra {
       border: _contorno,
       enabledBorder: _contorno,
       focusedBorder: _contorno.copyWith(
-        borderSide: const BorderSide(color: pista, width: 2),
+        borderSide: const BorderSide(color: acento, width: 2),
       ),
       errorBorder: _contorno.copyWith(
         borderSide: const BorderSide(color: error),
@@ -186,7 +191,7 @@ abstract final class TemaSquadra {
     ),
     filledButtonTheme: FilledButtonThemeData(
       style: FilledButton.styleFrom(
-        backgroundColor: pista,
+        backgroundColor: granate,
         foregroundColor: linea,
         disabledBackgroundColor: control,
         minimumSize: const Size(48, 48),
@@ -216,7 +221,7 @@ abstract final class TemaSquadra {
     ),
     textButtonTheme: TextButtonThemeData(
       style: TextButton.styleFrom(
-        foregroundColor: pista,
+        foregroundColor: acentoPista,
         minimumSize: const Size(48, 48),
         shape: _forma,
         textStyle: const TextStyle(
@@ -259,15 +264,15 @@ abstract final class TemaSquadra {
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(
         backgroundColor: elevada,
-        selectedBackgroundColor: superficie,
-        selectedForegroundColor: tinta,
+        selectedBackgroundColor: granate,
+        selectedForegroundColor: linea,
         foregroundColor: tenue,
         side: const BorderSide(color: elevada),
         shape: _forma,
       ),
     ),
     navigationBarTheme: NavigationBarThemeData(
-      backgroundColor: superficie,
+      backgroundColor: pistaNoche,
       surfaceTintColor: Colors.transparent,
       indicatorColor: acentoSuave,
       elevation: 0,
@@ -290,14 +295,14 @@ abstract final class TemaSquadra {
     ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: acento,
-      linearTrackColor: acentoPista,
+      linearTrackColor: elevada,
     ),
     snackBarTheme: SnackBarThemeData(
-      backgroundColor: tinta,
+      backgroundColor: elevada,
       contentTextStyle: const TextStyle(
         fontFamily: _fuente,
         fontSize: 15,
-        color: superficie,
+        color: tinta,
       ),
       actionTextColor: acentoPista,
       behavior: SnackBarBehavior.floating,
@@ -324,7 +329,7 @@ abstract final class TemaSquadra {
     timePickerTheme: const TimePickerThemeData(backgroundColor: superficie),
     checkboxTheme: CheckboxThemeData(
       fillColor: WidgetStateProperty.resolveWith(
-        (estados) => estados.contains(WidgetState.selected) ? pista : null,
+        (estados) => estados.contains(WidgetState.selected) ? granate : null,
       ),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
     ),
