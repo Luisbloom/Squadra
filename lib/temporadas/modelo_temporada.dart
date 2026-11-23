@@ -1,0 +1,48 @@
+class DatosTemporada {
+  const DatosTemporada({
+    required this.nombre,
+    required this.equipo,
+    required this.sede,
+    required this.inicio,
+    required this.fin,
+    this.descripcion,
+  });
+
+  final String nombre;
+  final String equipo;
+  final String sede;
+  final DateTime inicio;
+  final DateTime fin;
+  final String? descripcion;
+}
+
+class Temporada {
+  const Temporada({
+    required this.id,
+    required this.datos,
+    required this.cargo,
+    required this.archivada,
+  });
+
+  final String id;
+  final DatosTemporada datos;
+  final String cargo;
+  final bool archivada;
+
+  bool get esResponsable => cargo == 'responsable';
+  String get nombreRol => nombreRolEquipo(cargo);
+  String get nombreCargo => nombreCargoEquipo(cargo);
+}
+
+String nombreRolEquipo(String cargo) => switch (cargo) {
+  'responsable' => 'Propietario',
+  'capitan' || 'entrenador' => 'Editor',
+  _ => 'Lector',
+};
+String nombreCargoEquipo(String cargo) => switch (cargo) {
+  'responsable' => 'Responsable',
+  'capitan' => 'Capitán',
+  'entrenador' => 'Entrenador',
+  'jugador' => 'Jugador',
+  _ => cargo,
+};
