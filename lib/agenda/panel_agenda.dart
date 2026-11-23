@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/formulario_actividad.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
+import 'package:squadra/temporadas/resumen_temporada.dart' show anchoResumen;
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
@@ -281,7 +282,10 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        if (!_cargando && _error == null)
+        // En pantallas muy anchas el próximo partido va en el resumen lateral.
+        if (!_cargando &&
+            _error == null &&
+            MediaQuery.sizeOf(context).width < anchoResumen)
           if (proximaActividad(_actividades, DateTime.now()) case final cita?)
             Padding(
               padding: const EdgeInsets.only(bottom: 20),

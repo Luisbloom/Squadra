@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/pista.dart';
 import 'package:squadra/tema/tema_squadra.dart';
+import 'package:squadra/temporadas/resumen_temporada.dart' show anchoResumen;
 
 Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
     Navigator.of(context).push<T>(
@@ -42,7 +43,11 @@ class MarcoTemporadas extends StatelessWidget {
     this.lateral,
     this.accion,
     this.imagen = 'temporadas',
+    this.derecha,
   });
+
+  /// Resumen a la derecha en pantallas muy anchas (portátil y escritorio).
+  final Widget? derecha;
 
   /// Fotografía de la cabecera, en `recursos/imagenes`.
   final String imagen;
@@ -73,7 +78,7 @@ class MarcoTemporadas extends StatelessWidget {
         bottom: false,
         child: Center(
           child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 1240),
+            constraints: const BoxConstraints(maxWidth: 1440),
             child: Padding(
               padding: EdgeInsets.fromLTRB(
                 margen - 8,
@@ -153,9 +158,14 @@ class MarcoTemporadas extends StatelessWidget {
           ? Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                SizedBox(width: 220, child: lateral),
-                const SizedBox(width: 32),
+                SizedBox(width: 210, child: lateral),
+                const SizedBox(width: 28),
                 Expanded(child: child),
+                if (derecha != null &&
+                    MediaQuery.sizeOf(context).width >= anchoResumen) ...[
+                  const SizedBox(width: 28),
+                  SizedBox(width: 340, child: derecha),
+                ],
               ],
             )
           : child,
@@ -169,7 +179,7 @@ class MarcoTemporadas extends StatelessWidget {
             cabecera,
             Center(
               child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1240),
+                constraints: const BoxConstraints(maxWidth: 1440),
                 child: contenido,
               ),
             ),

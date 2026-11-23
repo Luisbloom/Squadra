@@ -72,11 +72,15 @@ class ProximoPartido extends StatelessWidget {
     required this.actividad,
     required this.equipo,
     required this.ahora,
+    this.compacto = false,
   });
 
   final Actividad actividad;
   final String equipo;
   final DateTime ahora;
+
+  /// Versión estrecha para el panel lateral del portátil.
+  final bool compacto;
 
   @override
   Widget build(BuildContext context) {
@@ -99,7 +103,7 @@ class ProximoPartido extends StatelessWidget {
       child: Text(
         actividad.inicio,
         style: textos.displaySmall?.copyWith(
-          fontSize: 52,
+          fontSize: compacto ? 36 : 52,
           color: TemaSquadra.parque,
           fontFeatures: TemaSquadra.cifras,
         ),
@@ -155,12 +159,24 @@ class ProximoPartido extends StatelessWidget {
               if (rival != null)
                 Row(
                   children: [
-                    Expanded(child: _Equipo(nombre: equipo, propio: true)),
+                    Expanded(
+                      child: _Equipo(
+                        nombre: equipo,
+                        propio: true,
+                        compacto: compacto,
+                      ),
+                    ),
                     Padding(
                       padding: const EdgeInsets.symmetric(horizontal: 8),
                       child: hora,
                     ),
-                    Expanded(child: _Equipo(nombre: rival, propio: false)),
+                    Expanded(
+                      child: _Equipo(
+                        nombre: rival,
+                        propio: false,
+                        compacto: compacto,
+                      ),
+                    ),
                   ],
                 )
               else
@@ -210,9 +226,13 @@ class ProximoPartido extends StatelessWidget {
 /// Escudo y nombre. El propio lleva la marca de Squadra; el rival, sus
 /// iniciales.
 class _Equipo extends StatelessWidget {
-  const _Equipo({required this.nombre, required this.propio});
+  const _Equipo({
+    required this.nombre,
+    required this.propio,
+    this.compacto = false,
+  });
   final String nombre;
-  final bool propio;
+  final bool propio, compacto;
 
   @override
   Widget build(BuildContext context) {
@@ -226,8 +246,8 @@ class _Equipo extends StatelessWidget {
       spacing: 8,
       children: [
         Container(
-          width: 64,
-          height: 64,
+          width: compacto ? 46 : 64,
+          height: compacto ? 46 : 64,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
             color: propio ? TemaSquadra.granate : TemaSquadra.linea,
@@ -235,12 +255,15 @@ class _Equipo extends StatelessWidget {
           ),
           alignment: Alignment.center,
           child: propio
-              ? const MarcaSquadra(tamano: 36, color: TemaSquadra.linea)
+              ? MarcaSquadra(
+                  tamano: compacto ? 26 : 36,
+                  color: TemaSquadra.linea,
+                )
               : Text(
                   iniciales,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontFamily: TemaSquadra.titular,
-                    fontSize: 24,
+                    fontSize: compacto ? 18 : 24,
                     color: TemaSquadra.pistaProfunda,
                   ),
                 ),
@@ -250,8 +273,8 @@ class _Equipo extends StatelessWidget {
           textAlign: TextAlign.center,
           maxLines: 2,
           overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            fontSize: 16,
+          style: TextStyle(
+            fontSize: compacto ? 14 : 16,
             fontWeight: FontWeight.w700,
             color: TemaSquadra.linea,
           ),

@@ -297,7 +297,13 @@ void main() {
                 ? 'Saldo por persona'
                 : 'Contenido de ${seccion.etiqueta}',
           ),
-          findsOneWidget,
+          // A 1250 px el resumen lateral repite el último gasto y la plantilla.
+          const {
+                SeccionTemporada.gastos,
+                SeccionTemporada.miembros,
+              }.contains(seccion)
+              ? findsWidgets
+              : findsOneWidget,
         );
       }
       await _pulsar(tester, find.byTooltip('Volver a mis temporadas'));

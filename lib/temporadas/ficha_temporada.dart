@@ -12,6 +12,7 @@ import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/formulario_temporada.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
+import 'package:squadra/temporadas/resumen_temporada.dart';
 import 'package:squadra/temporadas/secciones_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 
@@ -160,6 +161,17 @@ class _FichaTemporadaState extends State<FichaTemporada> {
         lateral: temporada == null
             ? null
             : _MenuSecciones(seleccion: _seccion, alElegir: elegir),
+        derecha: temporada == null
+            ? null
+            : ResumenTemporada(
+                key: ValueKey(('resumen', temporada.id, _version)),
+                cuenta: widget.usuarioId,
+                temporada: temporada,
+                alIr: elegir,
+                servicioAgenda: widget.servicioAgenda,
+                servicioGastos: widget.servicioGastos,
+                servicioEquipo: widget.servicioEquipo,
+              ),
         detalle: temporada == null
             ? null
             : Wrap(
