@@ -247,8 +247,12 @@ class PartidoDeLaSemana extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisAlignment: pie == null
+            ? MainAxisAlignment.center
+            : MainAxisAlignment.end,
+        spacing: 10,
         children: [
-          Expanded(child: _marcador(cita, rival, ahora)),
+          Flexible(child: _marcador(cita, rival, ahora)),
           if (pie != null)
             Flexible(
               child: SingleChildScrollView(
@@ -266,6 +270,7 @@ class PartidoDeLaSemana extends StatelessWidget {
       ? const SizedBox.shrink()
       : Align(
           alignment: Alignment.centerLeft,
+          heightFactor: 1,
           child: FittedBox(
             child: Row(
               spacing: 16,

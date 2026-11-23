@@ -1,3 +1,4 @@
+import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/equipo/nuevo_fichaje.dart';
 import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/balance/balance.dart';
@@ -442,10 +443,11 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
           ? null
           : _BloquePrincipal(
               temporada: principal,
-              cita: citas
-                  .where((c) => c.id == principal.id)
-                  .firstOrNull
-                  ?.actividad,
+              // Como en la portada: el próximo partido si lo hay.
+              cita: proximaActividad([
+                for (final c in citas)
+                  if (c.id == principal.id) c.actividad,
+              ], DateTime.now()),
               miembros: datos?.miembros,
               gastado: datos?.gastado,
               saldo: datos?.saldo,
@@ -459,9 +461,11 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
               const hueco = 14.0;
               final amplio = limites.maxWidth >= 720;
               final alto = amplio ? 190.0 : 108.0;
+              // Dos o menos bloques van uno encima de otro y llenan el alto
+              // del grande; en móvil, siempre una columna.
+              final columnas = amplio && bloques.length > 2 ? 2 : 1;
               Widget rejilla(double ancho) {
-                // En móvil, una columna: los títulos caben enteros.
-                final columna = amplio ? (ancho - hueco) / 2 : ancho;
+                final columna = (ancho - hueco * (columnas - 1)) / columnas;
                 return Wrap(
                   spacing: hueco,
                   runSpacing: hueco,
@@ -482,8 +486,10 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
                   ],
                 );
               }
-              final filas = (bloques.length / 2).ceil().clamp(2, 99);
-              final ancho = (limites.maxWidth - hueco) * 7 / 12;
+              final filas = (bloques.length / columnas).ceil().clamp(2, 99);
+              final ancho =
+                  (limites.maxWidth - hueco) *
+                  (columnas == 2 ? 7 / 12 : 5 / 12);
               return SizedBox(
                 height: filas * alto + (filas - 1) * hueco,
                 child: Row(
