@@ -19,7 +19,7 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 | [x] | 3. Tema y pantallas existentes con el nuevo diseño | Capturas a 390 y 1440 px, teclado abierto, texto al 200 %, tests al día |
 | [x] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
 | [x] | 5. Gastos y repartos (`lib/gastos/`) | 10 € → 3,34 / 3,33 / 3,33 y se conserva al reabrir; 20 € con 19,99 € rechazado sin registros parciales; filtros; doble envío |
-| [ ] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
+| [x] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
 | [ ] | 7. Documentos privados (`lib/documentos/`) | PDF/JPEG/PNG ≤ 10 MB con progreso, reintento sin fichas rotas, descarga legítima y rechazo a cuenta ajena |
 | [ ] | 8. Entrega: semilla de demo, pruebas contra Supabase, README y guion de demo | Seguir el README desde cero |
 | [ ] | 9. Demo final con dos sesiones y revisión de diseño y código | Guion completo; elegir ampliación opcional |
@@ -49,11 +49,9 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - Las ampliaciones opcionales se eligen en el módulo 9.
 
-## Diseño (módulos 2 y 3)
+## Diseño (módulos 2 y 3, rehecho el 23/11/2026)
 
-Maquetas aprobadas: https://claude.ai/artifact/U9zVXyKePX7Z5axSEFyao2. Estilo «accent ladder» claro: fondo `#FBF7F8`, superficies blancas con borde `#EFE6E9`, tinta `#1A1416`, una sola frambuesa `#B8336A` en marcas pequeñas y sus tintes en áreas. DM Sans en cuatro pesos fijos (`recursos/fuentes`), cifras tabulares, sin sombras, degradados, vidrio ni fotos. Tokens en `lib/tema/tema_squadra.dart`; marca, cabecera, marco de formularios y pastilla en `lib/tema/marco_club.dart`.
-
-En pantallas estrechas la ficha usa una barra inferior de secciones; en anchas, chips sobre el contenido. Balance se añade como sección en el módulo 6.
+El usuario rechazó el primer estilo claro por plano y pidió algo deportivo, llamativo y pensado también para portátil. Estilo «pista»: el suelo azul de una pista de fútbol sala (degradado `#1F4FD8` → `#0E2A8A` → `#081A5C`) con sus líneas blancas dibujadas a escala (`lib/tema/pista.dart`), la banda naranja `#FF7A1A` para lo que hay que mirar, fondo grada `#F2F4FA` y tinta marino `#0C1633`. Anton para títulos y cifras de marcador; Barlow para el texto (`recursos/fuentes`, licencias OFL). En portátil (≥ 900 px): acceso y formularios a pantalla partida, menú lateral de secciones y tarjetas en cuadrícula; en móvil, la pista arriba y barra inferior. Movimiento: transición deslizante entre pantallas y, en el balance, barras que salen de la línea de medio campo y cifras que cuentan hasta su valor; todo se anula con «reducir movimiento». Las maquetas de la primera dirección quedan descartadas.
 
 ## Verificación del módulo 4
 
@@ -62,6 +60,10 @@ Contra Supabase real (`test/supabase/recorrido_real_test.dart`): otra sesión re
 ## Verificación del módulo 5
 
 `lib/gastos/reparto.dart` calcula sin interfaz el reparto igual (céntimos sobrantes por orden de selección, la misma regla que `privado.guardar_gasto`), valida el personalizado y formatea euros. `test/gastos/reparto_test.dart` cubre 10 € → 3,34 / 3,33 / 3,33, sumas exactas en cientos de combinaciones y el rechazo de 19,99 € sobre 20 €. `test/gastos/recorrido_gastos_test.dart`: el entrenador reparte 10 € entre tres jugadores sin duplicar el envío, el personalizado no se envía hasta cuadrar, al reabrir se conserva el orden, filtros por categoría y pagador, detalle y escritura oculta al jugador. Contra Supabase real: el reparto se guarda en orden, 19,99 € se rechaza al crear y al editar sin dejar registros parciales y el jugador no puede borrar ni tocar `repartos` directamente. La semilla carga los gastos del ejemplo del enunciado (120 € y 30 €) y la vista `saldos` da +80 / −25 / −55.
+
+## Verificación del módulo 6
+
+`lib/balance/balance.dart` calcula sin interfaz pagado, asignado y saldo por miembro y comprueba que la suma es cero. `test/balance/balance_test.dart`: ejemplo del enunciado (150 €; +80, −25, −55), variante 4 (el entrenador paga 10 € para tres jugadores), sin gastos y sumas cero con muchos repartos. `test/balance/panel_balance_test.dart`: la pantalla muestra «Debes aportar 25,00 €», los saldos con signo y las etiquetas «Debe recibir», «Debe aportar» y «Al día». Contra Supabase real, el cálculo en Dart coincide con la vista `saldos`.
 
 ## Cuentas de prueba
 
