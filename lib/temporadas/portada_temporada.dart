@@ -474,18 +474,17 @@ class _Plantilla extends StatelessWidget {
           builder: (context, limites) {
             final conBanquillo =
                 suplentes.isNotEmpty && limites.maxHeight > 190;
-            final altoBanquillo = conBanquillo ? 40.0 : 0.0;
+            final altoBanquillo = conBanquillo ? 52.0 : 0.0;
             final altoCampo = limites.maxHeight - altoBanquillo;
-            final ancho = min(limites.maxWidth, altoCampo / 1.25);
-            final ficha = (min(ancho * .2, altoCampo * .17)).clamp(30.0, 58.0);
-            // Cada ficha (círculo y nombre) cabe entera dentro del campo.
-            final altoFicha = ficha + 16;
-            final libreX = ancho - ficha * 1.6;
-            final libreY = altoCampo - altoFicha - 8;
-            Offset sitio(Offset fraccion, double anchoPieza) => Offset(
-              (ancho - libreX) / 2 + fraccion.dx * libreX - anchoPieza / 2,
-              4 + fraccion.dy * libreY,
-            );
+            final ancho = min(limites.maxWidth, altoCampo / 1.15);
+            // Cartas en 1-2-1, cada una entera dentro del campo y sin pisarse
+            // en vertical: cuatro filas (pívot, alas, cierre y portero).
+            final carta = min(ancho * .25, altoCampo * .15).clamp(36.0, 96.0);
+            final altoCarta = carta * 212 / 150;
+            final libreX = ancho - carta - 8;
+            final libreY = altoCampo - altoCarta - 8;
+            Offset sitio(Offset fraccion) =>
+                Offset(4 + fraccion.dx * libreX, 4 + fraccion.dy * libreY);
             return Column(
               children: [
                 SizedBox(
@@ -497,23 +496,35 @@ class _Plantilla extends StatelessWidget {
                       children: [
                         for (final (posicion, fraccion) in libres)
                           Positioned(
-                            left: sitio(fraccion, ficha).dx,
-                            top: sitio(fraccion, ficha).dy,
-                            child: _Ficha.libre(
-                              abreviaturaPosicion(posicion, 'jugador'),
-                              ficha,
+                            left: sitio(fraccion).dx,
+                            top: sitio(fraccion).dy,
+                            child: HuecoVacio(
+                              abreviatura: abreviaturaPosicion(
+                                posicion,
+                                'jugador',
+                              ),
+                              ancho: carta,
                             ),
                           ),
-                        for (final (m, carta, fraccion) in pista)
+                        for (final (m, datos, fraccion) in pista)
                           Positioned(
-                            left: sitio(fraccion, ficha * 1.6).dx,
-                            top: sitio(fraccion, ficha).dy,
-                            child: _Ficha(
-                              miembro: m,
-                              saldo: carta.saldo,
-                              tamano: ficha,
-                              mia: m.usuarioId == cuenta,
-                            ),
+                            left: sitio(fraccion).dx,
+                            top: sitio(fraccion).dy,
+                            // La tuya brilla con el color de su nivel.
+                            child: m.usuarioId == cuenta
+                                ? DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: _nivel(datos.saldo)
+                                              .withValues(alpha: .75),
+                                          blurRadius: 18,
+                                        ),
+                                      ],
+                                    ),
+                                    child: CartaJugador(datos, ancho: carta),
+                                  )
+                                : CartaJugador(datos, ancho: carta),
                           ),
                       ],
                     ),
@@ -541,113 +552,6 @@ Color _nivel(int saldo) => saldo > 0
     ? const Color(0xFFCFD5DD)
     : const Color(0xFFC98A52);
 
-/// Un jugador sobre el campo: su dorsal (o inicial) en un círculo con el aro
-/// de su nivel y el nombre debajo. La tuya brilla.
-class _Ficha extends StatelessWidget {
-  const _Ficha({
-    required this.miembro,
-    required this.saldo,
-    required this.tamano,
-    required this.mia,
-  }) : abreviatura = null;
-
-  const _Ficha.libre(String this.abreviatura, this.tamano)
-    : miembro = null,
-      saldo = 0,
-      mia = false;
-
-  final MiembroEquipo? miembro;
-  final String? abreviatura;
-  final int saldo;
-  final double tamano;
-  final bool mia;
-
-  @override
-  Widget build(BuildContext context) {
-    final m = miembro;
-    if (m == null) {
-      return Container(
-        width: tamano,
-        height: tamano,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: const Color(0x2614171C),
-          border: Border.all(color: const Color(0x73FFFFFF), width: 1.5),
-        ),
-        child: Text(
-          abreviatura!,
-          style: TextStyle(
-            fontFamily: TemaSquadra.marcador,
-            fontWeight: FontWeight.w600,
-            fontSize: tamano * .36,
-            height: 1,
-            color: const Color(0xB3FFFFFF),
-          ),
-        ),
-      );
-    }
-    final aro = _nivel(saldo);
-    final texto =
-        m.dorsal?.toString() ?? m.nombre.characters.first.toUpperCase();
-    return SizedBox(
-      width: tamano * 1.6,
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: tamano,
-            height: tamano,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-                colors: [Color(0xFF2B3038), Color(0xFF14171C)],
-              ),
-              border: Border.all(color: aro, width: mia ? 3.5 : 2.5),
-              boxShadow: [
-                BoxShadow(
-                  color: mia
-                      ? aro.withValues(alpha: .7)
-                      : const Color(0x66000000),
-                  blurRadius: mia ? 16 : 8,
-                  offset: mia ? Offset.zero : const Offset(0, 3),
-                ),
-              ],
-            ),
-            child: Text(
-              texto,
-              style: TextStyle(
-                fontFamily: TemaSquadra.marcador,
-                fontWeight: FontWeight.w600,
-                fontSize: tamano * .5,
-                height: 1,
-                color: aro,
-              ),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Text(
-            mia ? 'Tú' : m.nombre,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: 11.5,
-              height: 1.2,
-              fontWeight: FontWeight.w800,
-              color: mia ? aro : Colors.white,
-              shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 4)],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 /// El banquillo en una línea: las fichas en pequeño, solapadas, y cuántos son.
 class _BanquilloMini extends StatelessWidget {
   const _BanquilloMini({required this.suplentes, required this.cuenta});
@@ -656,7 +560,7 @@ class _BanquilloMini extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const visibles = 6, tamano = 26.0, paso = 18.0;
+    const visibles = 7, tamano = 32.0, paso = 22.0;
     final mostrados = suplentes.take(visibles).toList();
     final resto = suplentes.length - mostrados.length;
     return Row(
@@ -671,40 +575,22 @@ class _BanquilloMini extends StatelessWidget {
             color: Color(0xCCFFFFFF),
           ),
         ),
+        // Cartas pequeñas solapadas, como un mazo abierto.
         SizedBox(
           width:
               paso * (mostrados.length - 1) + tamano + (resto > 0 ? paso : 0),
-          height: tamano,
+          height: tamano * 212 / 150,
           child: Stack(
             children: [
-              for (final (i, (m, carta)) in mostrados.indexed)
+              for (final (i, (_, carta)) in mostrados.indexed)
                 Positioned(
                   left: i * paso,
-                  child: Container(
-                    width: tamano,
-                    height: tamano,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: const Color(0xFF1B1E24),
-                      border: Border.all(color: _nivel(carta.saldo), width: 2),
-                    ),
-                    child: Text(
-                      m.dorsal?.toString() ??
-                          m.nombre.characters.first.toUpperCase(),
-                      style: TextStyle(
-                        fontFamily: TemaSquadra.marcador,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 14,
-                        height: 1,
-                        color: _nivel(carta.saldo),
-                      ),
-                    ),
-                  ),
+                  child: CartaJugador(carta, ancho: tamano),
                 ),
               if (resto > 0)
                 Positioned(
                   left: mostrados.length * paso,
+                  top: (tamano * 212 / 150 - tamano) / 2,
                   child: Container(
                     width: tamano,
                     height: tamano,

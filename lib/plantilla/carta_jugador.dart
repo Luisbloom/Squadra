@@ -209,66 +209,43 @@ class CartaJugador extends StatelessWidget {
   }
 }
 
+/// Debajo del nombre, una sola cosa: qué significa el saldo y su importe
+/// exacto. (Antes eran seis cifras de «valoración» sin mucho sentido.)
 class _Estadisticas extends StatelessWidget {
   const _Estadisticas(this.datos, this.tinta);
   final DatosCarta datos;
   final Color tinta;
 
   @override
-  Widget build(BuildContext context) {
-    String e(int centimos) => '${centimos.abs() ~/ 100}';
-    final pares = [
-      (e(datos.pagado), 'PAG'),
-      ('${datos.gastosPagados}', 'GAS'),
-      (e(datos.asignado), 'COR'),
-      ('${datos.repartos}', 'REP'),
-      (mediaCarta(datos.saldo), 'SAL'),
-      (datos.dorsal?.toString() ?? '—', 'DOR'),
-    ];
-    return Column(
-      children: [
-        for (var fila = 0; fila < 3; fila++)
-          SizedBox(
-            height: 18,
-            child: Row(
-              children: [
-                for (final (valor, etiqueta) in pares.sublist(
-                  fila * 2,
-                  fila * 2 + 2,
-                ))
-                  Expanded(
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.baseline,
-                      textBaseline: TextBaseline.alphabetic,
-                      children: [
-                        Flexible(
-                          child: Text(
-                            valor,
-                            maxLines: 1,
-                            overflow: TextOverflow.clip,
-                            style: const TextStyle(fontSize: 17),
-                          ),
-                        ),
-                        const SizedBox(width: 3),
-                        Text(
-                          etiqueta,
-                          style: TextStyle(
-                            fontFamily: 'Barlow',
-                            fontWeight: FontWeight.w700,
-                            fontSize: 10,
-                            color: tinta.withValues(alpha: .8),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
+  Widget build(BuildContext context) => Column(
+    children: [
+      Text(
+        estadoSaldo(datos.saldo).toUpperCase(),
+        maxLines: 1,
+        style: TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w800,
+          fontSize: 11,
+          letterSpacing: .8,
+          color: tinta.withValues(alpha: .85),
+        ),
+      ),
+      // Al día no hay importe que enseñar.
+      if (datos.saldo != 0) ...[
+        const SizedBox(height: 4),
+        FittedBox(
+          child: Text(
+            euros(datos.saldo.abs()),
+            maxLines: 1,
+            style: const TextStyle(
+              fontSize: 26,
+              fontFeatures: TemaSquadra.cifras,
             ),
           ),
+        ),
       ],
-    );
-  }
+    ],
+  );
 }
 
 /// Escudo con las esquinas superiores recortadas y la punta baja poco marcada.
