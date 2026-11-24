@@ -1,3 +1,6 @@
+import 'dart:math';
+
+import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/agenda/actividad.dart';
@@ -95,7 +98,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
             ),
           );
           final plantilla = _Plantilla(
-            cartas: cartasDelEquipo(gastos, miembros),
+            cartas: porOrdenDeAlta(cartasDelEquipo(gastos, miembros), miembros),
             cuenta: widget.cuenta,
             alPulsar: () => widget.alIr(SeccionTemporada.miembros),
           );
@@ -441,44 +444,346 @@ class _Plantilla extends StatelessWidget {
     required this.cuenta,
     required this.alPulsar,
   });
+
+  /// Por orden de alta, como en la sección: así sale la misma alineación.
   final List<(MiembroEquipo, DatosCarta)> cartas;
   final String cuenta;
   final VoidCallback alPulsar;
 
   @override
   Widget build(BuildContext context) {
-    // Tu carta delante y dos compañeros detrás, como un abanico de cromos.
-    final mia = cartas.where((c) => c.$1.usuarioId == cuenta).firstOrNull;
-    final otras = cartas.where((c) => c.$1.usuarioId != cuenta).take(2);
-    final abanico = [...otras, ?mia];
+    final (:pista, :banquillo, :libres) = alinear(cartas);
+    final suplentes = [
+      for (final b in banquillo)
+        if (b.$1.cargo != 'entrenador') b,
+    ];
     return MosaicoPortada(
       color: TemaSquadra.colorPlantilla,
       foto: 'recursos/imagenes/miembros.jpg',
       encuadre: const Alignment(.2, -.4),
       titulo: 'Plantilla',
-      subtitulo: cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros',
+      subtitulo:
+          '${cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros'}'
+          ' · ${pista.length} de $jugadoresEnPista en pista',
       accion: 'Ver plantilla',
       alPulsar: alPulsar,
-      child: LayoutBuilder(
-        builder: (context, limites) {
-          final ancho = (limites.maxHeight * 0.66).clamp(90.0, 190.0);
-          return Stack(
-            alignment: Alignment.center,
-            children: [
-              for (final (i, carta) in abanico.indexed)
-                Transform.rotate(
-                  angle: abanico.length == 1
-                      ? 0
-                      : (i == abanico.length - 1 ? 0 : (i == 0 ? -.28 : .28)),
-                  alignment: const Alignment(0, 2),
-                  child: CartaJugador(carta.$2, ancho: ancho),
+      // El quinteto en su sitio sobre un campo a tiza y el banquillo debajo;
+      // el resumen accesible ya lo dan el título y el subtítulo.
+      child: ExcludeSemantics(
+        child: LayoutBuilder(
+          builder: (context, limites) {
+            final conBanquillo =
+                suplentes.isNotEmpty && limites.maxHeight > 190;
+            final altoBanquillo = conBanquillo ? 40.0 : 0.0;
+            final altoCampo = limites.maxHeight - altoBanquillo;
+            final ancho = min(limites.maxWidth, altoCampo / 1.25);
+            final ficha = (min(ancho * .2, altoCampo * .17)).clamp(30.0, 58.0);
+            // Cada ficha (círculo y nombre) cabe entera dentro del campo.
+            final altoFicha = ficha + 16;
+            final libreX = ancho - ficha * 1.6;
+            final libreY = altoCampo - altoFicha - 8;
+            Offset sitio(Offset fraccion, double anchoPieza) => Offset(
+              (ancho - libreX) / 2 + fraccion.dx * libreX - anchoPieza / 2,
+              4 + fraccion.dy * libreY,
+            );
+            return Column(
+              children: [
+                SizedBox(
+                  width: ancho,
+                  height: altoCampo,
+                  child: CustomPaint(
+                    painter: const _CampoTiza(),
+                    child: Stack(
+                      children: [
+                        for (final (posicion, fraccion) in libres)
+                          Positioned(
+                            left: sitio(fraccion, ficha).dx,
+                            top: sitio(fraccion, ficha).dy,
+                            child: _Ficha.libre(
+                              abreviaturaPosicion(posicion, 'jugador'),
+                              ficha,
+                            ),
+                          ),
+                        for (final (m, carta, fraccion) in pista)
+                          Positioned(
+                            left: sitio(fraccion, ficha * 1.6).dx,
+                            top: sitio(fraccion, ficha).dy,
+                            child: _Ficha(
+                              miembro: m,
+                              saldo: carta.saldo,
+                              tamano: ficha,
+                              mia: m.usuarioId == cuenta,
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
                 ),
-            ],
-          );
-        },
+                if (conBanquillo)
+                  SizedBox(
+                    height: altoBanquillo,
+                    child: _BanquilloMini(suplentes: suplentes, cuenta: cuenta),
+                  ),
+              ],
+            );
+          },
+        ),
       ),
     );
   }
+}
+
+/// Oro si le deben, plata si está al día, bronce si debe aportar: el mismo
+/// código que las cartas.
+Color _nivel(int saldo) => saldo > 0
+    ? const Color(0xFFE8C25A)
+    : saldo == 0
+    ? const Color(0xFFCFD5DD)
+    : const Color(0xFFC98A52);
+
+/// Un jugador sobre el campo: su dorsal (o inicial) en un círculo con el aro
+/// de su nivel y el nombre debajo. La tuya brilla.
+class _Ficha extends StatelessWidget {
+  const _Ficha({
+    required this.miembro,
+    required this.saldo,
+    required this.tamano,
+    required this.mia,
+  }) : abreviatura = null;
+
+  const _Ficha.libre(String this.abreviatura, this.tamano)
+    : miembro = null,
+      saldo = 0,
+      mia = false;
+
+  final MiembroEquipo? miembro;
+  final String? abreviatura;
+  final int saldo;
+  final double tamano;
+  final bool mia;
+
+  @override
+  Widget build(BuildContext context) {
+    final m = miembro;
+    if (m == null) {
+      return Container(
+        width: tamano,
+        height: tamano,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: const Color(0x2614171C),
+          border: Border.all(color: const Color(0x73FFFFFF), width: 1.5),
+        ),
+        child: Text(
+          abreviatura!,
+          style: TextStyle(
+            fontFamily: TemaSquadra.marcador,
+            fontWeight: FontWeight.w600,
+            fontSize: tamano * .36,
+            height: 1,
+            color: const Color(0xB3FFFFFF),
+          ),
+        ),
+      );
+    }
+    final aro = _nivel(saldo);
+    final texto =
+        m.dorsal?.toString() ?? m.nombre.characters.first.toUpperCase();
+    return SizedBox(
+      width: tamano * 1.6,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: tamano,
+            height: tamano,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFF2B3038), Color(0xFF14171C)],
+              ),
+              border: Border.all(color: aro, width: mia ? 3.5 : 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: mia
+                      ? aro.withValues(alpha: .7)
+                      : const Color(0x66000000),
+                  blurRadius: mia ? 16 : 8,
+                  offset: mia ? Offset.zero : const Offset(0, 3),
+                ),
+              ],
+            ),
+            child: Text(
+              texto,
+              style: TextStyle(
+                fontFamily: TemaSquadra.marcador,
+                fontWeight: FontWeight.w600,
+                fontSize: tamano * .5,
+                height: 1,
+                color: aro,
+              ),
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            mia ? 'Tú' : m.nombre,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              fontSize: 11.5,
+              height: 1.2,
+              fontWeight: FontWeight.w800,
+              color: mia ? aro : Colors.white,
+              shadows: const [Shadow(color: Color(0xCC000000), blurRadius: 4)],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// El banquillo en una línea: las fichas en pequeño, solapadas, y cuántos son.
+class _BanquilloMini extends StatelessWidget {
+  const _BanquilloMini({required this.suplentes, required this.cuenta});
+  final List<(MiembroEquipo, DatosCarta)> suplentes;
+  final String cuenta;
+
+  @override
+  Widget build(BuildContext context) {
+    const visibles = 6, tamano = 26.0, paso = 18.0;
+    final mostrados = suplentes.take(visibles).toList();
+    final resto = suplentes.length - mostrados.length;
+    return Row(
+      spacing: 10,
+      children: [
+        const Text(
+          'BANQUILLO',
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: .8,
+            color: Color(0xCCFFFFFF),
+          ),
+        ),
+        SizedBox(
+          width:
+              paso * (mostrados.length - 1) + tamano + (resto > 0 ? paso : 0),
+          height: tamano,
+          child: Stack(
+            children: [
+              for (final (i, (m, carta)) in mostrados.indexed)
+                Positioned(
+                  left: i * paso,
+                  child: Container(
+                    width: tamano,
+                    height: tamano,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: const Color(0xFF1B1E24),
+                      border: Border.all(color: _nivel(carta.saldo), width: 2),
+                    ),
+                    child: Text(
+                      m.dorsal?.toString() ??
+                          m.nombre.characters.first.toUpperCase(),
+                      style: TextStyle(
+                        fontFamily: TemaSquadra.marcador,
+                        fontWeight: FontWeight.w600,
+                        fontSize: 14,
+                        height: 1,
+                        color: _nivel(carta.saldo),
+                      ),
+                    ),
+                  ),
+                ),
+              if (resto > 0)
+                Positioned(
+                  left: mostrados.length * paso,
+                  child: Container(
+                    width: tamano,
+                    height: tamano,
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: Color(0xFF2B3038),
+                    ),
+                    child: Text(
+                      '+$resto',
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white,
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Flexible(
+          child: Text(
+            '${suplentes.length} de ${maximoEnActa - jugadoresEnPista}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 12, color: Color(0xB3FFFFFF)),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Media pista a tiza: banda, línea de medio campo, círculo central y áreas.
+class _CampoTiza extends CustomPainter {
+  const _CampoTiza();
+
+  @override
+  void paint(Canvas canvas, Size t) {
+    final tiza = Paint()
+      ..color = const Color(0x47FFFFFF)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.5;
+    final campo = Rect.fromLTWH(1, 1, t.width - 2, t.height - 2);
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(campo, const Radius.circular(6)),
+      Paint()..color = const Color(0x2614171C),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(campo, const Radius.circular(6)),
+      tiza,
+    );
+    final centro = campo.center;
+    canvas.drawLine(
+      Offset(campo.left, centro.dy),
+      Offset(campo.right, centro.dy),
+      tiza,
+    );
+    canvas.drawCircle(centro, t.width * .12, tiza);
+    final area = t.width * .24;
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(centro.dx, campo.top), radius: area),
+      0,
+      pi,
+      false,
+      tiza,
+    );
+    canvas.drawArc(
+      Rect.fromCircle(center: Offset(centro.dx, campo.bottom), radius: area),
+      pi,
+      pi,
+      false,
+      tiza,
+    );
+  }
+
+  @override
+  bool shouldRepaint(_CampoTiza anterior) => false;
 }
 
 class _Mercado extends StatelessWidget {
