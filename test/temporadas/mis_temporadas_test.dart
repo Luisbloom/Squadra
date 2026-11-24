@@ -336,9 +336,10 @@ void main() {
         );
       }
       await _pulsar(tester, find.byTooltip('Volver a mis temporadas'));
-      // El bloque del menú y la sección con la temporada archivada.
-      expect(find.text('Archivadas'), findsNWidgets(2));
-      expect(find.text('1 temporada · solo lectura'), findsOneWidget);
+      // Un solo «Archivadas»: el bloque del menú, que abre la lista.
+      expect(find.text('Archivadas'), findsOneWidget);
+      expect(find.text(_datos.nombre), findsNothing);
+      await _pulsar(tester, find.text('1 temporada · solo lectura'));
       await _pulsar(tester, find.text(_datos.nombre));
       await _pulsar(tester, find.text('Reactivar temporada'));
       expect(find.text('Editar temporada'), findsOneWidget);

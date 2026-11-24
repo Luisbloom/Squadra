@@ -53,7 +53,6 @@ class MisTemporadas extends StatefulWidget {
 }
 
 class _MisTemporadasState extends State<MisTemporadas> {
-  final _archivadas = GlobalKey();
   late final _servicio = widget.servicio ?? TemporadasSupabase();
   Future<List<Temporada>>? _consulta;
   bool _abriendo = false;
@@ -130,6 +129,35 @@ class _MisTemporadasState extends State<MisTemporadas> {
       _abriendo = false;
     }
   }
+
+  Future<void> _verArchivadas(List<Temporada> archivadas) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (hoja) => SafeArea(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 0, 20, 24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 12,
+              children: [
+                const TituloHoja(
+                  'Archivadas',
+                  nota: 'Temporadas cerradas: se consultan en solo lectura.',
+                ),
+                _Tarjetas(
+                  temporadas: archivadas,
+                  alAbrir: (id) {
+                    Navigator.pop(hoja);
+                    _abrir(temporadaId: id);
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -256,28 +284,10 @@ class _MisTemporadasState extends State<MisTemporadas> {
                 alAbrir: (id) => _abrir(temporadaId: id),
                 alCrear: _abrir,
                 alUnirse: () => _abrir(unirse: true),
-                alArchivadas: () {
-                  if (_archivadas.currentContext case final c?) {
-                    Scrollable.ensureVisible(
-                      c,
-                      duration: duracionClub(context),
-                    );
-                  }
-                },
+                // Las archivadas se abren desde su bloque, no en una lista
+                // aparte debajo, que repetía «Archivadas».
+                alArchivadas: () => _verArchivadas(archivadas),
               ),
-              if (archivadas.isNotEmpty) ...[
-                const SizedBox(height: 28),
-                Semantics(
-                  key: _archivadas,
-                  header: true,
-                  child: Text('Archivadas', style: textos.headlineSmall),
-                ),
-                const SizedBox(height: 10),
-                _Tarjetas(
-                  temporadas: archivadas,
-                  alAbrir: (id) => _abrir(temporadaId: id),
-                ),
-              ],
             ],
           ],
         );

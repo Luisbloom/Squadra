@@ -69,7 +69,13 @@ class PistaPlantilla extends StatelessWidget {
     builder: (context, limites) {
       // Una pista de fútbol sala mide el doble de larga que de ancha; aquí,
       // 1,5 veces para que quepa en pantalla sin achatarse en el portátil.
-      final alto = min(limites.maxWidth * 1.5, 640.0);
+      // En el portátil la pista entera cabe en la ventana, sin desplazarse:
+      // le quita al alto lo que ocupan la barra y la cabecera de la hoja.
+      final pantalla = MediaQuery.sizeOf(context);
+      final tope = pantalla.width >= anchoAmplio
+          ? max(420.0, pantalla.height - 350)
+          : 640.0;
+      final alto = min(limites.maxWidth * 1.5, min(640.0, tope));
       final ancho = alto / 1.5;
       final carta = min(104.0, ancho * .24);
       final altoCarta = carta * 212 / 150;
