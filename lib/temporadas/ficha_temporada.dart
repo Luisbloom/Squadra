@@ -1,3 +1,4 @@
+import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/documentos/panel_documentos.dart';
 import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/gastos/reparto.dart';
@@ -154,12 +155,14 @@ class _FichaTemporadaState extends State<FichaTemporada> {
     future: _consulta ??= _leer(),
     builder: (context, respuesta) {
       final cargando = respuesta.connectionState != ConnectionState.done;
-      final temporada = cargando ? null : respuesta.data;
+      // Al volver a leer (tras cualquier acción) se queda lo que había: el
+      // FutureBuilder conserva el último dato y solo la primera vez se vacía.
+      final temporada = respuesta.hasError ? null : respuesta.data;
       final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
       void elegir(SeccionTemporada? seccion) =>
           setState(() => _seccion = seccion);
       final Widget contenido;
-      if (cargando) {
+      if (temporada == null && cargando) {
         contenido = const LinearProgressIndicator(
           semanticsLabel: 'Cargando temporada',
         );
@@ -260,6 +263,16 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                         servicioGastos: widget.servicioGastos,
                         servicioEquipo: widget.servicioEquipo,
                       ),
+              ),
+              // Barra fina mientras se actualiza, sin mover el contenido.
+              SizedBox(
+                height: 2,
+                child: cargando && temporada != null
+                    ? const LinearProgressIndicator(
+                        minHeight: 2,
+                        semanticsLabel: 'Actualizando temporada',
+                      )
+                    : null,
               ),
               Expanded(
                 child: Align(
@@ -395,6 +408,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
           alActualizarFicha: _recargar,
         ),
         miembros: PanelEquipo(
+          key: ValueKey(('equipo', widget.usuarioId, temporada.id, _version)),
           usuarioId: widget.usuarioId,
           temporada: temporada,
           servicio: widget.servicioEquipo,
@@ -479,7 +493,7 @@ class _MonedaSaldo extends StatefulWidget {
 }
 
 class _MonedaSaldoState extends State<_MonedaSaldo> {
-  late final Future<int?> _saldo = _leer();
+  late final Future<(int?,)> _saldo = _leer().then((saldo) => (saldo,));
 
   Future<int?> _leer() async {
     final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
@@ -497,11 +511,14 @@ class _MonedaSaldoState extends State<_MonedaSaldo> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<int?>(
-    future: _saldo,
-    builder: (context, respuesta) {
-      // La moneda acompaña; si no se puede leer, la barra sigue sin ella.
-      final saldo = respuesta.data;
+  Widget build(BuildContext context) => Lectura<(int?,)>(
+    clave: ('moneda', widget.cuenta, widget.temporada),
+    futuro: _saldo,
+    // La moneda acompaña; si no se puede leer, la barra sigue sin ella.
+    cargando: const SizedBox.shrink(),
+    error: (_) => const SizedBox.shrink(),
+    datos: (datos) {
+      final saldo = datos.$1;
       if (saldo == null) return const SizedBox.shrink();
       final estrecho = MediaQuery.sizeOf(context).width < 420;
       return Semantics(

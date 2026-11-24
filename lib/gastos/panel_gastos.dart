@@ -1,3 +1,4 @@
+import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -159,26 +160,19 @@ class _PanelGastosState extends State<PanelGastos> {
 
   @override
   Widget build(BuildContext context) =>
-      FutureBuilder<(List<Gasto>, List<MiembroEquipo>)>(
-        future: _consulta ??= _leer(),
-        builder: (context, respuesta) {
-          if (respuesta.connectionState != ConnectionState.done) {
-            return const LinearProgressIndicator(
-              semanticsLabel: 'Cargando gastos',
-            );
-          }
-          if (respuesta.hasError) {
-            final error = respuesta.error;
-            return ErrorLecturaTemporada(
-              error is ErrorCuenta
-                  ? error.mensaje
-                  : interpretarErrorGasto(error!).mensaje,
-              reintentar: _recargar,
-            );
-          }
-          final (gastos, miembros) = respuesta.requireData;
-          return _lista(gastos, miembros);
-        },
+      Lectura<(List<Gasto>, List<MiembroEquipo>)>(
+        clave: ('gastos', widget.cuenta, widget.temporada.id),
+        futuro: _consulta ??= _leer(),
+        cargando: const LinearProgressIndicator(
+          semanticsLabel: 'Cargando gastos',
+        ),
+        error: (error) => ErrorLecturaTemporada(
+          error is ErrorCuenta
+              ? error.mensaje
+              : interpretarErrorGasto(error).mensaje,
+          reintentar: _recargar,
+        ),
+        datos: (datos) => _lista(datos.$1, datos.$2),
       );
 
   Widget _lista(List<Gasto> gastos, List<MiembroEquipo> miembros) {

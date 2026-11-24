@@ -1,3 +1,4 @@
+import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
 import 'package:squadra/gastos/gasto.dart';
@@ -139,19 +140,15 @@ class _PanelEquipoState extends State<PanelEquipo> {
     String etiqueta,
     String vacio,
     Widget Function(T) fila,
-  ) => FutureBuilder<List<T>>(
-    future: consulta,
-    builder: (context, respuesta) {
-      if (respuesta.connectionState != ConnectionState.done) {
-        return LinearProgressIndicator(semanticsLabel: 'Cargando $etiqueta');
-      }
-      if (respuesta.hasError) {
-        return ErrorLecturaTemporada(
-          interpretarErrorEquipo(respuesta.error!).mensaje,
-          reintentar: widget.alActualizar,
-        );
-      }
-      final elementos = respuesta.requireData;
+  ) => Lectura<List<T>>(
+    clave: ('equipo', etiqueta, widget.usuarioId, widget.temporada.id),
+    futuro: consulta,
+    cargando: LinearProgressIndicator(semanticsLabel: 'Cargando $etiqueta'),
+    error: (error) => ErrorLecturaTemporada(
+      interpretarErrorEquipo(error).mensaje,
+      reintentar: widget.alActualizar,
+    ),
+    datos: (elementos) {
       if (elementos.isEmpty) return Text(vacio);
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -311,11 +308,13 @@ class _PanelEquipoState extends State<PanelEquipo> {
         ),
       ],
     );
-    final quinteto = FutureBuilder<List<(MiembroEquipo, DatosCarta)>>(
-      future: _cartas,
-      builder: (context, respuesta) {
-        final cartas = respuesta.data;
-        if (cartas == null || cartas.isEmpty) return const SizedBox.shrink();
+    final quinteto = Lectura<List<(MiembroEquipo, DatosCarta)>>(
+      clave: ('quinteto', widget.usuarioId, widget.temporada.id),
+      futuro: _cartas,
+      cargando: const SizedBox.shrink(),
+      error: (_) => const SizedBox.shrink(),
+      datos: (cartas) {
+        if (cartas.isEmpty) return const SizedBox.shrink();
         final (:pista, :banquillo, :libres) = alinear(cartas);
         // El cuerpo técnico no juega: va aparte y no cuenta como jugador.
         final suplentes = [

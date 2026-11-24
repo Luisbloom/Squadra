@@ -1,3 +1,4 @@
+import 'package:squadra/comun/lectura.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -336,26 +337,19 @@ class _PanelDocumentosState extends State<PanelDocumentos> {
 
   @override
   Widget build(BuildContext context) =>
-      FutureBuilder<(List<Documento>, List<MiembroEquipo>)>(
-        future: _consulta ??= _leer(),
-        builder: (context, respuesta) {
-          if (respuesta.connectionState != ConnectionState.done) {
-            return const LinearProgressIndicator(
-              semanticsLabel: 'Cargando documentos',
-            );
-          }
-          if (respuesta.hasError) {
-            final error = respuesta.error;
-            return ErrorLecturaTemporada(
-              error is ErrorCuenta
-                  ? error.mensaje
-                  : interpretarErrorDocumento(error!).mensaje,
-              reintentar: _recargar,
-            );
-          }
-          final (documentos, miembros) = respuesta.requireData;
-          return _lista(documentos, miembros);
-        },
+      Lectura<(List<Documento>, List<MiembroEquipo>)>(
+        clave: ('documentos', widget.cuenta, widget.temporada.id),
+        futuro: _consulta ??= _leer(),
+        cargando: const LinearProgressIndicator(
+          semanticsLabel: 'Cargando documentos',
+        ),
+        error: (error) => ErrorLecturaTemporada(
+          error is ErrorCuenta
+              ? error.mensaje
+              : interpretarErrorDocumento(error).mensaje,
+          reintentar: _recargar,
+        ),
+        datos: (datos) => _lista(datos.$1, datos.$2),
       );
 
   Widget _lista(List<Documento> documentos, List<MiembroEquipo> miembros) {

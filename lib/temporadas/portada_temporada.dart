@@ -1,3 +1,4 @@
+import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
@@ -70,21 +71,18 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
   }
 
   @override
-  Widget build(BuildContext context) => FutureBuilder<_Datos>(
-    future: _datos,
-    builder: (context, respuesta) {
-      if (respuesta.connectionState != ConnectionState.done) {
-        return const LinearProgressIndicator(
-          semanticsLabel: 'Cargando la portada',
-        );
-      }
-      if (respuesta.hasError) {
-        return ErrorLecturaTemporada(
-          'No se pudo cargar la portada de la temporada.',
-          reintentar: () => setState(() => _datos = _leer()),
-        );
-      }
-      final (agenda, gastos, miembros) = respuesta.requireData;
+  Widget build(BuildContext context) => Lectura<_Datos>(
+    clave: ('portada', widget.cuenta, widget.temporada.id),
+    futuro: _datos,
+    cargando: const LinearProgressIndicator(
+      semanticsLabel: 'Cargando la portada',
+    ),
+    error: (_) => ErrorLecturaTemporada(
+      'No se pudo cargar la portada de la temporada.',
+      reintentar: () => setState(() => _datos = _leer()),
+    ),
+    datos: (datos) {
+      final (agenda, gastos, miembros) = datos;
       return LayoutBuilder(
         builder: (context, limites) {
           final amplio = limites.maxWidth >= 720;

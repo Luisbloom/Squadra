@@ -1,3 +1,4 @@
+import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -51,22 +52,18 @@ class _PanelBalanceState extends State<PanelBalance> {
 
   @override
   Widget build(BuildContext context) =>
-      FutureBuilder<(List<Gasto>, List<MiembroEquipo>)>(
-        future: _consulta ??= _leer(),
-        builder: (context, respuesta) {
-          if (respuesta.connectionState != ConnectionState.done) {
-            return const LinearProgressIndicator(
-              semanticsLabel: 'Calculando el balance',
-            );
-          }
-          if (respuesta.hasError) {
-            final error = respuesta.error;
-            return ErrorLecturaTemporada(
-              error is ErrorCuenta ? error.mensaje : '$error',
-              reintentar: () => setState(() => _consulta = null),
-            );
-          }
-          final (gastos, miembros) = respuesta.requireData;
+      Lectura<(List<Gasto>, List<MiembroEquipo>)>(
+        clave: ('balance', widget.cuenta, widget.temporada.id),
+        futuro: _consulta ??= _leer(),
+        cargando: const LinearProgressIndicator(
+          semanticsLabel: 'Calculando el balance',
+        ),
+        error: (error) => ErrorLecturaTemporada(
+          error is ErrorCuenta ? error.mensaje : '$error',
+          reintentar: () => setState(() => _consulta = null),
+        ),
+        datos: (datos) {
+          final (gastos, miembros) = datos;
           final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
           return _Balance(
             cuenta: widget.cuenta,
