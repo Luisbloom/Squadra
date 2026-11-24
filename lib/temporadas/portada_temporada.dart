@@ -459,8 +459,6 @@ class _Plantilla extends StatelessWidget {
     ];
     return MosaicoPortada(
       color: TemaSquadra.colorPlantilla,
-      foto: 'recursos/imagenes/miembros.jpg',
-      encuadre: const Alignment(.2, -.4),
       titulo: 'Plantilla',
       subtitulo:
           '${cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros'}'
