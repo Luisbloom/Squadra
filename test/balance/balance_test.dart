@@ -64,8 +64,6 @@ void main() {
       (usuarioId: 'lucia', pagado: 0, asignado: 5500, saldo: -5500),
     ]);
     expect(_suma(filas), 0);
-    // Lo que queda por liquidar es solo el pago de Lucía.
-    expect(liquidar(filas), [(de: 'lucia', a: 'ana', importe: 5500)]);
     // Tras el segundo pago, todo a cero y nada pendiente.
     final todo = calcularBalance(gastos, miembros, [
       pago,
@@ -78,8 +76,7 @@ void main() {
       ),
     ]);
     expect(todo.every((f) => f.saldo == 0), isTrue);
-    expect(liquidar(todo), isEmpty);
-    // Deshacer es quitar la transferencia: vuelve el saldo original.
+    // Sin la transferencia vuelve el saldo original.
     expect(calcularBalance(gastos, miembros).map((f) => f.saldo), [
       8000,
       -2500,
@@ -120,35 +117,5 @@ void main() {
     expect(estadoSaldo(8000), 'Debe recibir');
     expect(estadoSaldo(-2500), 'Debe aportar');
     expect(estadoSaldo(0), 'Al día');
-  });
-
-  test('liquidar deja todos los saldos a cero con pocos pagos', () {
-    SaldoMiembro s(String id, int saldo) =>
-        (usuarioId: id, pagado: 0, asignado: 0, saldo: saldo);
-    final saldos = [
-      s('ana', 12400),
-      s('lucia', 7000),
-      s('javi', -4000),
-      s('dani', -3533),
-      s('sergio', -5933),
-      s('marcos', -5934),
-    ];
-    final pagos = liquidar(saldos);
-    // Quien más debe paga primero a quien más tiene que recibir.
-    expect(pagos, [
-      (de: 'marcos', a: 'ana', importe: 5934),
-      (de: 'sergio', a: 'ana', importe: 5933),
-      (de: 'javi', a: 'ana', importe: 533),
-      (de: 'javi', a: 'lucia', importe: 3467),
-      (de: 'dani', a: 'lucia', importe: 3533),
-    ]);
-    final resto = {for (final x in saldos) x.usuarioId: x.saldo};
-    for (final p in pagos) {
-      resto[p.de] = resto[p.de]! + p.importe;
-      resto[p.a] = resto[p.a]! - p.importe;
-    }
-    expect(resto.values.every((v) => v == 0), isTrue);
-    expect(pagos.length, lessThan(saldos.length));
-    expect(liquidar([s('a', 0), s('b', 0)]), isEmpty);
   });
 }

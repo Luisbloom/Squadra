@@ -421,21 +421,10 @@ void main() {
       );
       expect(await gastosLucia.listar(idLucia, temporada), hasLength(1));
 
-      // Liquidación: Marcos paga a Lucía sus 3,34 € y queda al día.
+      // Los pagos entre miembros los apuntará el servidor al cobrar: desde la
+      // app nadie puede registrar uno, ni insertando ni por función.
       final gastosMarcos = GastosSupabase(cliente: marcos);
       final gastosAna = GastosSupabase(cliente: ana);
-      final pago = (
-        id: nuevoIdentificador(),
-        de: idMarcos,
-        a: idLucia,
-        importe: 334,
-        fecha: DateTime.now(),
-      );
-      // Quien no paga ni cobra no lo registra, aunque sea editora.
-      await expectLater(
-        gastosAna.registrarTransferencia(idAna, temporada, pago),
-        throwsA(isA<PostgrestException>()),
-      );
       await expectLater(
         marcos.from('transferencias').insert({
           'id': nuevoIdentificador(),
@@ -447,65 +436,20 @@ void main() {
         }),
         throwsA(isA<PostgrestException>()),
       );
-      // El jugador lector sí registra su propio pago; repetir no duplica.
-      await gastosMarcos.registrarTransferencia(idMarcos, temporada, pago);
-      await gastosMarcos.registrarTransferencia(idMarcos, temporada, pago);
-      // Lucía marca el mismo pago por su lado: ya no queda nada pendiente.
       await expectLater(
-        gastosLucia.registrarTransferencia(idLucia, temporada, (
-          id: nuevoIdentificador(),
-          de: idMarcos,
-          a: idLucia,
-          importe: 334,
-          fecha: DateTime.now(),
-        )),
-        throwsA(
-          isA<PostgrestException>().having(
-            (e) => e.message,
-            'mensaje',
-            'Ese pago supera lo que queda pendiente.',
-          ),
+        marcos.rpc(
+          'registrar_transferencia',
+          params: {
+            'p_temporada': temporada,
+            'p_id': nuevoIdentificador(),
+            'p_de': idMarcos,
+            'p_a': idLucia,
+            'p_importe_centimos': 334,
+          },
         ),
-      );
-      // Ana debe 3,33 €: 3,34 € es pagar de más.
-      await expectLater(
-        gastosAna.registrarTransferencia(idAna, temporada, (
-          id: nuevoIdentificador(),
-          de: idAna,
-          a: idLucia,
-          importe: 334,
-          fecha: DateTime.now(),
-        )),
         throwsA(isA<PostgrestException>()),
       );
-      final pagos = await gastosLucia.transferencias(idLucia, temporada);
-      expect(pagos.map((t) => (t.id, t.de, t.a, t.importe)), [
-        (pago.id, idMarcos, idLucia, 334),
-      ]);
-      final liquidado = calcularBalance(despues, [
-        idLucia,
-        idAna,
-        idMarcos,
-      ], pagos);
-      final vistaLiquidada = await marcos
-          .from('saldos')
-          .select('usuario_id,saldo_centimos')
-          .eq('temporada_id', temporada);
-      expect(
-        {
-          for (final f in vistaLiquidada)
-            f['usuario_id']: (f['saldo_centimos'] as num).toInt(),
-        },
-        {for (final f in liquidado) f.usuarioId: f.saldo},
-      );
-      expect(
-        {for (final f in liquidado) f.usuarioId: f.saldo},
-        {idLucia: 333, idAna: -333, idMarcos: 0},
-      );
-      await expectLater(
-        gastosAna.deshacerTransferencia(idAna, temporada, pago.id),
-        throwsA(isA<PostgrestException>()),
-      );
+      expect(await gastosMarcos.transferencias(idMarcos, temporada), isEmpty);
 
       // Cuotas: solo el responsable las pide y marca; cada uno ve lo suyo.
       final cuota = nuevoIdentificador();
@@ -627,14 +571,7 @@ void main() {
         throwsA(isA<PostgrestException>()),
       );
       expect(await agendaAna.listar(idAna, temporada), hasLength(1));
-      await expectLater(
-        gastosMarcos.deshacerTransferencia(idMarcos, temporada, pago.id),
-        throwsA(isA<PostgrestException>()),
-      );
       await temporadas.archivar(idLucia, temporada, false);
-      // Quien cobró también puede deshacerlo.
-      await gastosLucia.deshacerTransferencia(idLucia, temporada, pago.id);
-      expect(await gastosMarcos.transferencias(idMarcos, temporada), isEmpty);
       await agendaAna.eliminar(idAna, temporada, entrenamiento.id);
       expect(await siguiente(), EventoAgenda.revision);
     },

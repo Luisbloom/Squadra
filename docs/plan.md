@@ -57,6 +57,7 @@ Ideas para después, sin orden: exportar gastos a CSV, agenda sin conexión, rec
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - La app sigue creciendo después de la entrega (24/11/2026): cuanto más completa, mejor. La liquidación (módulo 8) es además la ampliación opcional «Liquidación de saldos» del enunciado.
 - Clasificación (módulo 10): el usuario la quiere entera. El responsable la rellena a mano y, si el campeonato tiene una API pública, se importa de ahí; esa API se investiga al empezar el módulo, sin suponer que existe.
+- Pagos (24/11/2026): todos los pagos se harán dentro de la app y se apuntarán solos, nada «en mano». Por eso se quitó «Quién paga a quién» con «He pagado / He cobrado» y las funciones `registrar_transferencia` / `deshacer_transferencia`: un jugador podía dejar su deuda a cero sin pagar. La tabla `transferencias` y su resta en los saldos se quedan: ahí escribirá el servidor (webhook de Stripe) al confirmarse un cobro. Las cuotas se marcan a mano solo hasta que exista el pago en la app (módulo 11, aún en pausa).
 - Menú de secciones en el portátil: pasa del lateral a pestañas arriba, al estilo de FIFA. Maqueta: https://claude.ai/artifact/G6pjk8LVoNNXkNaEadUBzn. Elegida la variante B: logo y pestañas en una sola barra, la activa rellena con el color de su sección e inclinada, y un cuadrito de color en cada una.
 
 ## Diseño (24/11/2026: «carpeta del entrenador» con cromos)
@@ -88,6 +89,8 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 ## Verificación del módulo 8
 
 `public.transferencias` guarda los pagos hechos entre miembros; `registrar_transferencia` y `deshacer_transferencia` solo las acepta quien paga o quien cobra (también un jugador lector), nunca con la temporada archivada, y repetir el mismo id no duplica. La vista `saldos` resta lo transferido (`saldo_centimos` es el pendiente; añade `enviado_centimos` y `recibido_centimos`). En la app, `calcularBalance` recibe las transferencias, así que el saldo pendiente sale igual en el balance, las cartas, la portada, la moneda de la barra y Mis temporadas. En «Quién paga a quién» cada parte ve «He pagado X a Y» o «He cobrado X de Y», y debajo «Pagos hechos» con «Deshacer». `test/balance/balance_test.dart`: Marcos paga 25 € a Ana y queda a 0, Ana a +55, suma cero, y deshacer vuelve al saldo original. `test/balance/panel_balance_test.dart`: marcar y deshacer, quien no es parte no ve los botones y en una temporada archivada están desactivados. Contra Supabase real: la editora ajena y el insert directo se rechazan, el doble envío deja un pago, la vista coincide con el cálculo en Dart, archivada no se deshace y quien cobró sí puede.
+
+Actualización (24/11/2026): la parte de marcar pagos a mano se retiró (ver Decisiones → Pagos). Queda la tabla, la vista y el cálculo del saldo pendiente.
 
 Límite: la moneda de saldo de la barra superior no se refresca al marcar un pago hasta volver a abrir la temporada (igual que al guardar un gasto).
 

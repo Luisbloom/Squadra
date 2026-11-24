@@ -18,18 +18,6 @@ abstract interface class ServicioGastos {
   /// Pagos ya hechos entre miembros, del más antiguo al más reciente.
   Future<List<Transferencia>> transferencias(String cuenta, String temporada);
 
-  /// Solo quien paga o quien cobra. Repetir con el mismo id no duplica.
-  Future<void> registrarTransferencia(
-    String cuenta,
-    String temporada,
-    Transferencia transferencia,
-  );
-  Future<void> deshacerTransferencia(
-    String cuenta,
-    String temporada,
-    String id,
-  );
-
   /// Cuotas con los cargos visibles para [cuenta], de la más reciente a la
   /// más antigua. Las que no tienen ningún cargo visible no se devuelven.
   Future<List<Cuota>> cuotas(String cuenta, String temporada);
@@ -165,38 +153,6 @@ class GastosSupabase implements ServicioGastos {
   }
 
   @override
-  Future<void> registrarTransferencia(
-    String cuenta,
-    String temporada,
-    Transferencia transferencia,
-  ) async {
-    _comprobarCuenta(cuenta);
-    await _cliente.rpc(
-      'registrar_transferencia',
-      params: {
-        'p_temporada': temporada,
-        'p_id': transferencia.id,
-        'p_de': transferencia.de,
-        'p_a': transferencia.a,
-        'p_importe_centimos': transferencia.importe,
-      },
-    );
-  }
-
-  @override
-  Future<void> deshacerTransferencia(
-    String cuenta,
-    String temporada,
-    String id,
-  ) async {
-    _comprobarCuenta(cuenta);
-    await _cliente.rpc(
-      'deshacer_transferencia',
-      params: {'p_temporada': temporada, 'p_id': id},
-    );
-  }
-
-  @override
   Future<List<Cuota>> cuotas(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
     final filas = await _cliente
@@ -285,13 +241,10 @@ class GastosSupabase implements ServicioGastos {
 ErrorCuenta interpretarErrorGasto(Object causa) {
   if (causa is PostgrestException) {
     if (const {
-      'Solo quien paga o quien cobra puede registrar este pago.',
-      'Ese pago supera lo que queda pendiente.',
       'Escribe el concepto de la cuota.',
       'Elige al menos un miembro.',
       'La cuota ya no existe.',
       'Hay pagos marcados en esta cuota; desmárcalos antes de borrarla.',
-      'Quien paga y quien cobra deben ser miembros de la temporada.',
       'El gasto ya no existe.',
       'El importe debe ser positivo.',
       'Selecciona al menos un participante.',

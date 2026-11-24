@@ -1,5 +1,4 @@
 import 'package:squadra/comun/fecha.dart';
-import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/balance/balance.dart';
@@ -94,33 +93,6 @@ class _PanelBalanceState extends State<PanelBalance> {
       if (mounted) setState(() => _ocupado = false);
     }
   }
-
-  void _marcarPagado(PagoPendiente pago) {
-    final transferencia = (
-      id: nuevoIdentificador(),
-      de: pago.de,
-      a: pago.a,
-      importe: pago.importe,
-      fecha: DateTime.now(),
-    );
-    _cambiar(
-      () => _servicio.registrarTransferencia(
-        widget.cuenta,
-        widget.temporada.id,
-        transferencia,
-      ),
-      'Pago de ${euros(pago.importe)} registrado.',
-    );
-  }
-
-  void _deshacer(Transferencia t) => _cambiar(
-    () => _servicio.deshacerTransferencia(
-      widget.cuenta,
-      widget.temporada.id,
-      t.id,
-    ),
-    'Pago de ${euros(t.importe)} deshecho.',
-  );
 
   Future<void> _nuevaCuota(List<MiembroEquipo> miembros) async {
     if (_ocupado) return;
@@ -241,8 +213,6 @@ class _PanelBalanceState extends State<PanelBalance> {
                 m.usuarioId: carta,
             },
             transferencias: transferencias,
-            alMarcar: activo ? _marcarPagado : null,
-            alDeshacer: activo ? _deshacer : null,
             nombres: nombres,
             total: gastos.fold(0, (s, g) => s + g.importe),
             cantidad: gastos.length,
@@ -265,8 +235,6 @@ class _Balance extends StatelessWidget {
     required this.cuenta,
     required this.filas,
     required this.transferencias,
-    required this.alMarcar,
-    required this.alDeshacer,
     required this.cartas,
     required this.nombres,
     required this.total,
@@ -279,11 +247,6 @@ class _Balance extends StatelessWidget {
   final Map<String, String> nombres;
   final int total, cantidad;
   final List<Transferencia> transferencias;
-  final ValueChanged<PagoPendiente>? alMarcar;
-  final ValueChanged<Transferencia>? alDeshacer;
-
-  /// Solo quien paga o quien cobra marca o deshace un pago.
-  bool _esParte(String de, String a) => cuenta == de || cuenta == a;
 
   String _nombre(String id) =>
       (nombres[id] ?? 'Antiguo miembro') + (id == cuenta ? ' (tú)' : '');
@@ -293,7 +256,6 @@ class _Balance extends StatelessWidget {
     final mio = filas.where((f) => f.usuarioId == cuenta).firstOrNull;
     final asignado = filas.fold(0, (s, f) => s + f.asignado);
     final suma = filas.fold(0, (s, f) => s + f.saldo);
-    final pagos = liquidar(filas);
     // Un único momento animado: tu saldo cuenta hasta su valor y las cartas
     // van apareciendo una detrás de otra.
     return TweenAnimationBuilder<double>(
@@ -335,91 +297,20 @@ class _Balance extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
-            TituloHoja(
-              'Quién paga a quién',
-              nota: pagos.isEmpty
-                  ? 'Las cuentas están a cero.'
-                  : pagos.length == 1
-                  ? 'Con este pago las cuentas quedan a cero.'
-                  : 'Con estos ${pagos.length} pagos las cuentas quedan a cero.',
-              tamano: 24,
-            ),
-            for (final p in pagos)
-              Container(
-                padding: const EdgeInsets.symmetric(vertical: 8),
-                decoration: const BoxDecoration(
-                  border: Border(bottom: BorderSide(color: TemaSquadra.borde)),
-                ),
-                child: Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${_nombre(p.de)} → ${_nombre(p.a)}',
-                        style: const TextStyle(fontSize: 15),
-                      ),
-                    ),
-                    Text(
-                      euros(p.importe),
-                      style: TextStyle(
-                        fontFamily: TemaSquadra.marcador,
-                        fontWeight: FontWeight.w600,
-                        fontSize: 24,
-                        height: 1,
-                        color: Theme.of(context).colorScheme.primary,
-                        fontFeatures: TemaSquadra.cifras,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            for (final p in pagos)
-              if (_esParte(p.de, p.a))
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: FilledButton.tonal(
-                    onPressed: alMarcar == null ? null : () => alMarcar!(p),
-                    child: Text(
-                      p.de == cuenta
-                          ? 'He pagado ${euros(p.importe)} a ${_nombre(p.a)}'
-                          : 'He cobrado ${euros(p.importe)} de ${_nombre(p.de)}',
-                    ),
-                  ),
-                ),
+            const TituloHoja('Cuentas de la temporada', tamano: 24),
             if (transferencias.isNotEmpty) ...[
-              const SizedBox(height: 6),
               const TituloHoja(
                 'Pagos hechos',
                 nota: 'Ya descontados de los saldos.',
                 tamano: 20,
               ),
               for (final t in transferencias.reversed)
-                Row(
-                  spacing: 10,
-                  children: [
-                    Expanded(
-                      child: Text(
-                        '${_nombre(t.de)} → ${_nombre(t.a)} · '
-                        '${euros(t.importe)} · ${fechaCorta(t.fecha)}',
-                        style: const TextStyle(color: TemaSquadra.tenue),
-                      ),
-                    ),
-                    if (_esParte(t.de, t.a))
-                      TextButton(
-                        onPressed: alDeshacer == null
-                            ? null
-                            : () => alDeshacer!(t),
-                        child: Text(
-                          'Deshacer',
-                          semanticsLabel:
-                              'Deshacer el pago de ${euros(t.importe)} de '
-                              '${_nombre(t.de)} a ${_nombre(t.a)}',
-                        ),
-                      ),
-                  ],
+                Text(
+                  '${_nombre(t.de)} → ${_nombre(t.a)} · '
+                  '${euros(t.importe)} · ${fechaCorta(t.fecha)}',
+                  style: const TextStyle(color: TemaSquadra.tenue),
                 ),
             ],
-            const SizedBox(height: 6),
             Wrap(
               spacing: 32,
               runSpacing: 12,

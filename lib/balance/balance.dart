@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:squadra/gastos/gasto.dart';
 
 /// Lo que ha pagado, lo que le corresponde y su saldo, en céntimos.
@@ -67,39 +65,3 @@ String estadoSaldo(int saldo) => saldo > 0
     : saldo < 0
     ? 'Debe aportar'
     : 'Al día';
-
-/// Un pago para dejar las cuentas a cero: quién paga, a quién y cuánto.
-typedef PagoPendiente = ({String de, String a, int importe});
-
-/// Quién paga a quién para que todos los saldos queden a cero, con como mucho
-/// un pago menos que miembros con saldo. Quien más debe paga primero a quien
-/// más tiene que recibir.
-List<PagoPendiente> liquidar(List<SaldoMiembro> saldos) {
-  final orden = [...saldos]..sort((a, b) => b.saldo.compareTo(a.saldo));
-  final acreedores = [
-    for (final s in orden)
-      if (s.saldo > 0) s,
-  ];
-  final deudores = [
-    for (final s in orden.reversed)
-      if (s.saldo < 0) s,
-  ];
-  final pendiente = [for (final s in acreedores) s.saldo];
-  final pagos = <PagoPendiente>[];
-  var i = 0;
-  for (final deudor in deudores) {
-    var debe = -deudor.saldo;
-    while (debe > 0 && i < acreedores.length) {
-      final cantidad = min(debe, pendiente[i]);
-      pagos.add((
-        de: deudor.usuarioId,
-        a: acreedores[i].usuarioId,
-        importe: cantidad,
-      ));
-      debe -= cantidad;
-      pendiente[i] -= cantidad;
-      if (pendiente[i] == 0) i++;
-    }
-  }
-  return pagos;
-}
