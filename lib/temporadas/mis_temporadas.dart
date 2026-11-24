@@ -76,7 +76,7 @@ class _MisTemporadasState extends State<MisTemporadas> {
     _abriendo = true;
     try {
       if (temporadaId == null) {
-        temporadaId = await abrirPantallaTemporada<String>(
+        temporadaId = await abrirPanel<String>(
           context,
           unirse
               ? FormularioInvitacion.unirse(

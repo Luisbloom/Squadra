@@ -87,7 +87,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
   }
 
   Future<void> _invitar() => _gestionar(
-    () => abrirPantallaTemporada<void>(
+    () => abrirPanel<void>(
       context,
       FormularioInvitacion.crear(
         usuarioId: widget.usuarioId,

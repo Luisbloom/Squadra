@@ -237,8 +237,8 @@ class MarcoClub extends StatelessWidget {
     this.panel = false,
   });
 
-  /// Se dibuja como panel lateral (portátil) u hoja que sube (móvil), para
-  /// abrirse con `abrirPanel` sobre la pantalla de la que viene.
+  /// Se dibuja como ventana emergente centrada, para abrirse con `abrirPanel`
+  /// sobre la pantalla de la que viene.
   final bool panel;
 
   final String titulo;
@@ -253,68 +253,88 @@ class MarcoClub extends StatelessWidget {
   final Widget? encima;
 
   Widget _panel(BuildContext context, bool amplio) {
-    final alto = MediaQuery.sizeOf(context).height;
+    final pantalla = MediaQuery.sizeOf(context);
+    final teclado = MediaQuery.viewInsetsOf(context).bottom;
+    final conLado = lado != null && amplio;
+    final hoja = HojaCuadriculada(
+      color: color,
+      relleno: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: TituloHoja(titulo, nota: descripcion, tamano: 28),
+                ),
+              ),
+              IconButton(
+                tooltip: etiquetaVolver,
+                onPressed: alVolver,
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          ),
+          Flexible(
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              padding: const EdgeInsets.fromLTRB(0, 14, 8, 24),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 14,
+                children: [?encima, child],
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+    // Ventana emergente centrada: la pantalla de debajo se sigue viendo
+    // oscurecida y la ventana crece con su contenido hasta un tope.
     return ColorSeccion(
       color: color,
-      child: Align(
-        alignment: amplio ? Alignment.centerRight : Alignment.bottomCenter,
+      child: SafeArea(
         child: Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          padding: EdgeInsets.fromLTRB(
+            amplio ? 24 : 10,
+            amplio ? 24 : 12,
+            amplio ? 24 : 10,
+            (amplio ? 24 : 12) + teclado,
           ),
-          child: SizedBox(
-            width: amplio ? 480 : double.infinity,
-            height: amplio ? alto : alto * .9,
-            child: Material(
-              color: TemaSquadra.superficie,
-              elevation: 24,
-              shape: amplio
-                  ? const RoundedRectangleBorder()
-                  : const RoundedRectangleBorder(
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(18),
-                      ),
-                    ),
-              clipBehavior: Clip.antiAlias,
-              child: SafeArea(
-                left: false,
-                child: HojaCuadriculada(
-                  color: color,
-                  relleno: const EdgeInsets.fromLTRB(20, 12, 12, 0),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Expanded(
-                            child: Padding(
-                              padding: const EdgeInsets.only(top: 8),
-                              child: TituloHoja(
-                                titulo,
-                                nota: descripcion,
-                                tamano: 28,
+          child: Center(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                maxWidth: conLado ? 1000 : 560,
+                maxHeight: max(320, pantalla.height - teclado - 48),
+              ),
+              child: Material(
+                color: TemaSquadra.superficie,
+                elevation: 24,
+                shape: const RoundedRectangleBorder(
+                  borderRadius: BorderRadius.all(Radius.circular(18)),
+                ),
+                clipBehavior: Clip.antiAlias,
+                child: conLado
+                    ? IntrinsicHeight(
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(
+                              width: 340,
+                              child: SingleChildScrollView(
+                                padding: const EdgeInsets.all(20),
+                                child: lado,
                               ),
                             ),
-                          ),
-                          IconButton(
-                            tooltip: etiquetaVolver,
-                            onPressed: alVolver,
-                            icon: const Icon(Icons.close),
-                          ),
-                        ],
-                      ),
-                      Expanded(
-                        child: SingleChildScrollView(
-                          keyboardDismissBehavior:
-                              ScrollViewKeyboardDismissBehavior.onDrag,
-                          padding: const EdgeInsets.fromLTRB(0, 14, 8, 28),
-                          child: child,
+                            Expanded(child: hoja),
+                          ],
                         ),
-                      ),
-                    ],
-                  ),
-                ),
+                      )
+                    : hoja,
               ),
             ),
           ),

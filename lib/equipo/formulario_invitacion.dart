@@ -158,6 +158,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
     return PopScope(
       canPop: !_enviando,
       child: MarcoClub(
+        panel: true,
         color: TemaSquadra.colorPlantilla,
         titulo: _creada
             ? 'Invitación creada'

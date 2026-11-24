@@ -177,7 +177,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
     setState(() => _ocupado = true);
     var actualizarFicha = false;
     try {
-      final guardada = await abrirPantallaTemporada<Actividad>(
+      final guardada = await abrirPanel<Actividad>(
         context,
         FormularioActividad(
           cuenta: widget.cuenta,

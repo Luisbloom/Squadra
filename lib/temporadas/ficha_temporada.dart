@@ -87,7 +87,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
   Future<void> _editar(Temporada temporada) async {
     if (_gestionando) return;
     setState(() => _gestionando = true);
-    await abrirPantallaTemporada<String>(
+    await abrirPanel<String>(
       context,
       FormularioTemporada(
         usuarioId: widget.usuarioId,

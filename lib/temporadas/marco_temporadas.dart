@@ -28,11 +28,10 @@ Future<T?> abrirPantallaTemporada<T>(BuildContext context, Widget pantalla) =>
       ),
     );
 
-/// Abre [pantalla] como panel sobre la pantalla actual, que se sigue viendo
-/// detrás oscurecida: desde la derecha en portátil y desde abajo en móvil.
+/// Abre [pantalla] como ventana emergente sobre la pantalla actual, que se
+/// sigue viendo detrás oscurecida.
 /// [pantalla] debe usar `MarcoClub(panel: true)`.
 Future<T?> abrirPanel<T>(BuildContext context, Widget pantalla) {
-  final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
   return Navigator.of(context).push<T>(
     PageRouteBuilder<T>(
       opaque: false,
@@ -41,16 +40,20 @@ Future<T?> abrirPanel<T>(BuildContext context, Widget pantalla) {
       transitionDuration: duracionClub(context),
       reverseTransitionDuration: duracionClub(context),
       pageBuilder: (_, _, _) => pantalla,
-      transitionsBuilder: (_, animacion, _, child) => SlideTransition(
-        position:
-            Tween(
-              begin: amplio ? const Offset(1, 0) : const Offset(0, 1),
-              end: Offset.zero,
-            ).animate(
-              CurvedAnimation(parent: animacion, curve: Curves.easeOutCubic),
-            ),
-        child: child,
-      ),
+      // Aparece como una ventana: se funde y crece un poco desde el centro.
+      transitionsBuilder: (_, animacion, _, child) {
+        final curva = CurvedAnimation(
+          parent: animacion,
+          curve: Curves.easeOutCubic,
+        );
+        return FadeTransition(
+          opacity: curva,
+          child: ScaleTransition(
+            scale: Tween(begin: .96, end: 1.0).animate(curva),
+            child: child,
+          ),
+        );
+      },
     ),
   );
 }

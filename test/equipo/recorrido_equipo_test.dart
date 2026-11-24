@@ -446,9 +446,21 @@ void main() {
       await _pulsar(tester, find.text('Invitar al equipo'));
       await _escribir(tester, 'Correo de la persona invitada', _correo);
       club.archivada = true;
+      // En la ventana emergente el campo con el foco se mantiene a la vista;
+      // se suelta como al tocar fuera para llegar al botón de abajo.
+      FocusManager.instance.primaryFocus?.unfocus();
+      await tester.pump();
       await _pulsar(tester, find.text('Crear invitación'));
       expect(find.text('La temporada está archivada.'), findsOneWidget);
-      expect(find.text(_correo), findsOneWidget);
+      // El borrador sigue en el campo (detrás, en la lista, está la invitación
+      // que ya existía).
+      expect(
+        find.descendant(
+          of: find.byType(TextField),
+          matching: find.text(_correo),
+        ),
+        findsOneWidget,
+      );
       await _pulsar(tester, find.text('Volver al equipo'));
       expect(find.text('Archivada · Solo lectura'), findsOneWidget);
       expect(find.text('Invitar al equipo'), findsNothing);
