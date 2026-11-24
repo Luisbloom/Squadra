@@ -392,6 +392,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
           servicio: widget.servicioGastos,
           servicioEquipo: widget.servicioEquipo,
           alCaducar: widget.alCaducar,
+          alActualizarFicha: _recargar,
         ),
         documentos: PanelDocumentos(
           key: ValueKey((
@@ -500,13 +501,15 @@ class _MonedaSaldoState extends State<_MonedaSaldo> {
       widget.cuenta,
       widget.temporada,
     )..ignore();
-    final gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+    final servicio = widget.servicioGastos ?? GastosSupabase();
+    final transferencias = servicio.transferencias(
       widget.cuenta,
       widget.temporada,
-    );
+    )..ignore();
+    final gastos = await servicio.listar(widget.cuenta, widget.temporada);
     final saldos = calcularBalance(gastos, [
       for (final m in await miembros) m.usuarioId,
-    ]);
+    ], await transferencias);
     return saldos.where((s) => s.usuarioId == widget.cuenta).firstOrNull?.saldo;
   }
 

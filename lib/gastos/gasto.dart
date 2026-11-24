@@ -36,3 +36,12 @@ class Gasto {
   final bool personalizado;
   final List<Parte> partes;
 }
+
+/// Un pago ya hecho entre dos miembros para saldar cuentas. Céntimos.
+typedef Transferencia = ({
+  String id,
+  String de,
+  String a,
+  int importe,
+  DateTime fecha,
+});

@@ -44,6 +44,49 @@ void main() {
     ]);
   });
 
+  test('liquidación: Marcos paga 25 € a Ana y queda al día', () {
+    final gastos = [
+      _gasto('ana', 12000, ['ana', 'marcos', 'lucia']),
+      _gasto('marcos', 3000, ['marcos', 'lucia']),
+    ];
+    final miembros = ['lucia', 'ana', 'marcos'];
+    final pago = (
+      id: 't1',
+      de: 'marcos',
+      a: 'ana',
+      importe: 2500,
+      fecha: DateTime(2026, 11, 30),
+    );
+    final filas = calcularBalance(gastos, miembros, [pago]);
+    expect(filas, [
+      (usuarioId: 'ana', pagado: 12000, asignado: 4000, saldo: 5500),
+      (usuarioId: 'marcos', pagado: 3000, asignado: 5500, saldo: 0),
+      (usuarioId: 'lucia', pagado: 0, asignado: 5500, saldo: -5500),
+    ]);
+    expect(_suma(filas), 0);
+    // Lo que queda por liquidar es solo el pago de Lucía.
+    expect(liquidar(filas), [(de: 'lucia', a: 'ana', importe: 5500)]);
+    // Tras el segundo pago, todo a cero y nada pendiente.
+    final todo = calcularBalance(gastos, miembros, [
+      pago,
+      (
+        id: 't2',
+        de: 'lucia',
+        a: 'ana',
+        importe: 5500,
+        fecha: DateTime(2026, 12, 1),
+      ),
+    ]);
+    expect(todo.every((f) => f.saldo == 0), isTrue);
+    expect(liquidar(todo), isEmpty);
+    // Deshacer es quitar la transferencia: vuelve el saldo original.
+    expect(calcularBalance(gastos, miembros).map((f) => f.saldo), [
+      8000,
+      -2500,
+      -5500,
+    ]);
+  });
+
   test('variante 4: el entrenador paga 10 € para tres jugadores', () {
     final filas = calcularBalance(
       [

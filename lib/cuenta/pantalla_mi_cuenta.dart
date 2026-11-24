@@ -54,13 +54,13 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
         id,
         activa.id,
       )..ignore();
-      final gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
-        id,
-        activa.id,
-      );
+      final servicio = widget.servicioGastos ?? GastosSupabase();
+      final transferencias = servicio.transferencias(id, activa.id)..ignore();
+      final gastos = await servicio.listar(id, activa.id);
       final mia = cartasDelEquipo(
         gastos,
         await miembros,
+        await transferencias,
       ).where((c) => c.$1.usuarioId == id).firstOrNull;
       return (temporadas: temporadas, carta: mia, en: activa);
     } catch (_) {

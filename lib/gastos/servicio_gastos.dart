@@ -14,6 +14,21 @@ abstract interface class ServicioGastos {
     required bool editar,
   });
   Future<void> eliminar(String cuenta, String temporada, String id);
+
+  /// Pagos ya hechos entre miembros, del más antiguo al más reciente.
+  Future<List<Transferencia>> transferencias(String cuenta, String temporada);
+
+  /// Solo quien paga o quien cobra. Repetir con el mismo id no duplica.
+  Future<void> registrarTransferencia(
+    String cuenta,
+    String temporada,
+    Transferencia transferencia,
+  );
+  Future<void> deshacerTransferencia(
+    String cuenta,
+    String temporada,
+    String id,
+  );
 }
 
 class GastosSupabase implements ServicioGastos {
@@ -101,11 +116,70 @@ class GastosSupabase implements ServicioGastos {
       params: {'p_temporada': temporada, 'p_id': id},
     );
   }
+
+  @override
+  Future<List<Transferencia>> transferencias(
+    String cuenta,
+    String temporada,
+  ) async {
+    _comprobarCuenta(cuenta);
+    final filas = await _cliente
+        .from('transferencias')
+        .select('id,de_id,a_id,importe_centimos,registrada_el')
+        .eq('temporada_id', temporada)
+        .order('registrada_el')
+        .order('id');
+    _comprobarCuenta(cuenta);
+    return [
+      for (final fila in filas)
+        (
+          id: fila['id'] as String,
+          de: fila['de_id'] as String,
+          a: fila['a_id'] as String,
+          importe: fila['importe_centimos'] as int,
+          fecha: DateTime.parse(fila['registrada_el'] as String).toLocal(),
+        ),
+    ];
+  }
+
+  @override
+  Future<void> registrarTransferencia(
+    String cuenta,
+    String temporada,
+    Transferencia transferencia,
+  ) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'registrar_transferencia',
+      params: {
+        'p_temporada': temporada,
+        'p_id': transferencia.id,
+        'p_de': transferencia.de,
+        'p_a': transferencia.a,
+        'p_importe_centimos': transferencia.importe,
+      },
+    );
+  }
+
+  @override
+  Future<void> deshacerTransferencia(
+    String cuenta,
+    String temporada,
+    String id,
+  ) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'deshacer_transferencia',
+      params: {'p_temporada': temporada, 'p_id': id},
+    );
+  }
 }
 
 ErrorCuenta interpretarErrorGasto(Object causa) {
   if (causa is PostgrestException) {
     if (const {
+      'Solo quien paga o quien cobra puede registrar este pago.',
+      'Quien paga y quien cobra deben ser miembros de la temporada.',
       'El gasto ya no existe.',
       'El importe debe ser positivo.',
       'Selecciona al menos un participante.',

@@ -27,7 +27,12 @@ Color colorSeccion(SeccionTemporada seccion) => switch (seccion) {
   SeccionTemporada.documentos => TemaSquadra.colorDocumentos,
 };
 
-typedef _Datos = (List<Actividad>, List<Gasto>, List<MiembroEquipo>);
+typedef _Datos = (
+  List<Actividad>,
+  List<Gasto>,
+  List<MiembroEquipo>,
+  List<Transferencia>,
+);
 
 /// Portada de la temporada al estilo del menú de un juego de fútbol: cada
 /// bloque lleva el color de su sección y abre esa sección.
@@ -58,10 +63,10 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
 
   Future<_Datos> _leer() async {
     final id = widget.temporada.id;
-    final gastos = (widget.servicioGastos ?? GastosSupabase()).listar(
-      widget.cuenta,
-      id,
-    )..ignore();
+    final servicioGastos = widget.servicioGastos ?? GastosSupabase();
+    final gastos = servicioGastos.listar(widget.cuenta, id)..ignore();
+    final transferencias = servicioGastos.transferencias(widget.cuenta, id)
+      ..ignore();
     final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
       widget.cuenta,
       id,
@@ -70,7 +75,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       widget.cuenta,
       id,
     );
-    return (agenda, await gastos, await miembros);
+    return (agenda, await gastos, await miembros, await transferencias);
   }
 
   @override
@@ -85,7 +90,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       reintentar: () => setState(() => _datos = _leer()),
     ),
     datos: (datos) {
-      final (agenda, gastos, miembros) = datos;
+      final (agenda, gastos, miembros, transferencias) = datos;
       return LayoutBuilder(
         builder: (context, limites) {
           final amplio = limites.maxWidth >= 720;
@@ -98,7 +103,10 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
             ),
           );
           final plantilla = _Plantilla(
-            cartas: porOrdenDeAlta(cartasDelEquipo(gastos, miembros), miembros),
+            cartas: porOrdenDeAlta(
+              cartasDelEquipo(gastos, miembros, transferencias),
+              miembros,
+            ),
             cuenta: widget.cuenta,
             alPulsar: () => widget.alIr(SeccionTemporada.miembros),
           );
@@ -108,7 +116,11 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
           );
           final objetivos = _Objetivos(
             temporada: widget.temporada,
-            saldos: calcularBalance(gastos, miembros.map((m) => m.usuarioId)),
+            saldos: calcularBalance(
+              gastos,
+              miembros.map((m) => m.usuarioId),
+              transferencias,
+            ),
             cuenta: widget.cuenta,
             alPulsar: () => widget.alIr(SeccionTemporada.balance),
           );

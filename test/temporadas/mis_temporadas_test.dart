@@ -52,6 +52,12 @@ class _EquipoLectura implements ServicioEquipo {
 
 class _GastosLectura implements ServicioGastos {
   @override
+  Future<List<Transferencia>> transferencias(
+    String cuenta,
+    String temporada,
+  ) async => const [];
+
+  @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => [
     Gasto(
       id: 'gasto',

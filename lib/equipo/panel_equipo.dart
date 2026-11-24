@@ -51,15 +51,23 @@ class _PanelEquipoState extends State<PanelEquipo> {
   Future<List<(MiembroEquipo, DatosCarta)>> _leerCartas() =>
       _miembros.then((miembros) async {
         List<Gasto> gastos;
+        List<Transferencia> transferencias;
         try {
-          gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+          final servicio = widget.servicioGastos ?? GastosSupabase();
+          final pagos = servicio.transferencias(
             widget.usuarioId,
             widget.temporada.id,
-          );
+          )..ignore();
+          gastos = await servicio.listar(widget.usuarioId, widget.temporada.id);
+          transferencias = await pagos;
         } catch (_) {
           gastos = const [];
+          transferencias = const [];
         }
-        return porOrdenDeAlta(cartasDelEquipo(gastos, miembros), miembros);
+        return porOrdenDeAlta(
+          cartasDelEquipo(gastos, miembros, transferencias),
+          miembros,
+        );
       });
   bool _gestionando = false;
   bool get _permiteCambios =>

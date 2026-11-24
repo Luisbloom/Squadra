@@ -63,6 +63,11 @@ class _Equipo extends Fake implements ServicioEquipo {
 class _SinGastos extends Fake implements ServicioGastos {
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => const [];
+  @override
+  Future<List<Transferencia>> transferencias(
+    String cuenta,
+    String temporada,
+  ) async => const [];
 }
 
 MiembroEquipo _m(String id, String cargo, String? posicion, String? puesto) => (

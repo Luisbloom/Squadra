@@ -341,11 +341,12 @@ String abreviaturaPosicion(String? posicion, String cargo) =>
 /// quien más debe aportar.
 List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
   List<Gasto> gastos,
-  List<MiembroEquipo> miembros,
-) {
+  List<MiembroEquipo> miembros, [
+  List<Transferencia> transferencias = const [],
+]) {
   final porId = {for (final m in miembros) m.usuarioId: m};
   return [
-    for (final s in calcularBalance(gastos, porId.keys))
+    for (final s in calcularBalance(gastos, porId.keys, transferencias))
       if (porId[s.usuarioId] case final m?)
         (
           m,

@@ -1,3 +1,5 @@
+import 'package:squadra/comun/fecha.dart';
+import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/balance/balance.dart';
@@ -11,6 +13,7 @@ import 'package:squadra/plantilla/carta_jugador.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
+import 'package:squadra/temporadas/servicio_temporadas.dart';
 
 class PanelBalance extends StatefulWidget {
   const PanelBalance({
@@ -20,6 +23,7 @@ class PanelBalance extends StatefulWidget {
     required this.alCaducar,
     this.servicio,
     this.servicioEquipo,
+    this.alActualizarFicha,
   });
 
   final String cuenta;
@@ -28,6 +32,9 @@ class PanelBalance extends StatefulWidget {
   final ServicioEquipo? servicioEquipo;
   final VoidCallback alCaducar;
 
+  /// Si la temporada se archivó o cambió el cargo mientras se miraba.
+  final VoidCallback? alActualizarFicha;
+
   @override
   State<PanelBalance> createState() => _PanelBalanceState();
 }
@@ -35,55 +42,132 @@ class PanelBalance extends StatefulWidget {
 class _PanelBalanceState extends State<PanelBalance> {
   late final _servicio = widget.servicio ?? GastosSupabase();
   late final _equipo = widget.servicioEquipo ?? EquipoSupabase();
-  Future<(List<Gasto>, List<MiembroEquipo>)>? _consulta;
+  Future<_Datos>? _consulta;
+  bool _ocupado = false;
+  String? _aviso;
 
-  Future<(List<Gasto>, List<MiembroEquipo>)> _leer() async {
+  Future<_Datos> _leer() async {
     final miembros = _equipo.miembros(widget.cuenta, widget.temporada.id)
       ..ignore();
+    final transferencias = _servicio.transferencias(
+      widget.cuenta,
+      widget.temporada.id,
+    )..ignore();
     try {
       final gastos = await _servicio.listar(widget.cuenta, widget.temporada.id);
-      return (gastos, await miembros);
+      return (gastos, await miembros, await transferencias);
     } catch (causa) {
-      final error = interpretarErrorGasto(causa);
-      if (mounted && error is SesionCaducada) widget.alCaducar();
-      throw error;
+      throw _interpretar(causa);
     }
   }
 
+  ErrorCuenta _interpretar(Object causa) {
+    final error = interpretarErrorGasto(causa);
+    if (mounted && error is SesionCaducada) widget.alCaducar();
+    return error;
+  }
+
+  /// Registra o deshace un pago y vuelve a leer el balance. Un solo envío a la
+  /// vez; el id se crea antes de enviar, así que reintentar no duplica.
+  Future<void> _cambiar(Future<void> Function() envio, String hecho) async {
+    if (_ocupado) return;
+    setState(() {
+      _ocupado = true;
+      _aviso = null;
+    });
+    try {
+      await envio();
+      if (!mounted) return;
+      setState(() {
+        _aviso = hecho;
+        _consulta = null;
+      });
+    } catch (causa) {
+      if (!mounted) return;
+      final error = _interpretar(causa);
+      if (error is TemporadaSoloLectura) widget.alActualizarFicha?.call();
+      setState(() => _aviso = error.mensaje);
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  void _marcarPagado(PagoPendiente pago) {
+    final transferencia = (
+      id: nuevoIdentificador(),
+      de: pago.de,
+      a: pago.a,
+      importe: pago.importe,
+      fecha: DateTime.now(),
+    );
+    _cambiar(
+      () => _servicio.registrarTransferencia(
+        widget.cuenta,
+        widget.temporada.id,
+        transferencia,
+      ),
+      'Pago de ${euros(pago.importe)} registrado.',
+    );
+  }
+
+  void _deshacer(Transferencia t) => _cambiar(
+    () => _servicio.deshacerTransferencia(
+      widget.cuenta,
+      widget.temporada.id,
+      t.id,
+    ),
+    'Pago de ${euros(t.importe)} deshecho.',
+  );
+
   @override
-  Widget build(BuildContext context) =>
-      Lectura<(List<Gasto>, List<MiembroEquipo>)>(
-        clave: ('balance', widget.cuenta, widget.temporada.id),
-        futuro: _consulta ??= _leer(),
-        cargando: const LinearProgressIndicator(
-          semanticsLabel: 'Calculando el balance',
-        ),
-        error: (error) => ErrorLecturaTemporada(
-          error is ErrorCuenta ? error.mensaje : '$error',
-          reintentar: () => setState(() => _consulta = null),
-        ),
-        datos: (datos) {
-          final (gastos, miembros) = datos;
-          final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
-          return _Balance(
-            cuenta: widget.cuenta,
-            filas: calcularBalance(gastos, nombres.keys),
-            cartas: {
-              for (final (m, carta) in cartasDelEquipo(gastos, miembros))
-                m.usuarioId: carta,
-            },
-            nombres: nombres,
-            total: gastos.fold(0, (s, g) => s + g.importe),
-            cantidad: gastos.length,
-          );
+  Widget build(BuildContext context) => Lectura<_Datos>(
+    clave: ('balance', widget.cuenta, widget.temporada.id),
+    futuro: _consulta ??= _leer(),
+    cargando: const LinearProgressIndicator(
+      semanticsLabel: 'Calculando el balance',
+    ),
+    error: (error) => ErrorLecturaTemporada(
+      error is ErrorCuenta ? error.mensaje : '$error',
+      reintentar: () => setState(() => _consulta = null),
+    ),
+    datos: (datos) {
+      final (gastos, miembros, transferencias) = datos;
+      final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
+      // En una temporada archivada las cuentas se miran, no se tocan.
+      final activo = !widget.temporada.archivada && !_ocupado;
+      return _Balance(
+        cuenta: widget.cuenta,
+        filas: calcularBalance(gastos, nombres.keys, transferencias),
+        cartas: {
+          for (final (m, carta) in cartasDelEquipo(
+            gastos,
+            miembros,
+            transferencias,
+          ))
+            m.usuarioId: carta,
         },
+        transferencias: transferencias,
+        alMarcar: activo ? _marcarPagado : null,
+        alDeshacer: activo ? _deshacer : null,
+        aviso: _aviso,
+        nombres: nombres,
+        total: gastos.fold(0, (s, g) => s + g.importe),
+        cantidad: gastos.length,
       );
+    },
+  );
 }
+
+typedef _Datos = (List<Gasto>, List<MiembroEquipo>, List<Transferencia>);
 
 class _Balance extends StatelessWidget {
   const _Balance({
     required this.cuenta,
     required this.filas,
+    required this.transferencias,
+    required this.alMarcar,
+    required this.alDeshacer,
+    required this.aviso,
     required this.cartas,
     required this.nombres,
     required this.total,
@@ -95,6 +179,13 @@ class _Balance extends StatelessWidget {
   final Map<String, DatosCarta> cartas;
   final Map<String, String> nombres;
   final int total, cantidad;
+  final List<Transferencia> transferencias;
+  final ValueChanged<PagoPendiente>? alMarcar;
+  final ValueChanged<Transferencia>? alDeshacer;
+  final String? aviso;
+
+  /// Solo quien paga o quien cobra marca o deshace un pago.
+  bool _esParte(String de, String a) => cuenta == de || cuenta == a;
 
   String _nombre(String id) =>
       (nombres[id] ?? 'Antiguo miembro') + (id == cuenta ? ' (tú)' : '');
@@ -184,6 +275,53 @@ class _Balance extends StatelessWidget {
                   ],
                 ),
               ),
+            for (final p in pagos)
+              if (_esParte(p.de, p.a))
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: FilledButton.tonal(
+                    onPressed: alMarcar == null ? null : () => alMarcar!(p),
+                    child: Text(
+                      p.de == cuenta
+                          ? 'He pagado ${euros(p.importe)} a ${_nombre(p.a)}'
+                          : 'He cobrado ${euros(p.importe)} de ${_nombre(p.de)}',
+                    ),
+                  ),
+                ),
+            if (aviso != null) Semantics(liveRegion: true, child: Text(aviso!)),
+            if (transferencias.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              const TituloHoja(
+                'Pagos hechos',
+                nota: 'Ya descontados de los saldos.',
+                tamano: 20,
+              ),
+              for (final t in transferencias.reversed)
+                Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        '${_nombre(t.de)} → ${_nombre(t.a)} · '
+                        '${euros(t.importe)} · ${fechaCorta(t.fecha)}',
+                        style: const TextStyle(color: TemaSquadra.tenue),
+                      ),
+                    ),
+                    if (_esParte(t.de, t.a))
+                      TextButton(
+                        onPressed: alDeshacer == null
+                            ? null
+                            : () => alDeshacer!(t),
+                        child: Text(
+                          'Deshacer',
+                          semanticsLabel:
+                              'Deshacer el pago de ${euros(t.importe)} de '
+                              '${_nombre(t.de)} a ${_nombre(t.a)}',
+                        ),
+                      ),
+                  ],
+                ),
+            ],
             const SizedBox(height: 6),
             Wrap(
               spacing: 32,
@@ -243,9 +381,16 @@ class _TuSaldo extends StatelessWidget {
         children: [
           TituloHoja(
             'Tu saldo',
-            nota:
+            nota: switch (fila.saldo - (fila.pagado - fila.asignado)) {
+              0 =>
                 'Has pagado ${euros(fila.pagado)} y te corresponden '
-                '${euros(fila.asignado)}.',
+                    '${euros(fila.asignado)}.',
+              final liquidado =>
+                'Has pagado ${euros(fila.pagado)}, te corresponden '
+                    '${euros(fila.asignado)} y has '
+                    '${liquidado > 0 ? 'transferido' : 'cobrado'} '
+                    '${euros(liquidado.abs())}.',
+            },
           ),
           const SizedBox(height: 6),
           FittedBox(
