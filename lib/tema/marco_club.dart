@@ -70,9 +70,14 @@ class BarraSquadra extends StatelessWidget {
     this.alVolver,
     this.etiquetaVolver = 'Volver',
     this.accion,
+    this.pestanas,
   });
 
   final String nombre;
+
+  /// En pantallas anchas, las secciones en la misma barra (estilo FIFA): el
+  /// detalle deja su sitio y la barra se oscurece.
+  final Widget? pestanas;
 
   /// Texto tenue junto al nombre en pantallas anchas: temporada y cargo.
   final String? detalle;
@@ -82,7 +87,57 @@ class BarraSquadra extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    final ancho = MediaQuery.sizeOf(context).width;
+    final amplio = ancho >= anchoAmplio;
+    final pestanas = amplio ? this.pestanas : null;
+    final marca = Text(
+      nombre.toUpperCase(),
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      style: const TextStyle(
+        fontFamily: TemaSquadra.marcador,
+        fontWeight: FontWeight.w600,
+        fontSize: 28,
+        height: 1,
+        color: TemaSquadra.tinta,
+      ),
+    );
+    if (pestanas != null) {
+      return Container(
+        height: 64,
+        padding: EdgeInsets.only(left: alVolver == null ? 16 : 4, right: 12),
+        decoration: const BoxDecoration(
+          color: TemaSquadra.barraNoche,
+          border: Border(bottom: BorderSide(color: TemaSquadra.regla)),
+        ),
+        child: Row(
+          spacing: 10,
+          children: [
+            if (alVolver != null)
+              IconButton(
+                tooltip: etiquetaVolver,
+                onPressed: alVolver,
+                icon: const Icon(Icons.arrow_back),
+              ),
+            const MarcaSquadra(color: TemaSquadra.linea),
+            // Con poco ancho, el escudo basta y las pestañas ganan el sitio.
+            if (ancho >= 1280)
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 200),
+                child: marca,
+              ),
+            const VerticalDivider(width: 18, color: TemaSquadra.regla),
+            Expanded(
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: pestanas,
+              ),
+            ),
+            ?accion,
+          ],
+        ),
+      );
+    }
     return Container(
       height: 60,
       padding: EdgeInsets.only(left: alVolver == null ? 16 : 4, right: 12),
@@ -104,20 +159,7 @@ class BarraSquadra extends StatelessWidget {
             child: Row(
               spacing: 10,
               children: [
-                Flexible(
-                  child: Text(
-                    nombre.toUpperCase(),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontFamily: TemaSquadra.marcador,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 28,
-                      height: 1,
-                      color: TemaSquadra.tinta,
-                    ),
-                  ),
-                ),
+                Flexible(child: marca),
                 if (detalle != null && amplio)
                   Flexible(
                     child: Text(

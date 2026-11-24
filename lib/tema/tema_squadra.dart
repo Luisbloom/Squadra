@@ -11,6 +11,8 @@ abstract final class TemaSquadra {
   static const pista = Color(0xFF2B3038);
   static const pistaProfunda = Color(0xFF22262D);
   static const pistaNoche = Color(0xFF14171C);
+  static const barraNoche = Color(0xFF0E1013);
+  static const sobreSeccion = Color(0xFF0E1013);
   static const linea = Color(0xFFFFFFFF);
 
   static const fondo = Color(0xFF14171C);

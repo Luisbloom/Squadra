@@ -240,7 +240,12 @@ Future<void> _escribir(
 
 Future<void> _abrirEquipo(WidgetTester tester) async {
   await _pulsar(tester, find.text(_datos.nombre));
-  await _pulsar(tester, find.text('Plantilla'));
+  // Pestaña de la barra en portátil (en mayúsculas) o botón de la barra de móvil.
+  final pestana = find.text('PLANTILLA');
+  await _pulsar(
+    tester,
+    pestana.evaluate().isNotEmpty ? pestana.first : find.text('Plantilla'),
+  );
 }
 
 Future<void> _elegirCargo(WidgetTester tester, String nuevo) async {

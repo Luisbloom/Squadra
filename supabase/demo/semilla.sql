@@ -62,12 +62,13 @@ union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-800
 union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a2', marcos, 1, 1500 from demo_cuentas
 union all select 'd0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-0000000000a2', lucia, 2, 1500 from demo_cuentas;
 
--- Temporada privada de Ana, en la que no participa nadie más.
+-- Torneo de Ana, con Lucía de capitana; Marcos no está, así que no lo ve.
 insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fecha_fin)
 values ('d0000000-0000-4000-8000-000000000002', 'Torneo de Navidad', 'Squadra FS',
         'Polideportivo Sur', '2026-12-19', '2026-12-21');
 insert into public.miembros (temporada_id, usuario_id, cargo)
-select 'd0000000-0000-4000-8000-000000000002', ana, 'responsable' from demo_cuentas;
+select 'd0000000-0000-4000-8000-000000000002'::uuid, ana, 'responsable' from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000002', lucia, 'capitan' from demo_cuentas;
 
 -- Temporada pasada de Lucía y Ana, ya archivada: solo lectura.
 insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fecha_fin, descripcion)

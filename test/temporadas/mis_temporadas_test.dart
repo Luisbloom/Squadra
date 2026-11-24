@@ -318,7 +318,7 @@ void main() {
       expect(find.text('Editar temporada'), findsNothing);
       expect(find.text('Archivada · Solo lectura'), findsOneWidget);
       for (final seccion in SeccionTemporada.values) {
-        await _pulsar(tester, find.text(seccion.etiqueta).first);
+        await _pulsar(tester, find.text(seccion.etiqueta.toUpperCase()).first);
         // Balance no lista filas: calcula los saldos a partir de los gastos.
         expect(
           find.text(

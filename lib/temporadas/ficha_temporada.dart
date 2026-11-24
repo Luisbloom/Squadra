@@ -212,12 +212,28 @@ class _FichaTemporadaState extends State<FichaTemporada> {
       }
       final desplazable = SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          amplio ? (_seccion == null ? 24 : 0) : 12,
-          16,
+          amplio ? 24 : 12,
+          amplio ? 14 : 16,
           amplio ? 24 : 12,
           32,
         ),
-        child: contenido,
+        child: amplio && temporada != null
+            ? Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 12,
+                children: [
+                  // La barra cede este dato a las pestañas.
+                  Text(
+                    '${temporada.datos.nombre} · ${temporada.nombreCargo.toLowerCase()}',
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w600,
+                      color: TemaSquadra.tenue,
+                    ),
+                  ),
+                  contenido,
+                ],
+              )
+            : contenido,
       );
       return Scaffold(
         bottomNavigationBar: !amplio && temporada != null
@@ -232,6 +248,9 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                 cargando: cargando || _gestionando,
                 alVolver: () => Navigator.maybePop(context),
                 alRecargar: _recargar,
+                pestanas: temporada == null
+                    ? null
+                    : _PestanasBarra(seleccion: _seccion, alElegir: elegir),
                 moneda: temporada == null
                     ? null
                     : _MonedaSaldo(
@@ -247,29 +266,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
                   alignment: Alignment.topCenter,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 1400),
-                    child: amplio && temporada != null
-                        ? Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Padding(
-                                padding: const EdgeInsets.only(
-                                  left: 20,
-                                  top: 64,
-                                ),
-                                child: SizedBox(
-                                  width: 190,
-                                  child: SingleChildScrollView(
-                                    child: _PestanasCarpeta(
-                                      seleccion: _seccion,
-                                      alElegir: elegir,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                              Expanded(child: desplazable),
-                            ],
-                          )
-                        : desplazable,
+                    child: desplazable,
                   ),
                 ),
               ),
@@ -432,12 +429,13 @@ class _BarraFicha extends StatelessWidget {
     required this.alVolver,
     required this.alRecargar,
     required this.moneda,
+    this.pestanas,
   });
 
   final Temporada? temporada;
   final bool cargando;
   final VoidCallback alVolver, alRecargar;
-  final Widget? moneda;
+  final Widget? moneda, pestanas;
 
   @override
   Widget build(BuildContext context) => BarraSquadra(
@@ -447,6 +445,7 @@ class _BarraFicha extends StatelessWidget {
         : '${temporada!.datos.nombre} · ${temporada!.nombreCargo.toLowerCase()}',
     alVolver: alVolver,
     etiquetaVolver: 'Volver a mis temporadas',
+    pestanas: pestanas,
     accion: Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -539,48 +538,78 @@ class _MonedaSaldoState extends State<_MonedaSaldo> {
 }
 
 /// Pestañas de la carpeta para portátil: la portada y cada sección con su color.
-class _PestanasCarpeta extends StatelessWidget {
-  const _PestanasCarpeta({required this.seleccion, required this.alElegir});
+/// Secciones en la barra superior del portátil, como el menú de FIFA: la
+/// activa rellena con el color de su sección e inclinada; las demás, con un
+/// cuadrito de ese color.
+class _PestanasBarra extends StatelessWidget {
+  const _PestanasBarra({required this.seleccion, required this.alElegir});
   final SeccionTemporada? seleccion;
   final ValueChanged<SeccionTemporada?> alElegir;
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 8,
-    children: [
-      _pestana(null, 'Inicio', TemaSquadra.accion),
-      for (final seccion in SeccionTemporada.values)
-        _pestana(seccion, seccion.etiqueta, colorSeccion(seccion)),
-    ],
-  );
+  Widget build(BuildContext context) {
+    // Entre 900 y 1280 px, más justas para que quepan las seis.
+    final justa = MediaQuery.sizeOf(context).width < 1280;
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        _pestana(null, 'Inicio', TemaSquadra.accion, justa),
+        for (final seccion in SeccionTemporada.values)
+          _pestana(seccion, seccion.etiqueta, colorSeccion(seccion), justa),
+      ],
+    );
+  }
 
-  Widget _pestana(SeccionTemporada? seccion, String etiqueta, Color color) {
+  Widget _pestana(
+    SeccionTemporada? seccion,
+    String etiqueta,
+    Color color,
+    bool justa,
+  ) {
     final activa = seccion == seleccion;
+    final texto = Text(
+      etiqueta.toUpperCase(),
+      style: TextStyle(
+        fontFamily: TemaSquadra.marcador,
+        fontWeight: FontWeight.w600,
+        fontSize: justa ? 22 : 26,
+        height: 1,
+        color: activa ? TemaSquadra.sobreSeccion : TemaSquadra.tenue,
+      ),
+    );
     return Semantics(
       selected: activa,
       button: true,
-      child: Material(
-        color: activa ? TemaSquadra.pista : TemaSquadra.superficie,
-        shape: const RoundedRectangleBorder(
-          borderRadius: BorderRadius.horizontal(left: Radius.circular(10)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: () => alElegir(seccion),
-          child: Container(
-            margin: EdgeInsets.only(right: activa ? 0 : 14),
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
-            decoration: BoxDecoration(
-              border: Border(left: BorderSide(color: color, width: 4)),
-            ),
-            child: Text(
-              etiqueta,
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w700,
-                color: activa ? TemaSquadra.tinta : TemaSquadra.tenue,
-              ),
+      label: etiqueta,
+      excludeSemantics: true,
+      child: Transform(
+        alignment: Alignment.center,
+        // Inclinada como las pestañas de un menú de juego; el texto, recto.
+        transform: Matrix4.skewX(activa ? -.21 : 0),
+        child: Material(
+          color: activa ? color : Colors.transparent,
+          child: InkWell(
+            onTap: () => alElegir(seccion),
+            child: Container(
+              height: 64,
+              padding: EdgeInsets.symmetric(horizontal: justa ? 11 : 18),
+              alignment: Alignment.center,
+              child: activa
+                  ? Transform(
+                      alignment: Alignment.center,
+                      transform: Matrix4.skewX(.21),
+                      child: texto,
+                    )
+                  : Row(
+                      spacing: justa ? 6 : 8,
+                      children: [
+                        SizedBox.square(
+                          dimension: justa ? 7 : 8,
+                          child: ColoredBox(color: color),
+                        ),
+                        texto,
+                      ],
+                    ),
             ),
           ),
         ),
