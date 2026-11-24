@@ -450,6 +450,34 @@ void main() {
       // El jugador lector sí registra su propio pago; repetir no duplica.
       await gastosMarcos.registrarTransferencia(idMarcos, temporada, pago);
       await gastosMarcos.registrarTransferencia(idMarcos, temporada, pago);
+      // Lucía marca el mismo pago por su lado: ya no queda nada pendiente.
+      await expectLater(
+        gastosLucia.registrarTransferencia(idLucia, temporada, (
+          id: nuevoIdentificador(),
+          de: idMarcos,
+          a: idLucia,
+          importe: 334,
+          fecha: DateTime.now(),
+        )),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'Ese pago supera lo que queda pendiente.',
+          ),
+        ),
+      );
+      // Ana debe 3,33 €: 3,34 € es pagar de más.
+      await expectLater(
+        gastosAna.registrarTransferencia(idAna, temporada, (
+          id: nuevoIdentificador(),
+          de: idAna,
+          a: idLucia,
+          importe: 334,
+          fecha: DateTime.now(),
+        )),
+        throwsA(isA<PostgrestException>()),
+      );
       final pagos = await gastosLucia.transferencias(idLucia, temporada);
       expect(pagos.map((t) => (t.id, t.de, t.a, t.importe)), [
         (pago.id, idMarcos, idLucia, 334),

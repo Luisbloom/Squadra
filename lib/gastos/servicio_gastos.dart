@@ -179,6 +179,7 @@ ErrorCuenta interpretarErrorGasto(Object causa) {
   if (causa is PostgrestException) {
     if (const {
       'Solo quien paga o quien cobra puede registrar este pago.',
+      'Ese pago supera lo que queda pendiente.',
       'Quien paga y quien cobra deben ser miembros de la temporada.',
       'El gasto ya no existe.',
       'El importe debe ser positivo.',
