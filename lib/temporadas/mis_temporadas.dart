@@ -425,6 +425,8 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
         MosaicoPortada(
           color: TemaSquadra.accion,
           tinta: TemaSquadra.sobreAccion,
+          foto: 'recursos/imagenes/temporadas.jpg',
+          encuadre: const Alignment(-.2, .2),
           titulo: 'Nueva temporada',
           mayusculas: false,
           subtitulo: 'Crea la liga o el torneo e invita al equipo.',
@@ -434,6 +436,8 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
         ),
         MosaicoPortada(
           color: TemaSquadra.colorPlantilla,
+          foto: 'recursos/imagenes/temporada.jpg',
+          encuadre: const Alignment(.3, -.2),
           titulo: 'Unirse con código',
           mayusculas: false,
           subtitulo: 'Con la invitación que te pasaron.',
@@ -444,6 +448,8 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
         // Siempre a la vista, como en la maqueta: sin archivadas dice dónde irán.
         MosaicoPortada(
           color: TemaSquadra.control,
+          foto: 'recursos/imagenes/archivadas.jpg',
+          encuadre: const Alignment(.3, .1),
           titulo: 'Archivadas',
           mayusculas: false,
           subtitulo: switch (widget.archivadas.length) {
@@ -636,6 +642,8 @@ class _BloqueTemporada extends StatelessWidget {
       color: color,
       titulo: datos.nombre,
       mayusculas: false,
+      foto: 'recursos/imagenes/portada.jpg',
+      encuadre: const Alignment(.3, -.3),
       subtitulo: '${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',
       accion: 'Abrir',
       alPulsar: alPulsar,
@@ -743,6 +751,7 @@ class _Tarjeta extends StatelessWidget {
       color: color,
       titulo: datos.nombre,
       mayusculas: false,
+      foto: 'recursos/imagenes/archivadas.jpg',
       subtitulo: '${datos.equipo} en ${datos.sede}',
       alPulsar: alAbrir,
       // Anclado abajo y recortado arriba si la letra crece mucho.

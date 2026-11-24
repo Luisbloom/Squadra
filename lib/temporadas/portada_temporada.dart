@@ -113,6 +113,8 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
             height: 110,
             child: MosaicoPortada(
               color: TemaSquadra.colorDocumentos,
+              foto: 'recursos/imagenes/documentos.jpg',
+              encuadre: const Alignment(.2, .3),
               titulo: 'Documentos',
               subtitulo: 'Reservas de pista, reglamentos y recibos del equipo.',
               accion: 'Ver documentos',
@@ -229,7 +231,9 @@ class PartidoDeLaSemana extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           Image.asset(
-            'recursos/imagenes/pabellon.jpg',
+            cita?.categoria == CategoriaActividad.partido || cita == null
+                ? 'recursos/imagenes/pabellon.jpg'
+                : 'recursos/imagenes/agenda.jpg',
             fit: BoxFit.cover,
             alignment: const Alignment(.4, -.2),
             excludeFromSemantics: true,
@@ -449,6 +453,8 @@ class _Plantilla extends StatelessWidget {
     final abanico = [...otras, ?mia];
     return MosaicoPortada(
       color: TemaSquadra.colorPlantilla,
+      foto: 'recursos/imagenes/miembros.jpg',
+      encuadre: const Alignment(.2, -.4),
       titulo: 'Plantilla',
       subtitulo: cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros',
       accion: 'Ver plantilla',
@@ -485,6 +491,8 @@ class _Mercado extends StatelessWidget {
     final recientes = [...gastos]..sort((a, b) => b.fecha.compareTo(a.fecha));
     return MosaicoPortada(
       color: TemaSquadra.colorGastos,
+      foto: 'recursos/imagenes/gastos.jpg',
+      encuadre: const Alignment(.3, -.2),
       titulo: 'Gastos',
       subtitulo:
           'Gastos de la temporada: ${euros(gastos.fold(0, (s, g) => s + g.importe))}',
@@ -576,6 +584,8 @@ class _Objetivos extends StatelessWidget {
     final mio = saldos.where((s) => s.usuarioId == cuenta).firstOrNull;
     return MosaicoPortada(
       color: TemaSquadra.colorBalance,
+      foto: 'recursos/imagenes/balance.jpg',
+      encuadre: const Alignment(.4, .3),
       titulo: 'Balance',
       subtitulo: mio == null
           ? 'Saldos y temporada'

@@ -173,6 +173,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
             ),
           );
     final cuerpo = MarcoClub(
+      foto: 'recursos/imagenes/acceso.jpg',
       titulo: titulo,
       descripcion: descripcion,
       encima: amplio ? null : pestanas,

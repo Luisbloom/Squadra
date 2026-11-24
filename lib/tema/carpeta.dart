@@ -174,6 +174,8 @@ class MosaicoPortada extends StatelessWidget {
     this.accion,
     this.alPulsar,
     this.fondo,
+    this.foto,
+    this.encuadre = Alignment.center,
     this.tinta = TemaSquadra.linea,
     this.mayusculas = true,
   });
@@ -192,6 +194,11 @@ class MosaicoPortada extends StatelessWidget {
 
   /// Capa detrás del contenido, por ejemplo una foto con su velo.
   final Widget? fondo;
+
+  /// Foto de `recursos/imagenes` bajo un velo del color del bloque, que sigue
+  /// diciendo de qué sección es. [encuadre] elige qué parte se ve.
+  final String? foto;
+  final Alignment encuadre;
   final Widget child;
 
   @override
@@ -217,6 +224,35 @@ class MosaicoPortada extends StatelessWidget {
               onTap: alPulsar,
               child: Stack(
                 children: [
+                  if (foto case final ruta?)
+                    Positioned.fill(
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          Image.asset(
+                            ruta,
+                            fit: BoxFit.cover,
+                            alignment: encuadre,
+                            excludeFromSemantics: true,
+                            // Las fotos miden 1400 px: basta con decodificarlas
+                            // a la mitad para un bloque.
+                            cacheWidth: 700,
+                          ),
+                          DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  color.withValues(alpha: .93),
+                                  oscuro.withValues(alpha: .72),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   if (fondo != null) Positioned.fill(child: fondo!),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),

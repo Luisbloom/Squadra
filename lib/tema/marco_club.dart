@@ -236,7 +236,12 @@ class MarcoClub extends StatelessWidget {
     this.encima,
     this.panel = false,
     this.lateral = false,
+    this.foto,
   });
+
+  /// Foto de `recursos/imagenes` de fondo en la pantalla completa (no en
+  /// ventana ni en panel).
+  final String? foto;
 
   /// Con [panel]: en vez de ventana centrada, panel que entra por la derecha
   /// en portátil (y hoja que sube en móvil). Para abrirse con
@@ -439,55 +444,85 @@ class MarcoClub extends StatelessWidget {
     return ColorSeccion(
       color: color,
       child: Scaffold(
-        body: SafeArea(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              BarraSquadra(alVolver: alVolver, etiquetaVolver: etiquetaVolver),
-              Expanded(
-                child: SingleChildScrollView(
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  padding: EdgeInsets.fromLTRB(
-                    amplio ? 28 : 10,
-                    amplio ? 28 : 14,
-                    amplio ? 28 : 10,
-                    32,
-                  ),
-                  child: Align(
-                    alignment: Alignment.topCenter,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: lado != null && amplio ? 1040 : 620,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 14,
-                        children: [
-                          ?encima,
-                          if (lado != null && amplio)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              spacing: 28,
-                              children: [
-                                SizedBox(width: 320, child: lado),
-                                Expanded(child: hoja),
-                              ],
-                            )
-                          else
-                            hoja,
-                        ],
+        body: _conFoto(
+          SafeArea(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                BarraSquadra(
+                  alVolver: alVolver,
+                  etiquetaVolver: etiquetaVolver,
+                ),
+                Expanded(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: EdgeInsets.fromLTRB(
+                      amplio ? 28 : 10,
+                      amplio ? 28 : 14,
+                      amplio ? 28 : 10,
+                      32,
+                    ),
+                    child: Align(
+                      alignment: Alignment.topCenter,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: lado != null && amplio ? 1040 : 620,
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          spacing: 14,
+                          children: [
+                            ?encima,
+                            if (lado != null && amplio)
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 28,
+                                children: [
+                                  SizedBox(width: 320, child: lado),
+                                  Expanded(child: hoja),
+                                ],
+                              )
+                            else
+                              hoja,
+                          ],
+                        ),
                       ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         ),
       ),
     );
   }
+
+  /// La foto de fondo, oscurecida para que la carpeta se lea encima.
+  Widget _conFoto(Widget cuerpo) => foto == null
+      ? cuerpo
+      : Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.asset(
+              foto!,
+              fit: BoxFit.cover,
+              alignment: const Alignment(.4, 0),
+              excludeFromSemantics: true,
+            ),
+            const DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xF014171C), Color(0xB314171C)],
+                ),
+              ),
+            ),
+            cuerpo,
+          ],
+        );
 }
 
 /// Etiqueta pequeña junto a un valor: cargo, estado o aviso.
