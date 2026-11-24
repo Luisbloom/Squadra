@@ -315,10 +315,32 @@ class _PanelEquipoState extends State<PanelEquipo> {
         final cartas = respuesta.data;
         if (cartas == null || cartas.isEmpty) return const SizedBox.shrink();
         final (:pista, :banquillo) = alinear(cartas);
+        // El cuerpo técnico no juega: cuentan los demás cargos.
+        final jugadores = cartas
+            .where((c) => c.$1.cargo != 'entrenador')
+            .length;
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
           children: [
+            Wrap(
+              spacing: 28,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.end,
+              children: [
+                _Recuento('En pista', pista.length, jugadoresEnPista),
+                _Recuento('Jugadores', jugadores, maximoEnActa),
+                Text(
+                  jugadores > maximoEnActa
+                      ? 'Sois más de $maximoEnActa: en cada partido solo '
+                            'entran $maximoEnActa en el acta.'
+                      : 'Hasta $maximoEnActa en el acta de cada partido: '
+                            '$jugadoresEnPista en pista y '
+                            '${maximoEnActa - jugadoresEnPista} suplentes.',
+                  style: const TextStyle(color: TemaSquadra.tenue),
+                ),
+              ],
+            ),
             PistaPlantilla(
               pista: pista,
               puedeEditar: _puedeEditarFicha,
@@ -504,4 +526,56 @@ class _ConfirmarGestionState extends State<_ConfirmarGestion> {
       ),
     );
   }
+}
+
+/// Cifra de marcador con su tope: «3/5».
+class _Recuento extends StatelessWidget {
+  const _Recuento(this.etiqueta, this.valor, this.maximo);
+  final String etiqueta;
+  final int valor, maximo;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: '$etiqueta: $valor de $maximo',
+    excludeSemantics: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          etiqueta.toUpperCase(),
+          style: const TextStyle(
+            fontSize: 12,
+            fontWeight: FontWeight.w700,
+            letterSpacing: .6,
+            color: TemaSquadra.tenue,
+          ),
+        ),
+        Text.rich(
+          TextSpan(
+            children: [
+              TextSpan(
+                text: '$valor',
+                style: TextStyle(
+                  color: valor > maximo
+                      ? TemaSquadra.negativo
+                      : TemaSquadra.colorPlantilla,
+                ),
+              ),
+              TextSpan(
+                text: '/$maximo',
+                style: const TextStyle(color: TemaSquadra.tenue),
+              ),
+            ],
+          ),
+          style: const TextStyle(
+            fontFamily: TemaSquadra.marcador,
+            fontWeight: FontWeight.w600,
+            fontSize: 40,
+            height: 1,
+            fontFeatures: TemaSquadra.cifras,
+          ),
+        ),
+      ],
+    ),
+  );
 }

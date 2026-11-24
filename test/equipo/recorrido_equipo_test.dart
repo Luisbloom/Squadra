@@ -262,6 +262,15 @@ void main() {
         ..esperaCreacion = Completer<void>();
       await _montar(tester, club, tamano: const Size(390, 844));
       await _abrirEquipo(tester);
+      // Topes del reglamento: 5 en pista y 14 en el acta.
+      expect(
+        find.textContaining('Hasta 14 en el acta de cada partido'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'^En pista: \d de 5$')),
+        findsOneWidget,
+      );
       expect(
         find.text('Aún no hay invitaciones para esta temporada.'),
         findsOneWidget,

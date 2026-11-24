@@ -18,6 +18,11 @@ const _huecos = {
   'portero': [Offset(.5, 1)],
 };
 
+/// Reglas de juego del Futsal (FIFA 2024/25, regla 3): cinco en pista, uno de
+/// ellos guardameta, y hasta nueve suplentes en competición oficial.
+const jugadoresEnPista = 5;
+const maximoEnActa = 14;
+
 /// Margen de las líneas de la pista.
 const _margenPista = 10.0;
 
