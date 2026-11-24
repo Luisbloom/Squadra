@@ -7,14 +7,19 @@ import 'package:squadra/plantilla/carta_jugador.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
-/// Dónde va cada posición en la pista, como fracción del ancho y del alto:
-/// el pívot arriba, las alas a los lados, el cierre detrás y el portero abajo.
+/// Dónde va el centro de cada carta, como fracción del espacio en el que cabe
+/// entera dentro de las líneas (0 = pegada a una banda o a un fondo, 1 = a la
+/// otra): el 1-2-1 del fútbol sala, con el pívot arriba, las alas abiertas,
+/// el cierre detrás y el portero en su área.
 const _huecos = {
-  'pivot': [Offset(.5, .13)],
-  'ala': [Offset(.2, .4), Offset(.8, .4)],
-  'cierre': [Offset(.5, .6)],
-  'portero': [Offset(.5, .86)],
+  'pivot': [Offset(.5, 0)],
+  'ala': [Offset(.08, .36), Offset(.92, .36)],
+  'cierre': [Offset(.5, .65)],
+  'portero': [Offset(.5, 1)],
 };
+
+/// Margen de las líneas de la pista.
+const _margenPista = 10.0;
 
 /// Reparte la plantilla entre la pista y el banquillo: un miembro por hueco
 /// de su posición; quien no tiene posición o no cabe, al banquillo.
@@ -57,36 +62,38 @@ class PistaPlantilla extends StatelessWidget {
   @override
   Widget build(BuildContext context) => LayoutBuilder(
     builder: (context, limites) {
-      final ancho = limites.maxWidth;
-      final alto = min(ancho * 1.15, 560.0);
+      // Una pista de fútbol sala mide el doble de larga que de ancha; aquí,
+      // 1,5 veces para que quepa en pantalla sin achatarse en el portátil.
+      final alto = min(limites.maxWidth * 1.5, 640.0);
+      final ancho = alto / 1.5;
       final carta = min(104.0, ancho * .24);
       final altoCarta = carta * 212 / 150;
-      return ClipRRect(
-        borderRadius: BorderRadius.circular(10),
-        child: SizedBox(
-          height: alto,
-          child: CustomPaint(
-            painter: const _Pista(),
-            child: Stack(
-              children: [
-                for (final (m, datos, sitio) in pista)
-                  Positioned(
-                    left: (sitio.dx * ancho - carta / 2).clamp(
-                      0,
-                      ancho - carta,
+      // Cada carta cabe entera dentro de las líneas.
+      final libreX = ancho - 2 * _margenPista - carta;
+      final libreY = alto - 2 * _margenPista - altoCarta;
+      return Center(
+        child: ClipRRect(
+          borderRadius: BorderRadius.circular(10),
+          child: SizedBox(
+            width: ancho,
+            height: alto,
+            child: CustomPaint(
+              painter: const _Pista(),
+              child: Stack(
+                children: [
+                  for (final (m, datos, sitio) in pista)
+                    Positioned(
+                      left: _margenPista + sitio.dx * libreX,
+                      top: _margenPista + sitio.dy * libreY,
+                      child: CartaPulsable(
+                        datos: datos,
+                        ancho: carta,
+                        etiqueta: m.nombre,
+                        alPulsar: puedeEditar(m) ? () => alPulsar(m) : null,
+                      ),
                     ),
-                    top: (sitio.dy * alto - altoCarta / 2).clamp(
-                      0,
-                      alto - altoCarta,
-                    ),
-                    child: CartaPulsable(
-                      datos: datos,
-                      ancho: carta,
-                      etiqueta: m.nombre,
-                      alPulsar: puedeEditar(m) ? () => alPulsar(m) : null,
-                    ),
-                  ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -147,7 +154,7 @@ class _Pista extends CustomPainter {
       ..color = const Color(0x8CE8E4F8)
       ..style = PaintingStyle.stroke
       ..strokeWidth = 2.5;
-    const m = 10.0;
+    const m = _margenPista;
     canvas.drawRRect(
       RRect.fromRectAndRadius(
         Rect.fromLTRB(m, m, t.width - m, t.height - m),
