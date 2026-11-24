@@ -235,7 +235,13 @@ class MarcoClub extends StatelessWidget {
     this.lado,
     this.encima,
     this.panel = false,
+    this.lateral = false,
   });
+
+  /// Con [panel]: en vez de ventana centrada, panel que entra por la derecha
+  /// en portátil (y hoja que sube en móvil). Para abrirse con
+  /// `abrirPanel(lateral: true)`.
+  final bool lateral;
 
   /// Se dibuja como ventana emergente centrada, para abrirse con `abrirPanel`
   /// sobre la pantalla de la que viene.
@@ -343,9 +349,81 @@ class MarcoClub extends StatelessWidget {
     );
   }
 
+  Widget _lateral(BuildContext context, bool amplio) {
+    final alto = MediaQuery.sizeOf(context).height;
+    return ColorSeccion(
+      color: color,
+      child: Align(
+        alignment: amplio ? Alignment.centerRight : Alignment.bottomCenter,
+        child: Padding(
+          padding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom,
+          ),
+          child: SizedBox(
+            width: amplio ? 480 : double.infinity,
+            height: amplio ? alto : alto * .9,
+            child: Material(
+              color: TemaSquadra.superficie,
+              elevation: 24,
+              shape: amplio
+                  ? const RoundedRectangleBorder()
+                  : const RoundedRectangleBorder(
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(18),
+                      ),
+                    ),
+              clipBehavior: Clip.antiAlias,
+              child: SafeArea(
+                left: false,
+                child: HojaCuadriculada(
+                  color: color,
+                  relleno: const EdgeInsets.fromLTRB(20, 12, 12, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: Padding(
+                              padding: const EdgeInsets.only(top: 8),
+                              child: TituloHoja(
+                                titulo,
+                                nota: descripcion,
+                                tamano: 28,
+                              ),
+                            ),
+                          ),
+                          IconButton(
+                            tooltip: etiquetaVolver,
+                            onPressed: alVolver,
+                            icon: const Icon(Icons.close),
+                          ),
+                        ],
+                      ),
+                      Expanded(
+                        child: SingleChildScrollView(
+                          keyboardDismissBehavior:
+                              ScrollViewKeyboardDismissBehavior.onDrag,
+                          padding: const EdgeInsets.fromLTRB(0, 14, 8, 28),
+                          child: child,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    if (panel && lateral) return _lateral(context, amplio);
     if (panel) return _panel(context, amplio);
     final hoja = CarpetaEntrenador(
       color: color,

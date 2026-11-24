@@ -81,6 +81,7 @@ class _PanelGastosState extends State<PanelGastos> {
         alCaducar: widget.alCaducar,
         alCambiarPermiso: widget.alActualizarFicha,
       ),
+      lateral: true,
     );
     if (!mounted) return;
     setState(() {
