@@ -117,7 +117,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
               color: TemaSquadra.colorDocumentos,
               titulo: 'Documentos',
               subtitulo: 'Reservas de pista, reglamentos y recibos del equipo.',
-              accion: 'Abrir',
+              accion: 'Ver documentos',
               alPulsar: () => widget.alIr(SeccionTemporada.documentos),
               child: const SizedBox.shrink(),
             ),
@@ -185,7 +185,7 @@ class PartidoDeLaSemana extends StatelessWidget {
     required this.alPulsar,
     this.titulo,
     this.subtitulo,
-    this.accion = 'Abrir agenda',
+    this.accion = 'Ver agenda',
     this.pie,
   });
   final Actividad? cita;
@@ -210,17 +210,17 @@ class PartidoDeLaSemana extends StatelessWidget {
           ).firstMatch(cita.titulo)?.group(1);
     return MosaicoPortada(
       color: TemaSquadra.colorAgenda,
-      titulo:
-          titulo ??
-          (cita?.categoria == CategoriaActividad.partido
-              ? 'Partido de la semana'
-              : 'Próxima cita'),
+      titulo: titulo ?? 'Agenda',
       mayusculas: titulo == null,
       subtitulo:
           subtitulo ??
           (cita == null
               ? 'No hay nada en el calendario.'
               : [
+                  if (titulo == null)
+                    cita.categoria == CategoriaActividad.partido
+                        ? 'Próximo partido'
+                        : 'Próxima cita',
                   diaLargo(cita.fecha),
                   ?cita.pabellon,
                   if (cita.convocatoria case final c?) 'convocatoria $c',
@@ -453,7 +453,7 @@ class _Plantilla extends StatelessWidget {
       color: TemaSquadra.colorPlantilla,
       titulo: 'Plantilla',
       subtitulo: cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros',
-      accion: 'Ver equipo',
+      accion: 'Ver plantilla',
       alPulsar: alPulsar,
       child: LayoutBuilder(
         builder: (context, limites) {
@@ -487,7 +487,7 @@ class _Mercado extends StatelessWidget {
     final recientes = [...gastos]..sort((a, b) => b.fecha.compareTo(a.fecha));
     return MosaicoPortada(
       color: TemaSquadra.colorGastos,
-      titulo: 'Mercado',
+      titulo: 'Gastos',
       subtitulo:
           'Gastos de la temporada: ${euros(gastos.fold(0, (s, g) => s + g.importe))}',
       accion: 'Ver gastos',
@@ -578,7 +578,7 @@ class _Objetivos extends StatelessWidget {
     final mio = saldos.where((s) => s.usuarioId == cuenta).firstOrNull;
     return MosaicoPortada(
       color: TemaSquadra.colorBalance,
-      titulo: 'Objetivos',
+      titulo: 'Balance',
       subtitulo: mio == null
           ? 'Saldos y temporada'
           : 'Tu saldo: ${estadoSaldo(mio.saldo).toLowerCase()} ${euros(mio.saldo.abs())}',

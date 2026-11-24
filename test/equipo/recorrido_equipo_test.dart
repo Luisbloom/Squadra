@@ -240,7 +240,7 @@ Future<void> _escribir(
 
 Future<void> _abrirEquipo(WidgetTester tester) async {
   await _pulsar(tester, find.text(_datos.nombre));
-  await _pulsar(tester, find.text('Miembros'));
+  await _pulsar(tester, find.text('Plantilla'));
 }
 
 Future<void> _elegirCargo(WidgetTester tester, String nuevo) async {

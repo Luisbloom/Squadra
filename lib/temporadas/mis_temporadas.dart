@@ -431,17 +431,20 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
           alPulsar: widget.alUnirse,
           child: const SizedBox.shrink(),
         ),
-        if (widget.archivadas.isNotEmpty)
-          MosaicoPortada(
-            color: TemaSquadra.control,
-            titulo: 'Archivadas',
-            subtitulo: widget.archivadas.length == 1
-                ? '1 temporada · solo lectura'
-                : '${widget.archivadas.length} temporadas · solo lectura',
-            accion: 'Ver',
-            alPulsar: widget.alArchivadas,
-            child: const SizedBox.shrink(),
-          ),
+        // Siempre a la vista, como en la maqueta: sin archivadas dice dónde irán.
+        MosaicoPortada(
+          color: TemaSquadra.control,
+          titulo: 'Archivadas',
+          mayusculas: false,
+          subtitulo: switch (widget.archivadas.length) {
+            0 => 'Aquí quedan las temporadas que cierres, en solo lectura.',
+            1 => '1 temporada · solo lectura',
+            final n => '$n temporadas · solo lectura',
+          },
+          accion: widget.archivadas.isEmpty ? null : 'Ver',
+          alPulsar: widget.archivadas.isEmpty ? null : widget.alArchivadas,
+          child: const SizedBox.shrink(),
+        ),
       ];
       final grande = principal == null
           ? null

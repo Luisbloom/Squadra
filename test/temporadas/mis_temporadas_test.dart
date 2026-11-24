@@ -34,7 +34,7 @@ class _EquipoLectura implements ServicioEquipo {
       [
         (
           usuarioId: 'otro',
-          nombre: 'Contenido de Miembros',
+          nombre: 'Contenido de Plantilla',
           cargo: 'jugador',
           posicion: null,
           dorsal: null,
@@ -336,13 +336,20 @@ void main() {
         );
       }
       await _pulsar(tester, find.byTooltip('Volver a mis temporadas'));
-      expect(find.text('Archivadas'), findsOneWidget);
+      // El bloque del menú y la sección con la temporada archivada.
+      expect(find.text('Archivadas'), findsNWidgets(2));
+      expect(find.text('1 temporada · solo lectura'), findsOneWidget);
       await _pulsar(tester, find.text(_datos.nombre));
       await _pulsar(tester, find.text('Reactivar temporada'));
       expect(find.text('Editar temporada'), findsOneWidget);
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
-      expect(find.text('Archivadas'), findsNothing);
+      // Sin archivadas queda solo el bloque, que explica para qué sirve.
+      expect(find.text('Archivadas'), findsOneWidget);
+      expect(
+        find.text('Aquí quedan las temporadas que cierres, en solo lectura.'),
+        findsOneWidget,
+      );
       expect(find.text(_datos.nombre), findsOneWidget);
     },
   );
@@ -416,8 +423,8 @@ void main() {
       await _pulsar(tester, find.byTooltip('Actualizar ficha'));
       expect(find.text('Jugador'), findsOneWidget);
       expect(find.text('Reactivar temporada'), findsNothing);
-      await _pulsar(tester, find.text('Miembros'));
-      expect(find.text('Contenido de Miembros'), findsOneWidget);
+      await _pulsar(tester, find.text('Plantilla'));
+      expect(find.text('Contenido de Plantilla'), findsOneWidget);
       tester.view.physicalSize = const Size(360, 320);
       await tester.pumpAndSettle();
       final scroll = tester.state<ScrollableState>(
@@ -427,7 +434,7 @@ void main() {
       await tester.pumpAndSettle();
       scroll.position.jumpTo(scroll.position.maxScrollExtent);
       await tester.pumpAndSettle();
-      expect(find.text('Contenido de Miembros'), findsOneWidget);
+      expect(find.text('Contenido de Plantilla'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );

@@ -12,7 +12,8 @@ select
 -- Limpieza de una ejecución anterior.
 create temporary table demo_viejas on commit drop as
 select id from public.temporadas
-where id in ('d0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000002');
+where id in ('d0000000-0000-4000-8000-000000000001', 'd0000000-0000-4000-8000-000000000002',
+             'd0000000-0000-4000-8000-000000000003');
 delete from public.repartos where temporada_id in (select id from demo_viejas);
 delete from public.gastos where temporada_id in (select id from demo_viejas);
 delete from public.actividades where temporada_id in (select id from demo_viejas);
@@ -67,5 +68,15 @@ values ('d0000000-0000-4000-8000-000000000002', 'Torneo de Navidad', 'Squadra FS
         'Polideportivo Sur', '2026-12-19', '2026-12-21');
 insert into public.miembros (temporada_id, usuario_id, cargo)
 select 'd0000000-0000-4000-8000-000000000002', ana, 'responsable' from demo_cuentas;
+
+-- Temporada pasada de Lucía y Ana, ya archivada: solo lectura.
+insert into public.temporadas (id, nombre, nombre_equipo, sede, fecha_inicio, fecha_fin, descripcion)
+values ('d0000000-0000-4000-8000-000000000003', 'Liga de verano 2026', 'Squadra FS',
+        'Pabellón Municipal Norte', '2026-06-01', '2026-08-31', 'Liga de verano, ya terminada.');
+insert into public.miembros (temporada_id, usuario_id, cargo)
+select 'd0000000-0000-4000-8000-000000000003'::uuid, lucia, 'responsable' from demo_cuentas
+union all select 'd0000000-0000-4000-8000-000000000003', ana, 'capitan' from demo_cuentas;
+update public.temporadas set archivada_el = '2026-09-01 10:00+02'
+where id = 'd0000000-0000-4000-8000-000000000003';
 
 commit;

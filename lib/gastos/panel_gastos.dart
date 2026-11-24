@@ -205,7 +205,7 @@ class _PanelGastosState extends State<PanelGastos> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const TituloHoja(
-                    'Cuentas de la temporada',
+                    'Gastos de la temporada',
                     nota: 'Total registrado',
                   ),
                   Text(

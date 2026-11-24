@@ -32,12 +32,10 @@ void main() {
     final (:pista, :banquillo) = alinear([
       for (final x in plantilla) (x, carta),
     ]);
-    expect([for (final p in pista) p.$1.usuarioId], [
-      'portera',
-      'ala1',
-      'ala2',
-      'pivot',
-    ]);
+    expect(
+      [for (final p in pista) p.$1.usuarioId],
+      ['portera', 'ala1', 'ala2', 'pivot'],
+    );
     expect([for (final b in banquillo) b.$1.usuarioId], ['ala3', 'libre']);
     // Las dos alas no se pisan.
     expect(pista[1].$3, isNot(pista[2].$3));

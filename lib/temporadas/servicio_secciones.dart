@@ -19,7 +19,7 @@ enum SeccionTemporada {
     Icons.folder_open_outlined,
     'Aún no hay documentos disponibles.',
   ),
-  miembros('Miembros', Icons.groups_outlined, 'No hay miembros visibles.');
+  miembros('Plantilla', Icons.groups_outlined, 'No hay miembros visibles.');
 
   const SeccionTemporada(this.etiqueta, this.icono, this.vacio);
   final String etiqueta;

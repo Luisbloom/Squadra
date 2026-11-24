@@ -372,7 +372,7 @@ class _PanelDocumentosState extends State<PanelDocumentos> {
           runSpacing: 12,
           children: [
             const TituloHoja(
-              'Fundas de la carpeta',
+              'Documentos del equipo',
               nota: 'PDF, JPEG o PNG de hasta 10 MB',
             ),
             if (widget.temporada.puedeEscribir)

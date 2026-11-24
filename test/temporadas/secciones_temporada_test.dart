@@ -49,7 +49,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Alquiler de pista'), findsOneWidget);
       expect(find.text('Partido anterior'), findsNothing);
-      await tester.tap(find.text('Miembros'));
+      await tester.tap(find.text('Plantilla'));
       await tester.pump();
       final respuestaAnterior = servicio.pendientes.last;
       await tester.pumpWidget(pagina('sur'));
@@ -87,7 +87,7 @@ void main() {
           ),
         ),
       );
-      await tester.tap(find.text('Miembros'));
+      await tester.tap(find.text('Plantilla'));
       await tester.pump();
       servicio.pendientes.last.complete(
         List.generate(
