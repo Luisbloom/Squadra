@@ -37,9 +37,10 @@ List<(MiembroEquipo, DatosCarta)> porOrdenDeAlta(
     ..sort((a, b) => orden[a.$1.usuarioId]!.compareTo(orden[b.$1.usuarioId]!));
 }
 
-/// Reparte la plantilla entre la pista y el banquillo: un miembro por hueco
-/// de su posición; quien no tiene posición o no cabe, al banquillo.
-/// [libres] son los puestos de la pista que nadie ocupa, para dibujarlos vacíos.
+/// Reparte la plantilla entre la pista y el banquillo según el puesto guardado
+/// de cada uno (la alineación); sin puesto, o si no cabe, al banquillo. El
+/// cuerpo técnico nunca sale a la pista. [libres] son los puestos que nadie
+/// ocupa, para dibujarlos vacíos.
 ({
   List<(MiembroEquipo, DatosCarta, Offset)> pista,
   List<(MiembroEquipo, DatosCarta)> banquillo,
@@ -52,7 +53,7 @@ alinear(List<(MiembroEquipo, DatosCarta)> cartas) {
   final pista = <(MiembroEquipo, DatosCarta, Offset)>[];
   final banquillo = <(MiembroEquipo, DatosCarta)>[];
   for (final (m, carta) in cartas) {
-    final hueco = libres[m.posicion];
+    final hueco = m.cargo == 'entrenador' ? null : libres[m.puesto];
     if (hueco != null && hueco.isNotEmpty) {
       pista.add((m, carta, hueco.removeAt(0)));
     } else {
@@ -77,6 +78,8 @@ class PistaPlantilla extends StatelessWidget {
     required this.puedeEditar,
     required this.alPulsar,
     this.libres = const [],
+    this.alPulsarHueco,
+    this.alSoltar,
   });
 
   final List<(MiembroEquipo, DatosCarta, Offset)> pista;
@@ -85,8 +88,16 @@ class PistaPlantilla extends StatelessWidget {
   final List<(String, Offset)> libres;
   final bool Function(MiembroEquipo) puedeEditar;
 
-  /// Abre la ficha del miembro.
+  /// Abre las opciones del miembro (cambios, ficha).
   final ValueChanged<MiembroEquipo> alPulsar;
+
+  /// Elegir quién ocupa un puesto libre. `null` si no se puede cambiar.
+  final ValueChanged<String>? alPulsarHueco;
+
+  /// Una carta arrastrada cae en [puesto], sobre [sobre] si estaba ocupado.
+  /// `null` si no se puede cambiar la alineación (y entonces no se arrastra).
+  final void Function(MiembroEquipo entra, String puesto, MiembroEquipo? sobre)?
+  alSoltar;
 
   @override
   Widget build(BuildContext context) => LayoutBuilder(
@@ -123,17 +134,28 @@ class PistaPlantilla extends StatelessWidget {
                       child: HuecoVacio(
                         abreviatura: abreviaturaPosicion(posicion, 'jugador'),
                         ancho: carta,
+                        alPulsar: alPulsarHueco == null
+                            ? null
+                            : () => alPulsarHueco!(posicion),
+                        alRecibir: alSoltar == null
+                            ? null
+                            : (entra) => alSoltar!(entra, posicion, null),
                       ),
                     ),
                   for (final (m, datos, sitio) in pista)
                     Positioned(
                       left: _margenPista + sitio.dx * libreX,
                       top: _margenPista + sitio.dy * libreY,
-                      child: CartaPulsable(
+                      child: CartaArrastrable(
+                        miembro: m,
                         datos: datos,
                         ancho: carta,
-                        etiqueta: m.nombre,
                         alPulsar: puedeEditar(m) ? () => alPulsar(m) : null,
+                        arrastrable: alSoltar != null,
+                        alRecibir: alSoltar == null || m.puesto == null
+                            ? null
+                            : (entra) => alSoltar!(entra, m.puesto!, m),
+                        aviso: fueraDePosicion(m),
                       ),
                     ),
                 ],
@@ -148,12 +170,54 @@ class PistaPlantilla extends StatelessWidget {
 
 /// Un puesto sin jugador, del tamaño de una carta: su posición y «Libre».
 class HuecoVacio extends StatelessWidget {
-  const HuecoVacio({super.key, required this.abreviatura, required this.ancho});
+  const HuecoVacio({
+    super.key,
+    required this.abreviatura,
+    required this.ancho,
+    this.alPulsar,
+    this.alRecibir,
+  });
   final String abreviatura;
   final double ancho;
 
+  /// Elegir quién lo ocupa.
+  final VoidCallback? alPulsar;
+
+  /// Una carta soltada encima.
+  final ValueChanged<MiembroEquipo>? alRecibir;
+
   @override
-  Widget build(BuildContext context) => Semantics(
+  Widget build(BuildContext context) {
+    Widget hueco = _dibujo();
+    if (alPulsar case final pulsar?) {
+      hueco = Tooltip(
+        message: 'Elegir quién juega de $abreviatura',
+        child: Semantics(
+          button: true,
+          child: MouseRegion(
+            cursor: SystemMouseCursors.click,
+            child: GestureDetector(onTap: pulsar, child: hueco),
+          ),
+        ),
+      );
+    }
+    if (alRecibir case final recibir?) {
+      // Copia fija: el builder no puede leer `hueco`, que pasa a ser el propio
+      // DragTarget y lo metería dentro de sí mismo sin fin.
+      final dentro = hueco;
+      hueco = DragTarget<MiembroEquipo>(
+        onAcceptWithDetails: (d) => recibir(d.data),
+        builder: (_, candidatos, _) => _Resaltado(
+          activo: candidatos.isNotEmpty,
+          ancho: ancho,
+          child: dentro,
+        ),
+      );
+    }
+    return hueco;
+  }
+
+  Widget _dibujo() => Semantics(
     label: 'Puesto libre: $abreviatura',
     excludeSemantics: true,
     child: Container(
@@ -195,6 +259,140 @@ class HuecoVacio extends StatelessWidget {
   );
 }
 
+/// Brillo dorado alrededor de una carta o hueco mientras se le acerca otra.
+class _Resaltado extends StatelessWidget {
+  const _Resaltado({
+    required this.activo,
+    required this.ancho,
+    required this.child,
+  });
+  final bool activo;
+  final double ancho;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedContainer(
+    duration: const Duration(milliseconds: 120),
+    decoration: BoxDecoration(
+      borderRadius: BorderRadius.circular(ancho * .12),
+      boxShadow: activo
+          ? const [BoxShadow(color: Color(0xCCE8C25A), blurRadius: 14)]
+          : const [],
+    ),
+    child: AnimatedScale(
+      scale: activo ? 1.06 : 1,
+      duration: const Duration(milliseconds: 120),
+      child: child,
+    ),
+  );
+}
+
+/// «Juega de CIE» si su puesto en la pista no es su posición natural.
+String? fueraDePosicion(MiembroEquipo m) =>
+    m.puesto != null && m.posicion != null && m.puesto != m.posicion
+    ? 'Juega de ${abreviaturaPosicion(m.puesto, 'jugador')}'
+    : null;
+
+/// Carta de la plantilla que se puede pulsar, arrastrar (para hacer un cambio)
+/// y recibir otra carta encima.
+class CartaArrastrable extends StatelessWidget {
+  const CartaArrastrable({
+    super.key,
+    required this.miembro,
+    required this.datos,
+    required this.ancho,
+    this.alPulsar,
+    this.arrastrable = false,
+    this.alRecibir,
+    this.aviso,
+  });
+
+  final MiembroEquipo miembro;
+  final DatosCarta datos;
+  final double ancho;
+  final VoidCallback? alPulsar;
+  final bool arrastrable;
+  final ValueChanged<MiembroEquipo>? alRecibir;
+
+  /// Una nota sobre la carta, como «Juega de CIE».
+  final String? aviso;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget carta = CartaPulsable(
+      datos: datos,
+      ancho: ancho,
+      etiqueta: miembro.nombre,
+      mensaje: 'Opciones de ${miembro.nombre}',
+      alPulsar: alPulsar,
+    );
+    if (aviso case final nota?) {
+      carta = Stack(
+        children: [
+          carta,
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: ancho * .06,
+            child: Center(
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: const Color(0xE6E8743B),
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  nota,
+                  style: TextStyle(
+                    fontSize: max(9, ancho * .09),
+                    fontWeight: FontWeight.w800,
+                    color: TemaSquadra.sobreSeccion,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      );
+    }
+    if (arrastrable) {
+      final arrastre = Material(
+        color: Colors.transparent,
+        child: CartaJugador(datos, ancho: ancho),
+      );
+      final fantasma = Opacity(opacity: .3, child: carta);
+      // Con ratón se arrastra directamente; en pantallas táctiles, tras una
+      // pulsación larga, para no confundirlo con desplazar la página.
+      carta = MediaQuery.sizeOf(context).width >= anchoAmplio
+          ? Draggable<MiembroEquipo>(
+              data: miembro,
+              feedback: arrastre,
+              childWhenDragging: fantasma,
+              child: carta,
+            )
+          : LongPressDraggable<MiembroEquipo>(
+              data: miembro,
+              feedback: arrastre,
+              childWhenDragging: fantasma,
+              child: carta,
+            );
+    }
+    if (alRecibir case final recibir?) {
+      final dentro = carta;
+      carta = DragTarget<MiembroEquipo>(
+        onWillAcceptWithDetails: (d) => d.data.usuarioId != miembro.usuarioId,
+        onAcceptWithDetails: (d) => recibir(d.data),
+        builder: (_, candidatos, _) => _Resaltado(
+          activo: candidatos.isNotEmpty,
+          ancho: ancho,
+          child: dentro,
+        ),
+      );
+    }
+    return carta;
+  }
+}
+
 /// Una carta que abre la ficha del miembro al pulsarla.
 class CartaPulsable extends StatelessWidget {
   const CartaPulsable({
@@ -203,6 +401,7 @@ class CartaPulsable extends StatelessWidget {
     required this.ancho,
     required this.etiqueta,
     this.alPulsar,
+    this.mensaje,
   });
 
   final DatosCarta datos;
@@ -210,12 +409,15 @@ class CartaPulsable extends StatelessWidget {
   final String etiqueta;
   final VoidCallback? alPulsar;
 
+  /// Texto de ayuda al pasar el ratón; por defecto, cambiar la ficha.
+  final String? mensaje;
+
   @override
   Widget build(BuildContext context) {
     final carta = CartaJugador(datos, ancho: ancho);
     if (alPulsar == null) return carta;
     return Tooltip(
-      message: 'Cambiar posición y dorsal de $etiqueta',
+      message: mensaje ?? 'Cambiar posición y dorsal de $etiqueta',
       child: Semantics(
         button: true,
         child: MouseRegion(

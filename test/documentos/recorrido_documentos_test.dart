@@ -19,6 +19,7 @@ const List<MiembroEquipo> _miembros = [
     cargo: 'responsable',
     posicion: null,
     dorsal: null,
+    puesto: null,
   ),
   (
     usuarioId: 'ana',
@@ -26,6 +27,7 @@ const List<MiembroEquipo> _miembros = [
     cargo: 'capitan',
     posicion: null,
     dorsal: null,
+    puesto: null,
   ),
   (
     usuarioId: 'marcos',
@@ -33,6 +35,7 @@ const List<MiembroEquipo> _miembros = [
     cargo: 'jugador',
     posicion: null,
     dorsal: null,
+    puesto: null,
   ),
 ];
 

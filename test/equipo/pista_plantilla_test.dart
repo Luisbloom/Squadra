@@ -12,6 +12,7 @@ void main() {
       cargo: 'jugador',
       posicion: posicion,
       dorsal: null,
+      puesto: posicion,
     );
     const carta = DatosCarta(
       nombre: 'x',
@@ -54,6 +55,7 @@ void main() {
           cargo: 'jugador',
           posicion: posicion,
           dorsal: null,
+          puesto: posicion,
         );
         const carta = DatosCarta(
           nombre: 'x',
@@ -122,6 +124,7 @@ void main() {
       cargo: 'jugador',
       posicion: 'portero',
       dorsal: null,
+      puesto: 'portero',
     );
     DatosCarta carta(int saldo) => DatosCarta(
       nombre: 'x',

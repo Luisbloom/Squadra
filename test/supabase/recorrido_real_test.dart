@@ -177,6 +177,61 @@ void main() {
       expect(fichas[idAna], ('pivot', 10));
       expect(fichas[idMarcos], ('ala', 11));
 
+      // Alineación: solo responsable y editores; un puesto ocupado se rechaza
+      // y un cambio con el banquillo deja a cada uno en su sitio.
+      Future<Map<String, String?>> puestos() async => {
+        for (final m in await equipoLucia.miembros(idLucia, temporada))
+          m.usuarioId: m.puesto,
+      };
+      await equipoLucia.cambiarAlineacion(idLucia, temporada, idAna, 'pivot');
+      await expectLater(
+        equipoMarcos.cambiarAlineacion(idMarcos, temporada, idMarcos, 'ala'),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        equipoLucia.cambiarAlineacion(idLucia, temporada, idMarcos, 'pivot'),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'Ese puesto ya está ocupado.',
+          ),
+        ),
+      );
+      await equipoLucia.cambiarAlineacion(
+        idLucia,
+        temporada,
+        idMarcos,
+        'pivot',
+        por: idAna,
+      );
+      expect((await puestos())[idMarcos], 'pivot');
+      expect((await puestos())[idAna], isNull);
+      // Al banquillo y «Completar alineación» coloca a cada uno en lo suyo.
+      await equipoLucia.cambiarAlineacion(idLucia, temporada, idMarcos, null);
+      expect(await equipoLucia.completarAlineacion(idLucia, temporada), 2);
+      expect((await puestos())[idAna], 'pivot');
+      expect((await puestos())[idMarcos], 'ala');
+      // El cuerpo técnico no sale a la pista.
+      await equipoLucia.cambiarAlineacion(idLucia, temporada, idMarcos, null);
+      await equipoLucia.cambiarCargo(
+        idLucia,
+        temporada,
+        idMarcos,
+        'entrenador',
+      );
+      await expectLater(
+        equipoLucia.cambiarAlineacion(idLucia, temporada, idMarcos, 'ala'),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'El cuerpo técnico no juega en la pista.',
+          ),
+        ),
+      );
+      await equipoLucia.cambiarCargo(idLucia, temporada, idMarcos, 'jugador');
+
       // Lucía vigila la agenda mientras Ana crea y cambia el pabellón.
       final eventos = StreamIterator(
         AgendaSupabase(cliente: lucia).vigilar(idLucia, temporada),

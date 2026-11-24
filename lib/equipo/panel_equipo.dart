@@ -38,27 +38,29 @@ class PanelEquipo extends StatefulWidget {
 
 class _PanelEquipoState extends State<PanelEquipo> {
   late final _servicio = widget.servicio ?? EquipoSupabase();
-  late final _miembros = _leer(
-    () => _servicio.miembros(widget.usuarioId, widget.temporada.id),
-  );
+  late Future<List<MiembroEquipo>> _miembros = _leerMiembros();
+  Future<List<MiembroEquipo>> _leerMiembros() =>
+      _leer(() => _servicio.miembros(widget.usuarioId, widget.temporada.id));
   late final _invitaciones = _leer(
     () => _servicio.invitaciones(widget.usuarioId, widget.temporada.id),
   );
 
   /// Las cartas de la plantilla. Si no se pueden leer los gastos, las cartas
   /// salen igual, con los saldos a cero.
-  late final _cartas = _miembros.then((miembros) async {
-    List<Gasto> gastos;
-    try {
-      gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
-        widget.usuarioId,
-        widget.temporada.id,
-      );
-    } catch (_) {
-      gastos = const [];
-    }
-    return porOrdenDeAlta(cartasDelEquipo(gastos, miembros), miembros);
-  });
+  late Future<List<(MiembroEquipo, DatosCarta)>> _cartas = _leerCartas();
+  Future<List<(MiembroEquipo, DatosCarta)>> _leerCartas() =>
+      _miembros.then((miembros) async {
+        List<Gasto> gastos;
+        try {
+          gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+            widget.usuarioId,
+            widget.temporada.id,
+          );
+        } catch (_) {
+          gastos = const [];
+        }
+        return porOrdenDeAlta(cartasDelEquipo(gastos, miembros), miembros);
+      });
   bool _gestionando = false;
   bool get _permiteCambios =>
       widget.temporada.esResponsable && !widget.temporada.archivada;
@@ -242,6 +244,263 @@ class _PanelEquipoState extends State<PanelEquipo> {
     );
   }
 
+  /// Responsable, capitán y entrenador cambian la alineación mientras la
+  /// temporada no esté archivada.
+  bool get _alineable => widget.temporada.puedeEscribir;
+  String? _avisoAlineacion;
+
+  /// Vuelve a leer solo la plantilla: un cambio de alineación no afecta a las
+  /// demás secciones, así que no hace falta recargar la ficha.
+  void _releerPlantilla() => setState(() {
+    _miembros = _leerMiembros();
+    _cartas = _leerCartas();
+  });
+
+  Future<void> _alinear(Future<void> Function() cambio, String hecho) async {
+    if (_gestionando) return;
+    setState(() {
+      _gestionando = true;
+      _avisoAlineacion = null;
+    });
+    try {
+      await cambio();
+      if (!mounted) return;
+      setState(() => _avisoAlineacion = hecho);
+      _releerPlantilla();
+    } catch (causa) {
+      if (!mounted) return;
+      final error = interpretarErrorEquipo(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+        return;
+      }
+      setState(() => _avisoAlineacion = error.mensaje);
+      // Otro cambio pudo llegar antes: se vuelve a leer lo que hay.
+      if (error is TemporadaSoloLectura) {
+        widget.alActualizar();
+      } else {
+        _releerPlantilla();
+      }
+    } finally {
+      if (mounted) setState(() => _gestionando = false);
+    }
+  }
+
+  Future<void> _cambiar(
+    MiembroEquipo jugador,
+    String? puesto, {
+    MiembroEquipo? por,
+  }) {
+    final nombrePuesto = abreviaturaPosicion(puesto, 'jugador');
+    return _alinear(
+      () => _servicio.cambiarAlineacion(
+        widget.usuarioId,
+        widget.temporada.id,
+        jugador.usuarioId,
+        puesto,
+        por: por?.usuarioId,
+      ),
+      puesto == null
+          ? '${jugador.nombre}, al banquillo.'
+          : por == null
+          ? '${jugador.nombre} juega de $nombrePuesto.'
+          : jugador.puesto == null
+          ? 'Cambio: entra ${jugador.nombre} por ${por.nombre}.'
+          : '${jugador.nombre} y ${por.nombre} se cambian el puesto.',
+    );
+  }
+
+  void _soltar(MiembroEquipo entra, String puesto, MiembroEquipo? sobre) =>
+      _cambiar(entra, puesto, por: sobre);
+
+  Future<void> _completar() => _alinear(() async {
+    final puestos = await _servicio.completarAlineacion(
+      widget.usuarioId,
+      widget.temporada.id,
+    );
+    if (puestos == 0) {
+      throw const ErrorCuenta('No hay suplentes para esos puestos.');
+    }
+  }, 'Alineación completada con los suplentes de cada posición.');
+
+  /// Los de [puesto] primero: son los cambios naturales.
+  List<MiembroEquipo> _porAfinidad(List<MiembroEquipo> lista, String? puesto) =>
+      [...lista]..sort(
+        (a, b) => (a.posicion == puesto ? 0 : 1).compareTo(
+          b.posicion == puesto ? 0 : 1,
+        ),
+      );
+
+  String _detalle(MiembroEquipo m) => [
+    if (m.posicion != null) abreviaturaPosicion(m.posicion, m.cargo),
+    if (m.dorsal != null) 'dorsal ${m.dorsal}',
+  ].join(' · ');
+
+  Future<void> _hoja(String titulo, String? nota, List<Widget> opciones) =>
+      showModalBottomSheet<void>(
+        context: context,
+        useRootNavigator: false,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (hoja) => SafeArea(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(
+              maxHeight: MediaQuery.sizeOf(hoja).height * .8,
+            ),
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TituloHoja(titulo, nota: nota, tamano: 26),
+                  const SizedBox(height: 8),
+                  ...opciones,
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+
+  Widget _opcion(
+    IconData icono,
+    String texto,
+    String? detalle,
+    VoidCallback accion,
+  ) => Builder(
+    builder: (contexto) => ListTile(
+      leading: Icon(icono),
+      title: Text(texto),
+      subtitle: detalle == null || detalle.isEmpty ? null : Text(detalle),
+      onTap: () {
+        Navigator.pop(contexto);
+        accion();
+      },
+    ),
+  );
+
+  Widget _seccionHoja(String texto) => Padding(
+    padding: const EdgeInsets.only(top: 12, bottom: 2),
+    child: Text(
+      texto.toUpperCase(),
+      style: const TextStyle(
+        fontSize: 12,
+        fontWeight: FontWeight.w700,
+        letterSpacing: .6,
+        color: TemaSquadra.tenue,
+      ),
+    ),
+  );
+
+  void _opciones(
+    MiembroEquipo m,
+    ({
+      List<MiembroEquipo> titulares,
+      List<MiembroEquipo> suplentes,
+      List<String> libres,
+    })
+    datos,
+  ) {
+    final enPista = m.puesto != null;
+    final tecnico = m.cargo == 'entrenador';
+    _hoja(
+      m.nombre,
+      tecnico
+          ? 'Cuerpo técnico'
+          : enPista
+          ? 'Titular de ${abreviaturaPosicion(m.puesto, 'jugador')}'
+                '${fueraDePosicion(m) != null ? ' (fuera de su posición)' : ''}'
+          : 'En el banquillo',
+      [
+        if (enPista) ...[
+          _seccionHoja('Cambiar por'),
+          if (datos.suplentes.isEmpty)
+            const Padding(
+              padding: EdgeInsets.symmetric(vertical: 8),
+              child: Text('No hay suplentes en el banquillo.'),
+            ),
+          for (final s in _porAfinidad(datos.suplentes, m.puesto))
+            _opcion(
+              Icons.swap_vert,
+              'Entra ${s.nombre}',
+              _detalle(s),
+              () => _cambiar(s, m.puesto, por: m),
+            ),
+          _seccionHoja('Otras acciones'),
+          _opcion(
+            Icons.event_seat_outlined,
+            'Mandar al banquillo',
+            null,
+            () => _cambiar(m, null),
+          ),
+        ] else if (!tecnico) ...[
+          _seccionHoja('Sacar a la pista'),
+          for (final puesto in datos.libres.toSet())
+            _opcion(
+              Icons.add_circle_outline,
+              'Puesto libre de ${abreviaturaPosicion(puesto, 'jugador')}',
+              null,
+              () => _cambiar(m, puesto),
+            ),
+          for (final t in datos.titulares.where(
+            (t) => t.posicion == m.posicion || t.puesto == m.posicion,
+          ))
+            _opcion(
+              Icons.swap_vert,
+              'En lugar de ${t.nombre}',
+              'Juega de ${abreviaturaPosicion(t.puesto, 'jugador')}',
+              () => _cambiar(m, t.puesto, por: t),
+            ),
+          for (final t in datos.titulares.where(
+            (t) => t.posicion != m.posicion && t.puesto != m.posicion,
+          ))
+            _opcion(
+              Icons.swap_vert,
+              'En lugar de ${t.nombre}',
+              'Juega de ${abreviaturaPosicion(t.puesto, 'jugador')}',
+              () => _cambiar(m, t.puesto, por: t),
+            ),
+        ],
+        if (_puedeEditarFicha(m)) ...[
+          _seccionHoja('Ficha'),
+          _opcion(
+            Icons.badge_outlined,
+            'Editar posición y dorsal',
+            _detalle(m),
+            () => _editarFicha(m),
+          ),
+        ],
+      ],
+    );
+  }
+
+  void _elegirParaHueco(
+    String puesto,
+    ({
+      List<MiembroEquipo> titulares,
+      List<MiembroEquipo> suplentes,
+      List<String> libres,
+    })
+    datos,
+  ) => _hoja(
+    'Puesto de ${abreviaturaPosicion(puesto, 'jugador')}',
+    'Elige quién sale a la pista',
+    [
+      if (datos.suplentes.isEmpty)
+        const Padding(
+          padding: EdgeInsets.symmetric(vertical: 8),
+          child: Text('No hay suplentes en el banquillo.'),
+        ),
+      for (final s in _porAfinidad(datos.suplentes, puesto))
+        _opcion(
+          Icons.add_circle_outline,
+          s.nombre,
+          _detalle(s),
+          () => _cambiar(s, puesto),
+        ),
+    ],
+  );
+
   bool _puedeEditarFicha(MiembroEquipo miembro) =>
       !widget.temporada.archivada &&
       (widget.temporada.esResponsable || miembro.usuarioId == widget.usuarioId);
@@ -285,8 +544,8 @@ class _PanelEquipoState extends State<PanelEquipo> {
           'Plantilla',
           nota: widget.temporada.archivada
               ? 'El quinteto en la pista.'
-              : widget.temporada.esResponsable
-              ? 'Toca una carta para cambiar su posición y su dorsal.'
+              : _alineable
+              ? 'Toca una carta para hacer un cambio o arrástrala sobre otra.'
               : 'Toca tu carta para cambiar tu posición y tu dorsal.',
         ),
         Wrap(
@@ -327,49 +586,76 @@ class _PanelEquipoState extends State<PanelEquipo> {
         ];
         final jugadores = pista.length + suplentes.length;
         const plazasBanquillo = maximoEnActa - jugadoresEnPista;
-        Widget carta((MiembroEquipo, DatosCarta) c, double ancho) =>
-            CartaPulsable(
+        final alineable = _alineable;
+        // Quien puede cambiar la alineación abre las opciones de cualquier
+        // carta; los demás, solo la ficha que pueden editar.
+        bool pulsable(MiembroEquipo m) => alineable || _puedeEditarFicha(m);
+        final datosAlineacion = (
+          titulares: [for (final p in pista) p.$1],
+          suplentes: [for (final s in suplentes) s.$1],
+          libres: [for (final l in libres) l.$1],
+        );
+        void abrir(MiembroEquipo m) =>
+            alineable ? _opciones(m, datosAlineacion) : _editarFicha(m);
+        Widget cartaBanquillo((MiembroEquipo, DatosCarta) c, double ancho) =>
+            CartaArrastrable(
+              miembro: c.$1,
               datos: c.$2,
               ancho: ancho,
-              etiqueta: c.$1.nombre,
-              alPulsar: _puedeEditarFicha(c.$1)
-                  ? () => _editarFicha(c.$1)
-                  : null,
+              alPulsar: pulsable(c.$1) ? () => abrir(c.$1) : null,
+              arrastrable: alineable && c.$1.cargo != 'entrenador',
             );
-        Widget banco(double ancho) => Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 10,
-          children: [
-            TituloHoja(
-              'Banquillo',
-              nota: '${suplentes.length} de $plazasBanquillo suplentes',
-              tamano: 22,
+        final completable =
+            alineable &&
+            libres.any((l) => suplentes.any((s) => s.$1.posicion == l.$1));
+        // Soltar una carta de la pista en el banquillo la manda al banquillo.
+        Widget banco(double ancho) => DragTarget<MiembroEquipo>(
+          onWillAcceptWithDetails: (d) => alineable && d.data.puesto != null,
+          onAcceptWithDetails: (d) => _alinear(
+            () => _servicio.cambiarAlineacion(
+              widget.usuarioId,
+              widget.temporada.id,
+              d.data.usuarioId,
+              null,
             ),
-            Wrap(
+            '${d.data.nombre}, al banquillo.',
+          ),
+          builder: (context, candidatos, _) => AnimatedContainer(
+            duration: const Duration(milliseconds: 120),
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: candidatos.isNotEmpty
+                    ? TemaSquadra.acento
+                    : Colors.transparent,
+                width: 2,
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               spacing: 10,
-              runSpacing: 10,
               children: [
-                for (final s in suplentes) carta(s, ancho),
-                for (var i = suplentes.length; i < plazasBanquillo; i++)
-                  HuecoVacio(abreviatura: 'SUP', ancho: ancho),
+                TituloHoja(
+                  'Banquillo',
+                  nota: alineable
+                      ? '${suplentes.length} de $plazasBanquillo suplentes · '
+                            'arrastra una carta a la pista para hacer un cambio'
+                      : '${suplentes.length} de $plazasBanquillo suplentes',
+                  tamano: 22,
+                ),
+                Wrap(
+                  spacing: 10,
+                  runSpacing: 10,
+                  children: [
+                    for (final s in suplentes) cartaBanquillo(s, ancho),
+                    for (var i = suplentes.length; i < plazasBanquillo; i++)
+                      HuecoVacio(abreviatura: 'SUP', ancho: ancho),
+                  ],
+                ),
               ],
             ),
-            if (tecnicos.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              const TituloHoja('Cuerpo técnico', tamano: 22),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [for (final t in tecnicos) carta(t, ancho)],
-              ),
-            ],
-          ],
-        );
-        final campo = PistaPlantilla(
-          pista: pista,
-          libres: libres,
-          puedeEditar: _puedeEditarFicha,
-          alPulsar: _editarFicha,
+          ),
         );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -391,25 +677,35 @@ class _PanelEquipoState extends State<PanelEquipo> {
                             '$plazasBanquillo suplentes.',
                   style: const TextStyle(color: TemaSquadra.tenue),
                 ),
+                if (completable)
+                  OutlinedButton.icon(
+                    onPressed: _gestionando ? null : _completar,
+                    icon: const Icon(Icons.auto_fix_high_outlined),
+                    label: const Text('Completar alineación'),
+                  ),
               ],
             ),
-            // Con sitio, el banquillo va junto a la pista y se ve todo a la vez.
-            LayoutBuilder(
-              builder: (context, limites) => limites.maxWidth >= 600
-                  ? Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 18,
-                      children: [
-                        Flexible(flex: 3, child: campo),
-                        Expanded(flex: 2, child: banco(68)),
-                      ],
-                    )
-                  : Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      spacing: 14,
-                      children: [campo, banco(76)],
-                    ),
+            if (_avisoAlineacion case final aviso?)
+              Semantics(liveRegion: true, child: Text(aviso)),
+            PistaPlantilla(
+              pista: pista,
+              libres: libres,
+              puedeEditar: pulsable,
+              alPulsar: abrir,
+              alPulsarHueco: alineable
+                  ? (puesto) => _elegirParaHueco(puesto, datosAlineacion)
+                  : null,
+              alSoltar: alineable ? _soltar : null,
             ),
+            banco(76),
+            if (tecnicos.isNotEmpty) ...[
+              const TituloHoja('Cuerpo técnico', tamano: 22),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [for (final t in tecnicos) cartaBanquillo(t, 76)],
+              ),
+            ],
           ],
         );
       },

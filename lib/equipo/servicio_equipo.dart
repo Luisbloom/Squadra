@@ -15,6 +15,9 @@ typedef MiembroEquipo = ({
   /// portero, cierre, ala o pivot; `null` si aún no la ha elegido.
   String? posicion,
   int? dorsal,
+
+  /// Puesto en el que juega ahora en la pista; `null` si está en el banquillo.
+  String? puesto,
 });
 typedef InvitacionEquipo = ({
   String id,
@@ -49,6 +52,19 @@ abstract interface class ServicioEquipo {
     String? posicion,
     int? dorsal,
   });
+
+  /// Pone a [jugador] en [puesto] (`null` = al banquillo). Con [por], [por]
+  /// deja ese puesto y pasa al sitio que tenía [jugador]: un cambio.
+  Future<void> cambiarAlineacion(
+    String cuenta,
+    String temporada,
+    String jugador,
+    String? puesto, {
+    String? por,
+  });
+
+  /// Rellena los puestos libres con suplentes de esa posición. Devuelve cuántos.
+  Future<int> completarAlineacion(String cuenta, String temporada);
 }
 
 final _formatoCodigo = RegExp(
@@ -92,7 +108,8 @@ class EquipoSupabase implements ServicioEquipo {
       _cliente
           .from('miembros')
           .select(
-            'usuario_id,cargo,posicion,dorsal,perfiles!inner(nombre_visible)',
+            'usuario_id,cargo,posicion,dorsal,puesto,'
+            'perfiles!inner(nombre_visible)',
           )
           .eq('temporada_id', temporada)
           .order('incorporado_el', ascending: true)
@@ -106,6 +123,7 @@ class EquipoSupabase implements ServicioEquipo {
           cargo: fila['cargo'] as String,
           posicion: fila['posicion'] as String?,
           dorsal: fila['dorsal'] as int?,
+          puesto: fila['puesto'] as String?,
         ),
     ];
   }
@@ -200,6 +218,24 @@ class EquipoSupabase implements ServicioEquipo {
     'p_posicion': posicion,
     'p_dorsal': dorsal,
   });
+
+  @override
+  Future<void> cambiarAlineacion(
+    String cuenta,
+    String temporada,
+    String jugador,
+    String? puesto, {
+    String? por,
+  }) => _rpc<void>(cuenta, 'cambiar_alineacion', {
+    'p_temporada': temporada,
+    'p_jugador': jugador,
+    'p_puesto': puesto,
+    'p_por': por,
+  });
+
+  @override
+  Future<int> completarAlineacion(String cuenta, String temporada) =>
+      _rpc<int>(cuenta, 'completar_alineacion', {'p_temporada': temporada});
 }
 
 ErrorCuenta interpretarErrorEquipo(Object causa) {
@@ -219,6 +255,9 @@ ErrorCuenta interpretarErrorEquipo(Object causa) {
         'Elige portero, cierre, ala o pívot.',
         'El dorsal va del 1 al 99.',
         'Ese dorsal ya lo lleva otro miembro.',
+        'El cuerpo técnico no juega en la pista.',
+        'Ese jugador ya no está en ese puesto.',
+        'Ese puesto ya está ocupado.',
       }.contains(causa.message)) {
     return ErrorCuenta(causa.message);
   }

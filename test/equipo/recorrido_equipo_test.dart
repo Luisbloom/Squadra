@@ -91,6 +91,7 @@ class _Club extends Fake
           cargo: miembro.value,
           posicion: null,
           dorsal: null,
+          puesto: null,
         ),
     ];
   }

@@ -120,6 +120,7 @@ void main() {
         cargo: 'capitan',
         posicion: null,
         dorsal: null,
+        puesto: null,
       ));
       await iniciar('hugo');
       final invitacion = (await equipo.invitaciones('hugo', 'liga')).single;

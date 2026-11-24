@@ -54,6 +54,7 @@ class _Equipo implements ServicioEquipo {
           cargo: 'responsable',
           posicion: null,
           dorsal: null,
+          puesto: null,
         ),
         (
           usuarioId: 'ana',
@@ -61,6 +62,7 @@ class _Equipo implements ServicioEquipo {
           cargo: 'capitan',
           posicion: null,
           dorsal: null,
+          puesto: null,
         ),
         (
           usuarioId: 'marcos',
@@ -68,6 +70,7 @@ class _Equipo implements ServicioEquipo {
           cargo: 'jugador',
           posicion: null,
           dorsal: null,
+          puesto: null,
         ),
       ];
   @override

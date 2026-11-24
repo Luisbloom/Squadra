@@ -38,6 +38,7 @@ class _EquipoLectura implements ServicioEquipo {
           cargo: 'jugador',
           posicion: null,
           dorsal: null,
+          puesto: null,
         ),
       ];
   @override
