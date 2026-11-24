@@ -26,11 +26,24 @@ const maximoEnActa = 14;
 /// Margen de las líneas de la pista.
 const _margenPista = 10.0;
 
+/// Las cartas en el orden en que cada uno entró en el equipo ([miembros] ya
+/// viene así): la titularidad no depende del saldo.
+List<(MiembroEquipo, DatosCarta)> porOrdenDeAlta(
+  List<(MiembroEquipo, DatosCarta)> cartas,
+  List<MiembroEquipo> miembros,
+) {
+  final orden = {for (final (i, m) in miembros.indexed) m.usuarioId: i};
+  return [...cartas]
+    ..sort((a, b) => orden[a.$1.usuarioId]!.compareTo(orden[b.$1.usuarioId]!));
+}
+
 /// Reparte la plantilla entre la pista y el banquillo: un miembro por hueco
 /// de su posición; quien no tiene posición o no cabe, al banquillo.
+/// [libres] son los puestos de la pista que nadie ocupa, para dibujarlos vacíos.
 ({
   List<(MiembroEquipo, DatosCarta, Offset)> pista,
   List<(MiembroEquipo, DatosCarta)> banquillo,
+  List<(String, Offset)> libres,
 })
 alinear(List<(MiembroEquipo, DatosCarta)> cartas) {
   final libres = {
@@ -46,7 +59,14 @@ alinear(List<(MiembroEquipo, DatosCarta)> cartas) {
       banquillo.add((m, carta));
     }
   }
-  return (pista: pista, banquillo: banquillo);
+  return (
+    pista: pista,
+    banquillo: banquillo,
+    libres: [
+      for (final e in libres.entries)
+        for (final sitio in e.value) (e.key, sitio),
+    ],
+  );
 }
 
 /// El quinteto colocado sobre una pista de fútbol sala.
@@ -56,9 +76,13 @@ class PistaPlantilla extends StatelessWidget {
     required this.pista,
     required this.puedeEditar,
     required this.alPulsar,
+    this.libres = const [],
   });
 
   final List<(MiembroEquipo, DatosCarta, Offset)> pista;
+
+  /// Puestos sin jugador: se ven como un hueco con su posición.
+  final List<(String, Offset)> libres;
   final bool Function(MiembroEquipo) puedeEditar;
 
   /// Abre la ficha del miembro.
@@ -92,6 +116,15 @@ class PistaPlantilla extends StatelessWidget {
               painter: const _Pista(),
               child: Stack(
                 children: [
+                  for (final (posicion, sitio) in libres)
+                    Positioned(
+                      left: _margenPista + sitio.dx * libreX,
+                      top: _margenPista + sitio.dy * libreY,
+                      child: HuecoVacio(
+                        abreviatura: abreviaturaPosicion(posicion, 'jugador'),
+                        ancho: carta,
+                      ),
+                    ),
                   for (final (m, datos, sitio) in pista)
                     Positioned(
                       left: _margenPista + sitio.dx * libreX,
@@ -110,6 +143,55 @@ class PistaPlantilla extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+/// Un puesto sin jugador, del tamaño de una carta: su posición y «Libre».
+class HuecoVacio extends StatelessWidget {
+  const HuecoVacio({super.key, required this.abreviatura, required this.ancho});
+  final String abreviatura;
+  final double ancho;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: 'Puesto libre: $abreviatura',
+    excludeSemantics: true,
+    child: Container(
+      width: ancho,
+      height: ancho * 212 / 150,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: const Color(0x1A8B6CF0),
+        borderRadius: BorderRadius.circular(ancho * .1),
+        border: Border.all(color: const Color(0x668B6CF0), width: 1.5),
+      ),
+      child: FittedBox(
+        fit: BoxFit.scaleDown,
+        child: Column(
+          children: [
+            Text(
+              abreviatura,
+              style: TextStyle(
+                fontFamily: TemaSquadra.marcador,
+                fontWeight: FontWeight.w600,
+                fontSize: ancho * .3,
+                height: 1,
+                color: TemaSquadra.colorPlantilla,
+              ),
+            ),
+            Text(
+              'LIBRE',
+              style: TextStyle(
+                fontSize: max(9, ancho * .11),
+                fontWeight: FontWeight.w700,
+                letterSpacing: .8,
+                color: TemaSquadra.tenue,
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
   );
 }
 

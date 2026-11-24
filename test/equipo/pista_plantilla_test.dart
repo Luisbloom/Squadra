@@ -30,7 +30,7 @@ void main() {
       m('libre', null),
       m('pivot', 'pivot'),
     ];
-    final (:pista, :banquillo) = alinear([
+    final (:pista, :banquillo, :libres) = alinear([
       for (final x in plantilla) (x, carta),
     ]);
     expect(
@@ -38,6 +38,8 @@ void main() {
       ['portera', 'ala1', 'ala2', 'pivot'],
     );
     expect([for (final b in banquillo) b.$1.usuarioId], ['ala3', 'libre']);
+    // El único puesto sin nadie se dibuja vacío.
+    expect([for (final l in libres) l.$1], ['cierre']);
     // Las dos alas no se pisan.
     expect(pista[1].$3, isNot(pista[2].$3));
   });
@@ -62,7 +64,7 @@ void main() {
           gastosPagados: 0,
           repartos: 0,
         );
-        final (:pista, banquillo: _) = alinear([
+        final (:pista, banquillo: _, libres: _) = alinear([
           for (final (id, posicion) in [
             ('portero', 'portero'),
             ('cierre', 'cierre'),
@@ -112,4 +114,32 @@ void main() {
       },
     );
   }
+
+  test('la titularidad va por orden de alta, no por el saldo', () {
+    MiembroEquipo m(String id) => (
+      usuarioId: id,
+      nombre: id,
+      cargo: 'jugador',
+      posicion: 'portero',
+      dorsal: null,
+    );
+    DatosCarta carta(int saldo) => DatosCarta(
+      nombre: 'x',
+      posicion: 'POR',
+      saldo: saldo,
+      pagado: 0,
+      asignado: 0,
+      gastosPagados: 0,
+      repartos: 0,
+    );
+    final veterana = m('veterana'), nuevo = m('nuevo');
+    // El nuevo tiene mejor saldo y por eso llega primero en las cartas.
+    final cartas = porOrdenDeAlta(
+      [(nuevo, carta(80)), (veterana, carta(-55))],
+      [veterana, nuevo],
+    );
+    final (:pista, :banquillo, libres: _) = alinear(cartas);
+    expect(pista.single.$1.usuarioId, 'veterana');
+    expect(banquillo.single.$1.usuarioId, 'nuevo');
+  });
 }

@@ -81,7 +81,7 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 ## Cuentas de prueba
 
-`supabase/demo/cuentas.sql` crea, con el correo ya confirmado: `lucia@squadra.test` (responsable), `ana@squadra.test` (capitana), `marcos@squadra.test` (jugador) y `nora@squadra.test` (ajena). `test/supabase` usa sus propias cuentas `prueba.*@squadra.test` para no llenar la demo. `supabase/demo/semilla.sql` crea la temporada compartida «Liga de invierno 2026-27» con actividades «Torneo de Navidad» (Ana responsable, Lucía capitana; Marcos no lo ve) y la archivada «Liga de verano 2026». La contraseña está en `configuracion/cuentas_prueba.json`, fuera del repositorio.
+`supabase/demo/cuentas.sql` crea, con el correo ya confirmado: `lucia@squadra.test` (responsable), `ana@squadra.test` (capitana), `marcos@squadra.test` (jugador) y `nora@squadra.test` (ajena). `test/supabase` usa sus propias cuentas `prueba.*@squadra.test` para no llenar la demo. `supabase/demo/semilla.sql` crea la temporada compartida «Liga de invierno 2026-27» con actividades «Torneo de Navidad» (Ana responsable, Lucía capitana; Marcos no lo ve) y la archivada «Liga de verano 2026». `supabase/demo/relleno.sql` añade a la Liga de invierno un entrenador (Javi) y diez jugadores con posición y dorsal, en cuentas sin contraseña conocida, para que la plantilla salga completa: 5 en pista, 8 de 9 suplentes y un hueco libre. La contraseña está en `configuracion/cuentas_prueba.json`, fuera del repositorio.
 
 ## Verificación del módulo 1
 

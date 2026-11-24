@@ -1,5 +1,6 @@
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
+import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:flutter/material.dart';
@@ -46,15 +47,16 @@ class _PanelEquipoState extends State<PanelEquipo> {
   /// Las cartas de la plantilla. Si no se pueden leer los gastos, las cartas
   /// salen igual, con los saldos a cero.
   late final _cartas = _miembros.then((miembros) async {
+    List<Gasto> gastos;
     try {
-      final gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
+      gastos = await (widget.servicioGastos ?? GastosSupabase()).listar(
         widget.usuarioId,
         widget.temporada.id,
       );
-      return cartasDelEquipo(gastos, miembros);
     } catch (_) {
-      return cartasDelEquipo(const [], miembros);
+      gastos = const [];
     }
+    return porOrdenDeAlta(cartasDelEquipo(gastos, miembros), miembros);
   });
   bool _gestionando = false;
   bool get _permiteCambios =>
@@ -314,11 +316,62 @@ class _PanelEquipoState extends State<PanelEquipo> {
       builder: (context, respuesta) {
         final cartas = respuesta.data;
         if (cartas == null || cartas.isEmpty) return const SizedBox.shrink();
-        final (:pista, :banquillo) = alinear(cartas);
-        // El cuerpo técnico no juega: cuentan los demás cargos.
-        final jugadores = cartas
-            .where((c) => c.$1.cargo != 'entrenador')
-            .length;
+        final (:pista, :banquillo, :libres) = alinear(cartas);
+        // El cuerpo técnico no juega: va aparte y no cuenta como jugador.
+        final suplentes = [
+          for (final b in banquillo)
+            if (b.$1.cargo != 'entrenador') b,
+        ];
+        final tecnicos = [
+          for (final b in banquillo)
+            if (b.$1.cargo == 'entrenador') b,
+        ];
+        final jugadores = pista.length + suplentes.length;
+        const plazasBanquillo = maximoEnActa - jugadoresEnPista;
+        Widget carta((MiembroEquipo, DatosCarta) c, double ancho) =>
+            CartaPulsable(
+              datos: c.$2,
+              ancho: ancho,
+              etiqueta: c.$1.nombre,
+              alPulsar: _puedeEditarFicha(c.$1)
+                  ? () => _editarFicha(c.$1)
+                  : null,
+            );
+        Widget banco(double ancho) => Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          spacing: 10,
+          children: [
+            TituloHoja(
+              'Banquillo',
+              nota: '${suplentes.length} de $plazasBanquillo suplentes',
+              tamano: 22,
+            ),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: [
+                for (final s in suplentes) carta(s, ancho),
+                for (var i = suplentes.length; i < plazasBanquillo; i++)
+                  HuecoVacio(abreviatura: 'SUP', ancho: ancho),
+              ],
+            ),
+            if (tecnicos.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              const TituloHoja('Cuerpo técnico', tamano: 22),
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                children: [for (final t in tecnicos) carta(t, ancho)],
+              ),
+            ],
+          ],
+        );
+        final campo = PistaPlantilla(
+          pista: pista,
+          libres: libres,
+          puedeEditar: _puedeEditarFicha,
+          alPulsar: _editarFicha,
+        );
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           spacing: 14,
@@ -336,38 +389,28 @@ class _PanelEquipoState extends State<PanelEquipo> {
                             'entran $maximoEnActa en el acta.'
                       : 'Hasta $maximoEnActa en el acta de cada partido: '
                             '$jugadoresEnPista en pista y '
-                            '${maximoEnActa - jugadoresEnPista} suplentes.',
+                            '$plazasBanquillo suplentes.',
                   style: const TextStyle(color: TemaSquadra.tenue),
                 ),
               ],
             ),
-            PistaPlantilla(
-              pista: pista,
-              puedeEditar: _puedeEditarFicha,
-              alPulsar: _editarFicha,
-            ),
-            if (banquillo.isNotEmpty) ...[
-              const TituloHoja(
-                'Banquillo',
-                nota: 'Sin posición o con la suya ya ocupada.',
-                tamano: 22,
-              ),
-              Wrap(
-                spacing: 12,
-                runSpacing: 12,
-                children: [
-                  for (final (m, carta) in banquillo)
-                    CartaPulsable(
-                      datos: carta,
-                      ancho: 92,
-                      etiqueta: m.nombre,
-                      alPulsar: _puedeEditarFicha(m)
-                          ? () => _editarFicha(m)
-                          : null,
+            // Con sitio, el banquillo va junto a la pista y se ve todo a la vez.
+            LayoutBuilder(
+              builder: (context, limites) => limites.maxWidth >= 600
+                  ? Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 18,
+                      children: [
+                        Flexible(flex: 3, child: campo),
+                        Expanded(flex: 2, child: banco(68)),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 14,
+                      children: [campo, banco(76)],
                     ),
-                ],
-              ),
-            ],
+            ),
           ],
         );
       },
