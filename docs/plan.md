@@ -21,8 +21,14 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 | [x] | 5. Gastos y repartos (`lib/gastos/`) | 10 € → 3,34 / 3,33 / 3,33 y se conserva al reabrir; 20 € con 19,99 € rechazado sin registros parciales; filtros; doble envío |
 | [x] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
 | [x] | 7. Documentos privados (`lib/documentos/`) | PDF/JPEG/PNG ≤ 10 MB con progreso, reintento sin fichas rotas, descarga legítima y rechazo a cuenta ajena |
-| [ ] | 8. Entrega: semilla de demo, pruebas contra Supabase, README y guion de demo | Seguir el README desde cero |
-| [ ] | 9. Demo final con dos sesiones y revisión de diseño y código | Guion completo; elegir ampliación opcional |
+| [ ] | 8. Liquidación: «Marcar como pagado» en quién paga a quién, transferencias guardadas y saldo pendiente recalculado (`lib/balance/`) | Ejemplo de 150 €: Marcos paga 25 € a Ana y su saldo queda a 0; suma cero; solo pagador o receptor la registran; deshacer |
+| [ ] | 9. Asistencia: «Voy / No voy» en entrenamientos y partidos, recuento para el capitán (`lib/agenda/`) | Dos sesiones: el jugador confirma y el capitán lo ve en directo; no se cambia tras archivar |
+| [ ] | 10. Resultados y estadísticas: marcador y goleadores de cada partido; balance del equipo y goles en las cartas | 4-2 con goleadores; PJ/G/E/P/GF/GC correctos; solo editores lo apuntan |
+| [ ] | 11. Pagos con Stripe: pagar desde la app (Checkout en una Edge Function, webhook que registra el pago) | Modo de prueba: pago con tarjeta 4242 registrado una sola vez aunque el webhook se repita; clave secreta solo en el servidor |
+| [ ] | 12. Entrega: semilla de demo (con documentos), pruebas contra Supabase, README y guion de demo | Seguir el README desde cero |
+| [ ] | 13. Demo final con dos sesiones y revisión de diseño y código | Guion completo |
+
+Ideas para después, sin orden: exportar gastos a CSV, agenda sin conexión, recordatorios antes de los partidos, encuestas para elegir fecha.
 
 ## Criterios de aceptación → módulo
 
@@ -47,7 +53,8 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 - Escrituras solo por funciones de base de datos: validan rol, autoría, archivo y datos en la misma transacción.
 - Commits pequeños en español, uno o varios por módulo verificado.
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
-- Las ampliaciones opcionales se eligen en el módulo 9.
+- La app sigue creciendo después de la entrega (24/11/2026): cuanto más completa, mejor. La liquidación (módulo 8) es además la ampliación opcional «Liquidación de saldos» del enunciado.
+- Clasificación de la liga completa: descartada, porque exigiría meter a mano los resultados de todos los equipos. Solo se guardan los partidos propios (módulo 10).
 
 ## Diseño (24/11/2026: «carpeta del entrenador» con cromos)
 
@@ -83,6 +90,6 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 ## Pendiente del usuario
 
-- **Antes del módulo 8 (entrega y demo):** volver a activar «Confirm email» en Supabase → Authentication → Providers → Email. Está desactivada solo durante el desarrollo; sin ella, cualquiera podría registrarse con el correo de otro y aceptar su invitación.
+- **Antes del módulo 12 (entrega y demo):** volver a activar «Confirm email» en Supabase → Authentication → Providers → Email. Está desactivada solo durante el desarrollo; sin ella, cualquiera podría registrarse con el correo de otro y aceptar su invitación.
 
 - Añadir en Supabase → Authentication → URL Configuration las direcciones `squadra://auth/callback` y `http://localhost:5301/` (solo afecta al enlace de recuperación de contraseña): https://supabase.com/dashboard/project/yjajovrwnpobcwxffhsz/auth/url-configuration
