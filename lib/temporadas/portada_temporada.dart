@@ -472,7 +472,8 @@ class _Plantilla extends StatelessWidget {
           builder: (context, limites) {
             final conBanquillo =
                 suplentes.isNotEmpty && limites.maxHeight > 190;
-            final altoBanquillo = conBanquillo ? 52.0 : 0.0;
+            // 12 px de aire entre el campo y el banquillo.
+            final altoBanquillo = conBanquillo ? 64.0 : 0.0;
             final altoCampo = limites.maxHeight - altoBanquillo;
             final ancho = min(limites.maxWidth, altoCampo / 1.15);
             // Cartas en 1-2-1, cada una entera dentro del campo y sin pisarse
@@ -531,7 +532,13 @@ class _Plantilla extends StatelessWidget {
                 if (conBanquillo)
                   SizedBox(
                     height: altoBanquillo,
-                    child: _BanquilloMini(suplentes: suplentes, cuenta: cuenta),
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12),
+                      child: _BanquilloMini(
+                        suplentes: suplentes,
+                        cuenta: cuenta,
+                      ),
+                    ),
                   ),
               ],
             );
