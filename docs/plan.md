@@ -20,7 +20,7 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 | [x] | 4. Agenda en directo | Dos sesiones reales: alta, cambio de pabellón y baja sin recargar; reconexión; guardar tras archivar o bajar de cargo |
 | [x] | 5. Gastos y repartos (`lib/gastos/`) | 10 € → 3,34 / 3,33 / 3,33 y se conserva al reabrir; 20 € con 19,99 € rechazado sin registros parciales; filtros; doble envío |
 | [x] | 6. Balance (`lib/balance/`) | Ejemplo de 150 €: +80, −25, −55; suma cero; «Debe recibir», «Debe aportar», «Al día» |
-| [ ] | 7. Documentos privados (`lib/documentos/`) | PDF/JPEG/PNG ≤ 10 MB con progreso, reintento sin fichas rotas, descarga legítima y rechazo a cuenta ajena |
+| [x] | 7. Documentos privados (`lib/documentos/`) | PDF/JPEG/PNG ≤ 10 MB con progreso, reintento sin fichas rotas, descarga legítima y rechazo a cuenta ajena |
 | [ ] | 8. Entrega: semilla de demo, pruebas contra Supabase, README y guion de demo | Seguir el README desde cero |
 | [ ] | 9. Demo final con dos sesiones y revisión de diseño y código | Guion completo; elegir ampliación opcional |
 
@@ -49,9 +49,9 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - Las ampliaciones opcionales se eligen en el módulo 9.
 
-## Diseño (rehecho el 23/11/2026: «noche de partido»)
+## Diseño (24/11/2026: «carpeta del entrenador» con cromos)
 
-El usuario rechazó dos direcciones por demasiado simples. La actual se basa en referencias reales (LaLiga, FotMob, OneFootball, el concepto MATCHDAY de Dtail Studio) y en las fotografías originales de fútbol sala del club (`recursos/imagenes`, generadas para Squadra): fondo azul marino de pabellón de noche, granate de las equipaciones para las acciones (`#B5174A`, marcas `#F2385F`), dorado del parqué para cifras y lo que se recibe (`#E8A75C`). Cabeceras con foto a sangre, velo azul y borde inferior en diagonal con franja granate (`FondoFoto` en `lib/tema/pista.dart`); la foto cambia con un fundido según la sección. Tarjeta de próximo partido con escudos enfrentados, hora de marcador inclinada y cuenta atrás (`lib/agenda/proximo_partido.dart`). Anton para titulares y cifras, Barlow para el texto. Portátil (≥ 900 px): acceso a pantalla partida, menú lateral de secciones, tarjetas en cuadrícula. A partir de 1100–1200 px, tres columnas como FotMob: en la ficha, un resumen fijo a la derecha (próximo partido, tu saldo, plantilla, últimos gastos; `lib/temporadas/resumen_temporada.dart`) y en Mis temporadas la columna «Lo próximo» con las siguientes actividades de todas las temporadas activas. Las animaciones se anulan con «reducir movimiento».
+Sustituye a «noche de partido». Fondo oscuro de pista (`lib/tema/tema_squadra.dart`), cada sección dentro de una carpeta con pinza y hoja cuadriculada (`lib/tema/carpeta.dart`) y una franja con su color: agenda azul, gastos verde, balance naranja, plantilla morado, documentos rosa. Títulos a mano (Kalam), cifras de marcador (Teko) y titulares en Anton. Mis temporadas es un menú de modos tipo juego de fútbol con bloques que llenan el alto y el próximo partido abajo. La plantilla se coloca en la pista por posiciones con banquillo; el balance son cartas de cada miembro (oro, plata o bronce según el saldo) y una hoja de quién paga a quién; al aceptar una invitación se abre la carta del nuevo fichaje. Documentos son fundas de plástico con su pinza. Portátil (≥ 900 px): menú lateral de secciones; móvil: barra inferior. Las animaciones se anulan con «reducir movimiento».
 
 ## Verificación del módulo 4
 
@@ -64,6 +64,12 @@ Contra Supabase real (`test/supabase/recorrido_real_test.dart`): otra sesión re
 ## Verificación del módulo 6
 
 `lib/balance/balance.dart` calcula sin interfaz pagado, asignado y saldo por miembro y comprueba que la suma es cero. `test/balance/balance_test.dart`: ejemplo del enunciado (150 €; +80, −25, −55), variante 4 (el entrenador paga 10 € para tres jugadores), sin gastos y sumas cero con muchos repartos. `test/balance/panel_balance_test.dart`: la pantalla muestra «Debes aportar 25,00 €», los saldos con signo y las etiquetas «Debe recibir», «Debe aportar» y «Al día». Contra Supabase real, el cálculo en Dart coincide con la vista `saldos`.
+
+## Verificación del módulo 7
+
+`lib/documentos/`: el panel muestra cada documento en una funda (dos columnas en móvil, hasta cinco en portátil) y una ficha con «Abrir» para todos los miembros y «Editar»/«Eliminar» según el cargo y la autoría. La subida reserva la ficha (`preparar_documento`), envía el archivo a Storage contando los bytes para el progreso y la confirma (`confirmar_documento`); hasta entonces no aparece en la lista. Si falla, la funda queda con «Reintentar» (mismo id, sin duplicar) o «Descartar» (retira la reserva). Se abre con un enlace firmado de 60 s. Formato y tamaño se validan antes de subir con las mismas reglas que el bucket. `test/documentos/recorrido_documentos_test.dart`: progreso, fallo sin funda rota y reintento con el mismo id, descartar, rechazo de más de 10 MB, jugador que abre pero no sube ni borra, editor que no toca lo ajeno y borrado con confirmación. Contra Supabase real: una reserva sin archivo no se lista, subir dos veces con el mismo id deja un documento, el miembro descarga los mismos bytes, la cuenta ajena no ve la ficha ni descarga ni firma enlaces, y la retirada borra ficha y archivo. La temporada de demo tiene tres documentos de ejemplo.
+
+Límites: en web el navegador envía el archivo de una vez y el progreso salta al final (en Android avanza por trozos). No se puede arrastrar un archivo a la funda; se elige con el selector. Las reservas que se queden a medias al cerrar la app no se ven, pero no se limpian solas.
 
 ## Cuentas de prueba
 
@@ -80,9 +86,3 @@ Contra Supabase real (`test/supabase/recorrido_real_test.dart`): otra sesión re
 - **Antes del módulo 8 (entrega y demo):** volver a activar «Confirm email» en Supabase → Authentication → Providers → Email. Está desactivada solo durante el desarrollo; sin ella, cualquiera podría registrarse con el correo de otro y aceptar su invitación.
 
 - Añadir en Supabase → Authentication → URL Configuration las direcciones `squadra://auth/callback` y `http://localhost:5301/` (solo afecta al enlace de recuperación de contraseña): https://supabase.com/dashboard/project/yjajovrwnpobcwxffhsz/auth/url-configuration
-
-## Pendiente de diseño (23/11/2026, sesión cortada)
-
-- El usuario prefiere el formato oscuro y le gustan los estilos «Pizarra» y «Cromos (FIFA)» de https://claude.ai/artifact/94gYyFqPtvUfQ8Lmu9Gie7, pero no cómo quedaron.
-- En curso: seis maquetas nuevas, tres de cromos (creador de plantilla sobre la pista, menú tipo FUT, cartas oro/plata/bronce según el saldo) y tres de pizarra (tablero magnético, análisis táctico de televisión con flechas de quién paga a quién, carpeta del entrenador). El generador a medias está en `.taste-skill/ejemplos/gen2.py`: le faltan el CSS de cada modelo (`EXTRA`) y las secciones.
-- Después: construir en Flutter la dirección elegida y seguir con el módulo 7 (documentos).

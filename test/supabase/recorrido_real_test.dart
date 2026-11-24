@@ -7,17 +7,21 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/comun/identificador.dart';
+import 'package:squadra/documentos/documento.dart';
+import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 Map<String, dynamic>? _leer(String ruta) {
@@ -28,14 +32,14 @@ Map<String, dynamic>? _leer(String ruta) {
 final _proyecto = _leer('configuracion/local.json');
 final _cuentas = _leer('configuracion/cuentas_prueba.json');
 
-Future<SupabaseClient> _entrar(String clave) async {
+Future<SupabaseClient> _entrar(String clave, {bool demo = false}) async {
   final cliente = SupabaseClient(
     _proyecto!['SUPABASE_URL'] as String,
     _proyecto!['SUPABASE_PUBLISHABLE_KEY'] as String,
   );
   await cliente.auth.signInWithPassword(
     // Cuentas solo para pruebas, para no llenar de temporadas las de la demo.
-    email: (_cuentas!['prueba'] as Map)[clave] as String,
+    email: ((demo ? _cuentas : _cuentas!['prueba']) as Map)[clave] as String,
     password: _cuentas!['clave'] as String,
   );
   return cliente;
@@ -388,6 +392,106 @@ void main() {
       await temporadas.archivar(idLucia, temporada, false);
       await agendaAna.eliminar(idAna, temporada, entrenamiento.id);
       expect(await siguiente(), EventoAgenda.revision);
+    },
+    skip: omitir,
+    timeout: const Timeout(Duration(minutes: 2)),
+  );
+
+  test(
+    'documentos: subida con progreso, reintento, descarga y rechazo a cuenta ajena',
+    () async {
+      final lucia = await _entrar('responsable');
+      final nora = await _entrar('ajena', demo: true);
+      addTearDown(() async {
+        for (final c in [lucia, nora]) {
+          await c.auth.signOut(scope: SignOutScope.local);
+          await c.dispose();
+        }
+      });
+      final idLucia = lucia.auth.currentUser!.id;
+      final temporadas = TemporadasSupabase(cliente: lucia);
+      final temporada = await temporadas.crear(
+        idLucia,
+        DatosTemporada(
+          nombre: 'Prueba de documentos ${DateTime.now().toIso8601String()}',
+          equipo: 'Squadra FS',
+          sede: 'Pabellón Municipal',
+          inicio: _dia(0),
+          fin: _dia(30),
+        ),
+      );
+      addTearDown(() => temporadas.archivar(idLucia, temporada, true));
+      final docs = DocumentosSupabase(cliente: lucia);
+
+      // Una reserva sin archivo (subida cortada) no aparece en la lista.
+      final cortada = nuevoIdentificador();
+      await lucia.rpc(
+        'preparar_documento',
+        params: {
+          'p_temporada': temporada,
+          'p_id': cortada,
+          'p_titulo': 'Cortada',
+          'p_categoria': 'otro',
+          'p_tipo_mime': 'application/pdf',
+          'p_tamano_bytes': 10,
+        },
+      );
+      expect(await docs.listar(idLucia, temporada), isEmpty);
+      await docs.eliminar(idLucia, temporada, cortada);
+
+      // 300 KB con progreso; repetir con el mismo id no duplica.
+      final bytes = Uint8List.fromList(
+        List.generate(300 * 1024, (i) => i % 251),
+      );
+      final archivo = (nombre: 'reglamento.pdf', bytes: bytes);
+      final id = nuevoIdentificador();
+      final avances = <double>[];
+      for (var intento = 0; intento < 2; intento++) {
+        await docs.subir(
+          idLucia,
+          temporada,
+          id: id,
+          titulo: 'Reglamento',
+          categoria: CategoriaDocumento.reglamento,
+          archivo: archivo,
+          alAvanzar: avances.add,
+        );
+      }
+      expect(avances.last, 1);
+      expect(avances.where((a) => a < 1), isNotEmpty);
+      final lista = await docs.listar(idLucia, temporada);
+      expect(lista.single.id, id);
+      expect(lista.single.tamano, bytes.length);
+
+      // Un miembro descarga el archivo con un enlace firmado.
+      final enlace = await docs.enlace(idLucia, lista.single);
+      final descarga = await http.get(enlace);
+      expect(descarga.statusCode, 200);
+      expect(descarga.bodyBytes, bytes);
+
+      // Una cuenta ajena no ve la ficha ni puede descargar ni firmar enlaces.
+      expect(
+        await nora.from('documentos').select().eq('temporada_id', temporada),
+        isEmpty,
+      );
+      await expectLater(
+        nora.storage.from(bucketDocumentos).download(lista.single.ruta),
+        throwsA(isA<StorageException>()),
+      );
+      await expectLater(
+        nora.storage
+            .from(bucketDocumentos)
+            .createSignedUrl(lista.single.ruta, 60),
+        throwsA(isA<StorageException>()),
+      );
+
+      // Retirada completa: sin ficha y sin archivo.
+      await docs.eliminar(idLucia, temporada, id);
+      expect(await docs.listar(idLucia, temporada), isEmpty);
+      await expectLater(
+        lucia.storage.from(bucketDocumentos).download(lista.single.ruta),
+        throwsA(isA<StorageException>()),
+      );
     },
     skip: omitir,
     timeout: const Timeout(Duration(minutes: 2)),

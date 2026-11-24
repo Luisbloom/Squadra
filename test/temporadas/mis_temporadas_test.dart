@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:squadra/documentos/documento.dart';
+import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/agenda/actividad.dart';
@@ -60,6 +62,24 @@ class _GastosLectura implements ServicioGastos {
       categoria: CategoriaGasto.balones,
       personalizado: false,
       partes: const [(usuarioId: 'otro', importe: 1000)],
+    ),
+  ];
+  @override
+  dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);
+}
+
+class _DocumentosLectura implements ServicioDocumentos {
+  @override
+  Future<List<Documento>> listar(String cuenta, String temporada) async => [
+    Documento(
+      id: 'doc',
+      autorId: 'otro',
+      titulo: 'Contenido de Documentos',
+      categoria: CategoriaDocumento.reglamento,
+      ruta: '$temporada/doc.pdf',
+      tipoMime: 'application/pdf',
+      tamano: 1024,
+      subidoEl: _datos.inicio,
     ),
   ];
   @override
@@ -169,6 +189,7 @@ Future<void> _montar(
         servicioSecciones: servicio,
         servicioEquipo: _EquipoLectura(),
         servicioGastos: _GastosLectura(),
+        servicioDocumentos: _DocumentosLectura(),
         servicioAgenda: AgendaDePrueba([
           Actividad(
             id: 'actividad',

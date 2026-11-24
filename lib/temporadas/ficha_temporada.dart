@@ -1,3 +1,5 @@
+import 'package:squadra/documentos/panel_documentos.dart';
+import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/agenda/panel_agenda.dart';
@@ -31,6 +33,7 @@ class FichaTemporada extends StatefulWidget {
     this.servicioEquipo,
     this.servicioAgenda,
     this.servicioGastos,
+    this.servicioDocumentos,
     this.incorporacion = false,
   });
   final String usuarioId;
@@ -41,6 +44,7 @@ class FichaTemporada extends StatefulWidget {
   final ServicioEquipo? servicioEquipo;
   final ServicioAgenda? servicioAgenda;
   final ServicioGastos? servicioGastos;
+  final ServicioDocumentos? servicioDocumentos;
   final bool incorporacion;
 
   @override
@@ -378,6 +382,20 @@ class _FichaTemporadaState extends State<FichaTemporada> {
           servicio: widget.servicioGastos,
           servicioEquipo: widget.servicioEquipo,
           alCaducar: widget.alCaducar,
+        ),
+        documentos: PanelDocumentos(
+          key: ValueKey((
+            'documentos',
+            widget.usuarioId,
+            temporada.id,
+            _version,
+          )),
+          cuenta: widget.usuarioId,
+          temporada: temporada,
+          servicio: widget.servicioDocumentos,
+          servicioEquipo: widget.servicioEquipo,
+          alCaducar: widget.alCaducar,
+          alActualizarFicha: _recargar,
         ),
         miembros: PanelEquipo(
           usuarioId: widget.usuarioId,

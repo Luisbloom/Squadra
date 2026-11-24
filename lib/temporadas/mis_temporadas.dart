@@ -1,3 +1,4 @@
+import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/equipo/nuevo_fichaje.dart';
 import 'package:squadra/gastos/reparto.dart';
@@ -34,6 +35,7 @@ class MisTemporadas extends StatefulWidget {
     this.servicioEquipo,
     this.servicioAgenda,
     this.servicioGastos,
+    this.servicioDocumentos,
   });
   final String usuarioId;
   final String correo;
@@ -44,6 +46,7 @@ class MisTemporadas extends StatefulWidget {
   final ServicioEquipo? servicioEquipo;
   final ServicioAgenda? servicioAgenda;
   final ServicioGastos? servicioGastos;
+  final ServicioDocumentos? servicioDocumentos;
 
   @override
   State<MisTemporadas> createState() => _MisTemporadasState();
@@ -118,6 +121,7 @@ class _MisTemporadasState extends State<MisTemporadas> {
           servicioEquipo: widget.servicioEquipo,
           servicioAgenda: widget.servicioAgenda,
           servicioGastos: widget.servicioGastos,
+          servicioDocumentos: widget.servicioDocumentos,
           incorporacion: unirse,
         ),
       );
