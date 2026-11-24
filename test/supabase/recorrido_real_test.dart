@@ -507,6 +507,103 @@ void main() {
         throwsA(isA<PostgrestException>()),
       );
 
+      // Cuotas: solo el responsable las pide y marca; cada uno ve lo suyo.
+      final cuota = nuevoIdentificador();
+      await expectLater(
+        gastosAna.crearCuota(
+          idAna,
+          temporada,
+          id: nuevoIdentificador(),
+          concepto: 'Cuota',
+          usuarios: [idMarcos],
+          importe: 1500,
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+      for (var i = 0; i < 2; i++) {
+        // El segundo envío con el mismo id no duplica la cuota.
+        await gastosLucia.crearCuota(
+          idLucia,
+          temporada,
+          id: cuota,
+          concepto: 'Cuota de diciembre',
+          usuarios: [idAna, idMarcos],
+          importe: 1500,
+        );
+      }
+      expect(
+        (await gastosLucia.cuotas(idLucia, temporada)).single.cargos,
+        hasLength(2),
+      );
+      final deMarcos = (await gastosMarcos.cuotas(idMarcos, temporada)).single;
+      expect(deMarcos.cargos.map((c) => (c.usuarioId, c.importe, c.pagado)), [
+        (idMarcos, 1500, null),
+      ]);
+      await expectLater(
+        gastosMarcos.marcarCuota(
+          idMarcos,
+          temporada,
+          cuota,
+          idMarcos,
+          pagado: true,
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        marcos
+            .from('cargos_cuota')
+            .update({'pagado_el': DateTime.now().toIso8601String()})
+            .eq('cuota_id', cuota)
+            .select(),
+        throwsA(isA<PostgrestException>()),
+      );
+      await gastosLucia.marcarCuota(
+        idLucia,
+        temporada,
+        cuota,
+        idMarcos,
+        pagado: true,
+      );
+      final primera = (await gastosMarcos.cuotas(
+        idMarcos,
+        temporada,
+      )).single.cargos.single.pagado;
+      expect(primera, isNotNull);
+      // Marcar otra vez no cambia la fecha: se paga una sola vez.
+      await gastosLucia.marcarCuota(
+        idLucia,
+        temporada,
+        cuota,
+        idMarcos,
+        pagado: true,
+      );
+      expect(
+        (await gastosMarcos.cuotas(
+          idMarcos,
+          temporada,
+        )).single.cargos.single.pagado,
+        primera,
+      );
+      await expectLater(
+        gastosLucia.eliminarCuota(idLucia, temporada, cuota),
+        throwsA(
+          isA<PostgrestException>().having(
+            (e) => e.message,
+            'mensaje',
+            'Hay pagos marcados en esta cuota; desmárcalos antes de borrarla.',
+          ),
+        ),
+      );
+      await gastosLucia.marcarCuota(
+        idLucia,
+        temporada,
+        cuota,
+        idMarcos,
+        pagado: false,
+      );
+      await gastosLucia.eliminarCuota(idLucia, temporada, cuota);
+      expect(await gastosAna.cuotas(idAna, temporada), isEmpty);
+
       // Recortar las fechas dejando fuera la actividad se rechaza.
       await expectLater(
         temporadas.editar(

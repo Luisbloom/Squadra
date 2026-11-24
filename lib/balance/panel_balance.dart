@@ -3,6 +3,7 @@ import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/balance/balance.dart';
+import 'package:squadra/balance/cuotas.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/gastos/gasto.dart';
@@ -53,9 +54,11 @@ class _PanelBalanceState extends State<PanelBalance> {
       widget.cuenta,
       widget.temporada.id,
     )..ignore();
+    final cuotas = _servicio.cuotas(widget.cuenta, widget.temporada.id)
+      ..ignore();
     try {
       final gastos = await _servicio.listar(widget.cuenta, widget.temporada.id);
-      return (gastos, await miembros, await transferencias);
+      return (gastos, await miembros, await transferencias, await cuotas);
     } catch (causa) {
       throw _interpretar(causa);
     }
@@ -119,6 +122,81 @@ class _PanelBalanceState extends State<PanelBalance> {
     'Pago de ${euros(t.importe)} deshecho.',
   );
 
+  Future<void> _nuevaCuota(List<MiembroEquipo> miembros) async {
+    if (_ocupado) return;
+    final creada = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => FormularioCuota(
+        cuenta: widget.cuenta,
+        miembros: miembros,
+        guardar: (id, concepto, usuarios, importe) async {
+          try {
+            await _servicio.crearCuota(
+              widget.cuenta,
+              widget.temporada.id,
+              id: id,
+              concepto: concepto,
+              usuarios: usuarios,
+              importe: importe,
+            );
+          } catch (causa) {
+            final error = _interpretar(causa);
+            if (error is TemporadaSoloLectura) widget.alActualizarFicha?.call();
+            throw error;
+          }
+        },
+      ),
+    );
+    if (creada == true && mounted) {
+      setState(() {
+        _aviso = 'Cuota creada.';
+        _consulta = null;
+      });
+    }
+  }
+
+  void _marcarCuota(Cuota cuota, CargoCuota cargo, bool pagado) => _cambiar(
+    () => _servicio.marcarCuota(
+      widget.cuenta,
+      widget.temporada.id,
+      cuota.id,
+      cargo.usuarioId,
+      pagado: pagado,
+    ),
+    pagado
+        ? '${cuota.concepto}: pago de ${euros(cargo.importe)} marcado.'
+        : '${cuota.concepto}: pago desmarcado.',
+  );
+
+  Future<void> _eliminarCuota(Cuota cuota) async {
+    final confirmado = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Eliminar cuota?'),
+        content: Text('Se borrará «${cuota.concepto}» para todos.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Eliminar'),
+          ),
+        ],
+      ),
+    );
+    if (confirmado != true || !mounted) return;
+    await _cambiar(
+      () =>
+          _servicio.eliminarCuota(widget.cuenta, widget.temporada.id, cuota.id),
+      'Cuota eliminada.',
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Lectura<_Datos>(
     clave: ('balance', widget.cuenta, widget.temporada.id),
@@ -131,34 +209,56 @@ class _PanelBalanceState extends State<PanelBalance> {
       reintentar: () => setState(() => _consulta = null),
     ),
     datos: (datos) {
-      final (gastos, miembros, transferencias) = datos;
+      final (gastos, miembros, transferencias, cuotas) = datos;
       final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
       // En una temporada archivada las cuentas se miran, no se tocan.
       final activo = !widget.temporada.archivada && !_ocupado;
-      return _Balance(
-        cuenta: widget.cuenta,
-        filas: calcularBalance(gastos, nombres.keys, transferencias),
-        cartas: {
-          for (final (m, carta) in cartasDelEquipo(
-            gastos,
-            miembros,
-            transferencias,
-          ))
-            m.usuarioId: carta,
-        },
-        transferencias: transferencias,
-        alMarcar: activo ? _marcarPagado : null,
-        alDeshacer: activo ? _deshacer : null,
-        aviso: _aviso,
-        nombres: nombres,
-        total: gastos.fold(0, (s, g) => s + g.importe),
-        cantidad: gastos.length,
+      final responsable = widget.temporada.esResponsable;
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 28,
+        children: [
+          if (_aviso != null) Semantics(liveRegion: true, child: Text(_aviso!)),
+          if (responsable || cuotas.isNotEmpty)
+            BloqueCuotas(
+              cuenta: widget.cuenta,
+              cuotas: cuotas,
+              miembros: miembros,
+              esResponsable: responsable,
+              alNueva: activo ? () => _nuevaCuota(miembros) : null,
+              alMarcar: activo ? _marcarCuota : null,
+              alEliminar: activo ? _eliminarCuota : null,
+            ),
+          _Balance(
+            cuenta: widget.cuenta,
+            filas: calcularBalance(gastos, nombres.keys, transferencias),
+            cartas: {
+              for (final (m, carta) in cartasDelEquipo(
+                gastos,
+                miembros,
+                transferencias,
+              ))
+                m.usuarioId: carta,
+            },
+            transferencias: transferencias,
+            alMarcar: activo ? _marcarPagado : null,
+            alDeshacer: activo ? _deshacer : null,
+            nombres: nombres,
+            total: gastos.fold(0, (s, g) => s + g.importe),
+            cantidad: gastos.length,
+          ),
+        ],
       );
     },
   );
 }
 
-typedef _Datos = (List<Gasto>, List<MiembroEquipo>, List<Transferencia>);
+typedef _Datos = (
+  List<Gasto>,
+  List<MiembroEquipo>,
+  List<Transferencia>,
+  List<Cuota>,
+);
 
 class _Balance extends StatelessWidget {
   const _Balance({
@@ -167,7 +267,6 @@ class _Balance extends StatelessWidget {
     required this.transferencias,
     required this.alMarcar,
     required this.alDeshacer,
-    required this.aviso,
     required this.cartas,
     required this.nombres,
     required this.total,
@@ -182,7 +281,6 @@ class _Balance extends StatelessWidget {
   final List<Transferencia> transferencias;
   final ValueChanged<PagoPendiente>? alMarcar;
   final ValueChanged<Transferencia>? alDeshacer;
-  final String? aviso;
 
   /// Solo quien paga o quien cobra marca o deshace un pago.
   bool _esParte(String de, String a) => cuenta == de || cuenta == a;
@@ -288,7 +386,6 @@ class _Balance extends StatelessWidget {
                     ),
                   ),
                 ),
-            if (aviso != null) Semantics(liveRegion: true, child: Text(aviso!)),
             if (transferencias.isNotEmpty) ...[
               const SizedBox(height: 6),
               const TituloHoja(

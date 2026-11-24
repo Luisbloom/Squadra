@@ -10,6 +10,70 @@ import 'package:squadra/temporadas/modelo_temporada.dart';
 class _Gastos implements ServicioGastos {
   final pagos = <Transferencia>[];
   int envios = 0;
+  final listaCuotas = <Cuota>[];
+
+  @override
+  Future<List<Cuota>> cuotas(String cuenta, String temporada) async => [
+    for (final c in listaCuotas.reversed)
+      if (cuenta == 'lucia' || c.cargos.any((x) => x.usuarioId == cuenta))
+        (
+          id: c.id,
+          concepto: c.concepto,
+          creada: c.creada,
+          cargos: [
+            for (final x in c.cargos)
+              if (cuenta == 'lucia' || x.usuarioId == cuenta) x,
+          ],
+        ),
+  ];
+
+  @override
+  Future<void> crearCuota(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String concepto,
+    required List<String> usuarios,
+    required int importe,
+  }) async {
+    if (listaCuotas.any((c) => c.id == id)) return;
+    listaCuotas.add((
+      id: id,
+      concepto: concepto,
+      creada: DateTime(2026, 12, 1),
+      cargos: [
+        for (final u in usuarios)
+          (usuarioId: u, importe: importe, pagado: null),
+      ],
+    ));
+  }
+
+  @override
+  Future<void> marcarCuota(
+    String cuenta,
+    String temporada,
+    String cuota,
+    String usuario, {
+    required bool pagado,
+  }) async {
+    final i = listaCuotas.indexWhere((c) => c.id == cuota);
+    final c = listaCuotas[i];
+    listaCuotas[i] = (
+      id: c.id,
+      concepto: c.concepto,
+      creada: c.creada,
+      cargos: [
+        for (final x in c.cargos)
+          x.usuarioId == usuario
+              ? (
+                  usuarioId: x.usuarioId,
+                  importe: x.importe,
+                  pagado: pagado ? DateTime(2026, 12, 2) : null,
+                )
+              : x,
+      ],
+    );
+  }
 
   @override
   Future<List<Transferencia>> transferencias(
@@ -104,32 +168,36 @@ class _Equipo implements ServicioEquipo {
   dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);
 }
 
-Widget _panel(String cuenta, _Gastos gastos, {bool archivada = false}) =>
-    MaterialApp(
-      theme: TemaSquadra.tema,
-      home: Scaffold(
-        body: SingleChildScrollView(
-          child: PanelBalance(
-            cuenta: cuenta,
-            temporada: Temporada(
-              id: 'liga',
-              cargo: 'jugador',
-              archivada: archivada,
-              datos: DatosTemporada(
-                nombre: 'Liga',
-                equipo: 'Squadra FS',
-                sede: 'Norte',
-                inicio: DateTime(2026, 9, 1),
-                fin: DateTime(2027, 6, 30),
-              ),
-            ),
-            servicio: gastos,
-            servicioEquipo: _Equipo(),
-            alCaducar: () {},
+Widget _panel(
+  String cuenta,
+  _Gastos gastos, {
+  bool archivada = false,
+  String cargo = 'jugador',
+}) => MaterialApp(
+  theme: TemaSquadra.tema,
+  home: Scaffold(
+    body: SingleChildScrollView(
+      child: PanelBalance(
+        cuenta: cuenta,
+        temporada: Temporada(
+          id: 'liga',
+          cargo: cargo,
+          archivada: archivada,
+          datos: DatosTemporada(
+            nombre: 'Liga',
+            equipo: 'Squadra FS',
+            sede: 'Norte',
+            inicio: DateTime(2026, 9, 1),
+            fin: DateTime(2027, 6, 30),
           ),
         ),
+        servicio: gastos,
+        servicioEquipo: _Equipo(),
+        alCaducar: () {},
       ),
-    );
+    ),
+  ),
+);
 
 Future<void> _ver(WidgetTester tester, Widget panel) async {
   tester.view.physicalSize = const Size(420, 2000);
@@ -140,6 +208,75 @@ Future<void> _ver(WidgetTester tester, Widget panel) async {
 }
 
 void main() {
+  testWidgets('el responsable pide una cuota y marca quién le ha pagado', (
+    tester,
+  ) async {
+    final gastos = _Gastos();
+    await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    expect(
+      find.text('Aún no hay cuotas. Crea la primera con «Nueva cuota».'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Nueva cuota'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Concepto'),
+      'Cuota de diciembre',
+    );
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Importe por persona'),
+      '15',
+    );
+    await tester.pump();
+    // Por defecto, todos menos quien la pide.
+    expect(find.text('A quién (2): cobrarás 30,00 € en total'), findsOneWidget);
+    await tester.tap(find.text('Crear cuota'));
+    await tester.pumpAndSettle();
+    expect(gastos.listaCuotas.single.cargos.map((c) => c.usuarioId), [
+      'ana',
+      'marcos',
+    ]);
+    expect(
+      find.text('Cobrado 0,00 € de 30,00 € · 0 de 2 han pagado'),
+      findsOneWidget,
+    );
+
+    await tester.tap(find.widgetWithText(CheckboxListTile, 'Marcos'));
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Cobrado 15,00 € de 30,00 € · 1 de 2 han pagado'),
+      findsOneWidget,
+    );
+    expect(find.text('15,00 € · pagado el 2 dic 2026'), findsOneWidget);
+    // Con un pago marcado ya no se puede borrar la cuota.
+    expect(
+      find.byTooltip('Eliminar la cuota «Cuota de diciembre»'),
+      findsNothing,
+    );
+  });
+
+  testWidgets('el jugador ve solo su cuota y si la tiene pendiente', (
+    tester,
+  ) async {
+    final gastos = _Gastos()
+      ..listaCuotas.add((
+        id: 'c1',
+        concepto: 'Cuota de diciembre',
+        creada: DateTime(2026, 12, 1),
+        cargos: const [
+          (usuarioId: 'marcos', importe: 1500, pagado: null),
+          (usuarioId: 'ana', importe: 1000, pagado: null),
+        ],
+      ));
+    await _ver(tester, _panel('marcos', gastos));
+    expect(find.text('Tus cuotas'), findsOneWidget);
+    expect(find.text('Pendiente'), findsOneWidget);
+    expect(find.text('15,00 €'), findsOneWidget);
+    expect(find.text('10,00 €'), findsNothing);
+    expect(find.text('Nueva cuota'), findsNothing);
+    expect(find.byType(CheckboxListTile), findsNothing);
+  });
+
   testWidgets('Marcos marca como pagados 25 € a Ana y queda al día', (
     tester,
   ) async {

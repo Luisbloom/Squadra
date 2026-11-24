@@ -45,3 +45,16 @@ typedef Transferencia = ({
   int importe,
   DateTime fecha,
 });
+
+/// Lo que un miembro debe de una cuota. Céntimos; [pagado] es null si no ha
+/// pagado.
+typedef CargoCuota = ({String usuarioId, int importe, DateTime? pagado});
+
+/// Una cantidad que el responsable pide a varios miembros. El jugador solo
+/// recibe su propio cargo; el responsable, todos.
+typedef Cuota = ({
+  String id,
+  String concepto,
+  DateTime creada,
+  List<CargoCuota> cargos,
+});
