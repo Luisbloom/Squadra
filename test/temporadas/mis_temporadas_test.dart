@@ -343,7 +343,7 @@ void main() {
         expect(
           find.text(
             seccion == SeccionTemporada.balance
-                ? 'Saldo entre compañeros'
+                ? 'Gastos y saldos'
                 : 'Contenido de ${seccion.etiqueta}',
           ),
           // A 1250 px el resumen lateral repite el último gasto y la plantilla.

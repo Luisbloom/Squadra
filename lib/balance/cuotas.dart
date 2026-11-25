@@ -49,13 +49,6 @@ class BloqueCuotas extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!esResponsable && cuotas.isEmpty) return const SizedBox.shrink();
-    final pendiente = [
-      for (final c in cuotas)
-        for (final cargo in c.cargos)
-          if (cargo.usuarioId == cuenta &&
-              pagoDelCargo(pagos, c.id, cuenta) == null)
-            cargo.importe,
-    ].fold(0, (s, i) => s + i);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 12,
@@ -63,11 +56,8 @@ class BloqueCuotas extends StatelessWidget {
         TituloHoja(
           esResponsable ? 'Cobros' : 'Tus cobros',
           nota: esResponsable
-              ? 'Lo que pides a cada uno: cuotas, inscripción, equipación… '
-                    'Todo se paga al equipo.'
-              : pendiente == 0
-              ? 'No tienes nada pendiente con el equipo.'
-              : 'Debes ${euros(pendiente)} al equipo.',
+              ? 'Cuotas, inscripción, equipación… Todo se paga al equipo.'
+              : null,
           tamano: 24,
         ),
         if (esResponsable)
@@ -126,45 +116,27 @@ class BloqueCuotas extends StatelessWidget {
       (c) => pagoDelCargo(pagos, cuota.id, c.usuarioId) == null,
     );
     return Container(
-      padding: const EdgeInsets.only(bottom: 8),
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: TemaSquadra.borde)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: ExpansionTile(
+        // Sigue abierto al volver a leer tras un cambio.
+        key: PageStorageKey('cobro-${cuota.id}'),
+        tilePadding: EdgeInsets.zero,
+        childrenPadding: const EdgeInsets.only(bottom: 8),
+        shape: const Border(),
+        collapsedShape: const Border(),
+        title: Text(
+          cuota.concepto,
+          style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 16),
+        ),
+        subtitle: Text(
+          'Cobrado ${euros(cobrado)} de ${euros(total)} · '
+          '${pagados.length} de ${cuota.cargos.length} han pagado'
+          '${_limite(cuota)}',
+          style: const TextStyle(color: TemaSquadra.tenue),
+        ),
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      cuota.concepto,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 16,
-                      ),
-                    ),
-                    Text(
-                      'Cobrado ${euros(cobrado)} de ${euros(total)} · '
-                      '${pagados.length} de ${cuota.cargos.length} han pagado'
-                      '${_limite(cuota)}',
-                      style: const TextStyle(color: TemaSquadra.tenue),
-                    ),
-                  ],
-                ),
-              ),
-              if (sinPagos)
-                IconButton(
-                  onPressed: alEliminar == null
-                      ? null
-                      : () => alEliminar!(cuota),
-                  tooltip: 'Eliminar la cuota «${cuota.concepto}»',
-                  icon: const Icon(Icons.delete_outline),
-                ),
-            ],
-          ),
           for (final cargo
               in [...cuota.cargos]..sort(
                 (a, b) => _nombre(a.usuarioId).compareTo(_nombre(b.usuarioId)),
@@ -200,6 +172,15 @@ class BloqueCuotas extends StatelessWidget {
                       ],
                     )
                   : null,
+            ),
+          if (sinPagos)
+            Align(
+              alignment: Alignment.centerLeft,
+              child: TextButton.icon(
+                onPressed: alEliminar == null ? null : () => alEliminar!(cuota),
+                icon: const Icon(Icons.delete_outline),
+                label: Text('Eliminar «${cuota.concepto}»'),
+              ),
             ),
         ],
       ),

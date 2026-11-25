@@ -385,9 +385,23 @@ Future<void> _elegir(WidgetTester tester, String boton, String metodo) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _pestana(WidgetTester tester, String nombre) async {
+  await tester.tap(find.text(nombre));
+  await tester.pumpAndSettle();
+}
+
+Cuota _cuota(String id, String concepto, List<CargoCuota> cargos) => (
+  id: id,
+  concepto: concepto,
+  creada: DateTime(2026, 12, 1),
+  fechaLimite: null,
+  deSaldo: false,
+  cargos: cargos,
+);
+
 void main() {
-  testWidgets('el responsable pide una cuota con importes distintos y apunta '
-      'lo que cobra', (tester) async {
+  testWidgets('el responsable pide un cobro con importes distintos, cambia '
+      'uno y apunta lo que cobra', (tester) async {
     final gastos = _Gastos();
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
     expect(
@@ -405,7 +419,7 @@ void main() {
       '15',
     );
     await tester.pump();
-    // Por defecto, todos menos quien la pide.
+    // Por defecto, todos menos quien lo pide.
     expect(find.text('A quién (2): cobrarás 30,00 € en total'), findsOneWidget);
     await tester.tap(find.text('Un importe distinto para cada uno'));
     await tester.pumpAndSettle();
@@ -421,10 +435,15 @@ void main() {
       gastos.listaCuotas.single.cargos.map((c) => (c.usuarioId, c.importe)),
       [('ana', 1000), ('marcos', 1500)],
     );
+    // Plegado se ve solo el progreso; al abrirlo, cada persona.
     expect(
       find.text('Cobrado 0,00 € de 25,00 € · 0 de 2 han pagado'),
       findsOneWidget,
     );
+    expect(find.text('Cobrado'), findsNothing);
+    await tester.tap(find.text('Cuota de diciembre'));
+    await tester.pumpAndSettle();
+
     // Mientras Ana no lo pague, se puede cambiar lo que se le pide.
     await tester.tap(find.byTooltip('Cambiar el importe de Ana'));
     await tester.pumpAndSettle();
@@ -453,49 +472,41 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('Pagado el 2 dic 2026 · Efectivo'), findsOneWidget);
-    // Lo ya pagado no se puede cambiar.
+    // Lo ya pagado no se cambia y el cobro ya no se puede borrar.
     expect(find.byTooltip('Cambiar el importe de Marcos'), findsNothing);
-    // Con un pago ya no se puede borrar la cuota.
-    expect(
-      find.byTooltip('Eliminar la cuota «Cuota de diciembre»'),
-      findsNothing,
-    );
+    expect(find.text('Eliminar «Cuota de diciembre»'), findsNothing);
   });
 
-  testWidgets('el jugador paga su cuota y no cuenta hasta que el responsable '
-      'la confirma', (tester) async {
+  testWidgets('el jugador ve arriba lo que tiene que pagar y no cuenta hasta '
+      'que el responsable lo confirma', (tester) async {
     final gastos = _Gastos()
-      ..listaCuotas.add((
-        id: 'c1',
-        concepto: 'Cuota de diciembre',
-        creada: DateTime(2026, 12, 1),
-        fechaLimite: null,
-        deSaldo: false,
-        cargos: const [
+      ..listaCuotas.add(
+        _cuota('c1', 'Cuota de diciembre', const [
           (usuarioId: 'marcos', importe: 1500),
           (usuarioId: 'ana', importe: 1000),
-        ],
-      ));
+        ]),
+      );
     await _ver(tester, _panel('marcos', gastos));
-    expect(find.text('Tus cobros'), findsOneWidget);
-    expect(find.text('Debes 15,00 € al equipo.'), findsOneWidget);
+    // 15 € del cobro y 25 € de los gastos, que aún no se han pedido.
+    expect(find.text('Tienes que pagar 40,00 €'), findsOneWidget);
+    expect(find.textContaining('25,00 € son de los gastos'), findsOneWidget);
     expect(find.text('10,00 €'), findsNothing);
     expect(find.text('Nuevo cobro'), findsNothing);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Pagar').first);
     await tester.pumpAndSettle();
-    // Su propia cuota también se puede pagar con tarjeta.
+    // Su propio cobro se puede pagar con tarjeta.
     expect(find.text('Tarjeta (ahora, con Stripe)'), findsOneWidget);
     await tester.tap(find.text('Bizum'));
     await tester.pumpAndSettle();
     expect(gastos.listaPagos.single.estado, EstadoPago.pendiente);
     // Se avisa por correo al responsable de que tiene un pago por confirmar.
     expect(gastos.avisos, [('pago', gastos.listaPagos.single.id)]);
-    expect(find.text('Pagado por Bizum, falta confirmarlo'), findsOneWidget);
+    expect(find.text('Tienes que pagar 25,00 €'), findsOneWidget);
     expect(find.text('Falta que el responsable lo confirme.'), findsOneWidget);
     expect((await gastos.caja('marcos', 'liga')).ingresos, 0);
 
-    // El responsable lo ve en «Por confirmar» y lo confirma.
+    // El responsable lo ve arriba, en «Por confirmar», y lo confirma.
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
     expect(
       find.text('Marcos dice que ha pagado 15,00 € de «Cuota de diciembre»'),
@@ -517,13 +528,12 @@ void main() {
       'paga entre sí', (tester) async {
     final gastos = _Gastos();
     await _ver(tester, _panel('marcos', gastos));
-    expect(find.text('Debes aportar 25,00 €'), findsOneWidget);
-    expect(find.textContaining('Se paga al equipo'), findsOneWidget);
+    expect(find.text('Tienes que pagar 25,00 €'), findsOneWidget);
     expect(find.text('Quién paga a quién'), findsNothing);
-    expect(find.text('Me lo ha dado'), findsNothing);
 
     // Lucía pide los saldos: un cobro con lo que debe cada uno.
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    await _pestana(tester, 'Gastos y saldos');
     expect(find.text('Marcos debe al equipo'), findsOneWidget);
     expect(find.text('El equipo debe a Ana'), findsOneWidget);
     await tester.tap(find.text('Cobrar saldos'));
@@ -537,13 +547,12 @@ void main() {
       {'marcos': 2500, 'lucia': 5500},
     );
     expect(gastos.avisos.last, ('cuota', saldo.id));
-    // Lucía apunta lo suyo: lo tiene ella, cuenta al momento.
+    // Lucía paga lo suyo desde arriba: lo tiene ella, cuenta al momento.
     await _elegir(tester, 'Pagar', 'Efectivo');
 
     // Marcos lo paga por Bizum y Lucía lo confirma.
     await _ver(tester, _panel('marcos', gastos));
     await _elegir(tester, 'Pagar', 'Bizum');
-    expect(find.text('Debes aportar 25,00 €'), findsOneWidget);
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
@@ -552,6 +561,7 @@ void main() {
 
     // Con 80 € en caja, Lucía devuelve a Ana; cuenta cuando Ana lo confirma.
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    await _pestana(tester, 'Gastos y saldos');
     await tester.tap(find.widgetWithText(OutlinedButton, 'Devolver'));
     await tester.pumpAndSettle();
     await tester.tap(find.widgetWithText(FilledButton, 'Devolver'));
@@ -562,6 +572,7 @@ void main() {
       findsOneWidget,
     );
     await _ver(tester, _panel('ana', gastos, cargo: 'capitan'));
+    expect(find.text('El equipo te debe 80,00 €'), findsOneWidget);
     expect(
       find.text('El equipo dice que te ha devuelto 80,00 €'),
       findsOneWidget,
@@ -570,21 +581,19 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Estás al día'), findsOneWidget);
     // Todos a cero, también la caja, y la suma cuadra.
-    expect(find.text('cuadra al céntimo'), findsOneWidget);
-    expect(find.text('Saldos de los gastos'), findsNothing);
+    await _pestana(tester, 'Gastos y saldos');
+    expect(find.text('Gastado: 150,00 € · cuadra al céntimo'), findsOneWidget);
+    expect(find.text('Arreglar saldos'), findsNothing);
   });
 
   testWidgets('el responsable paga el árbitro con la caja, sin pasar de lo '
       'que hay', (tester) async {
     final gastos = _Gastos()
-      ..listaCuotas.add((
-        id: 'c1',
-        concepto: 'Cuota de diciembre',
-        creada: DateTime(2026, 12, 1),
-        fechaLimite: null,
-        deSaldo: false,
-        cargos: const [(usuarioId: 'marcos', importe: 1500)],
-      ));
+      ..listaCuotas.add(
+        _cuota('c1', 'Cuota de diciembre', const [
+          (usuarioId: 'marcos', importe: 1500),
+        ]),
+      );
     await gastos.pagarCuota(
       'lucia',
       'liga',
@@ -594,6 +603,12 @@ void main() {
       metodo: MetodoPago.bizum,
     );
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    // Arriba, la caja en una línea.
+    expect(
+      find.text('Caja del equipo: 15,00 € · por cobrar 0,00 €'),
+      findsOneWidget,
+    );
+    await _pestana(tester, 'Caja');
     await tester.tap(find.text('Pagar con la caja'));
     await tester.pumpAndSettle();
     expect(find.text('Hay 15,00 € en la caja.'), findsOneWidget);
@@ -619,17 +634,14 @@ void main() {
     tester,
   ) async {
     final gastos = _Gastos()
-      ..listaCuotas.add((
-        id: 'c1',
-        concepto: 'Cuota de diciembre',
-        creada: DateTime(2026, 12, 1),
-        fechaLimite: null,
-        deSaldo: false,
-        cargos: const [(usuarioId: 'marcos', importe: 1500)],
-      ));
+      ..listaCuotas.add(
+        _cuota('c1', 'Cuota de diciembre', const [
+          (usuarioId: 'marcos', importe: 1500),
+        ]),
+      );
     await _ver(tester, _panel('marcos', gastos, archivada: true));
     final pagar = tester.widget<FilledButton>(
-      find.widgetWithText(FilledButton, 'Pagar'),
+      find.widgetWithText(FilledButton, 'Pagar').first,
     );
     expect(pagar.onPressed, isNull);
   });
@@ -638,14 +650,19 @@ void main() {
     tester,
   ) async {
     await _ver(tester, _panel('marcos', _Gastos()));
-    expect(find.text('Debes aportar 25,00 €'), findsOneWidget);
+    await _pestana(tester, 'Gastos y saldos');
     expect(find.text('+80,00 €'), findsOneWidget);
     expect(find.text('−25,00 €'), findsOneWidget);
     expect(find.text('−55,00 €'), findsOneWidget);
-    expect(find.text('Debe recibir '), findsOneWidget);
-    expect(find.text('Debe aportar '), findsNWidgets(2));
-    expect(find.text('150,00 €'), findsNWidgets(2));
-    expect(find.text('cuadra al céntimo'), findsOneWidget);
+    expect(find.text('Debe recibir'), findsOneWidget);
+    expect(find.text('Debe aportar'), findsNWidgets(2));
+    expect(
+      find.text('Pagó 120,00 € · le corresponden 40,00 €'),
+      findsOneWidget,
+    );
+    expect(find.text('Gastado: 150,00 € · cuadra al céntimo'), findsOneWidget);
     expect(find.text('Marcos (tú)'), findsOneWidget);
+    // La caja no sale mientras no guarde dinero de los saldos.
+    expect(find.text('Caja del equipo'), findsNothing);
   });
 }

@@ -136,11 +136,7 @@ class BloquePorConfirmar extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
-        const TituloHoja(
-          'Por confirmar',
-          nota: 'Un pago no cuenta hasta que lo confirma quien lo recibe.',
-          tamano: 24,
-        ),
+        const TituloHoja('Por confirmar', tamano: 20),
         for (final p in aMi)
           _Fila(
             titulo:
@@ -206,24 +202,18 @@ class BloquePorConfirmar extends StatelessWidget {
   }
 }
 
-/// Los saldos de los gastos se arreglan con el equipo, nunca entre
-/// compañeros: quien debe lo paga al equipo cuando el responsable lo pide como
-/// cobro, y el equipo devuelve a quien le deben. El responsable ve a todos y
-/// tiene los botones; cada jugador, solo lo suyo.
+/// Solo el responsable: los saldos de los gastos se arreglan con el equipo,
+/// nunca entre compañeros. Quien debe lo paga cuando se le pide como cobro y
+/// el equipo devuelve a quien le deben.
 class BloqueSaldos extends StatelessWidget {
   const BloqueSaldos({
     super.key,
-    required this.cuenta,
-    required this.esResponsable,
     required this.saldos,
     required this.salidas,
     required this.nombre,
     required this.alCobrar,
     required this.alDevolver,
   });
-
-  final String cuenta;
-  final bool esResponsable;
 
   /// Saldo de cada miembro (sin la caja), ya con lo pagado y lo devuelto.
   final List<SaldoMiembro> saldos;
@@ -250,38 +240,16 @@ class BloqueSaldos extends StatelessWidget {
       for (final f in saldos)
         if (f.saldo > 0) f,
     ];
-    if (!esResponsable) {
-      final mio = saldos.where((f) => f.usuarioId == cuenta).firstOrNull;
-      if (mio == null || mio.saldo == 0) return const SizedBox.shrink();
-      final enCamino = _enCamino(cuenta);
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 6,
-        children: [
-          const TituloHoja('Tu saldo con el equipo', tamano: 24),
-          Text(
-            mio.saldo < 0
-                ? 'Debes ${euros(-mio.saldo)} por los gastos. Se paga al '
-                      'equipo: te saldrá en tus cobros cuando el responsable '
-                      'lo pida.'
-                : enCamino > 0
-                ? 'El equipo te ha devuelto ${euros(enCamino)}: confírmalo en '
-                      '«Por confirmar».'
-                : 'El equipo te devolverá ${euros(mio.saldo)}.',
-          ),
-        ],
-      );
-    }
     if (deben.isEmpty && reciben.isEmpty) return const SizedBox.shrink();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
       children: [
         const TituloHoja(
-          'Saldos de los gastos',
+          'Arreglar saldos',
           nota:
-              'Nadie se paga entre sí: quien debe paga al equipo y el '
-              'equipo devuelve a quien le deben.',
+              'Quien debe paga al equipo; el equipo devuelve a quien le '
+              'deben.',
           tamano: 24,
         ),
         if (deben.isNotEmpty) ...[

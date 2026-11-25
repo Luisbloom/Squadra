@@ -9,15 +9,13 @@ import 'package:squadra/balance/balance.dart';
 import 'package:squadra/balance/caja.dart';
 import 'package:squadra/balance/cuotas.dart';
 import 'package:squadra/balance/pagos.dart';
+import 'package:squadra/balance/resumen.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
-import 'package:squadra/tema/marco_club.dart';
-import 'package:squadra/plantilla/carta_jugador.dart';
-import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -55,6 +53,7 @@ class _PanelBalanceState extends State<PanelBalance> {
   late final _equipo = widget.servicioEquipo ?? EquipoSupabase();
   Future<_Datos>? _consulta;
   bool _ocupado = false;
+  var _vista = _Vista.cobros;
   String? _aviso;
   late final _vuelta = AppLifecycleListener(
     onResume: () {
@@ -486,81 +485,111 @@ class _PanelBalanceState extends State<PanelBalance> {
             if (c.deSaldo) c.id,
         }, salidas),
       );
+      final mio = filas.where((f) => f.usuarioId == widget.cuenta).firstOrNull;
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        spacing: 28,
+        spacing: 20,
         children: [
           if (_aviso != null) Semantics(liveRegion: true, child: Text(_aviso!)),
-          BloquePorConfirmar(
+          // Arriba, solo lo que te toca a ti y lo que espera tu confirmación.
+          LoTuyo(
             cuenta: widget.cuenta,
-            esResponsable: responsable,
+            cuotas: cuotas,
             pagos: pagos,
-            nombre: nombre,
-            concepto: concepto,
-            alResolver: activo ? _resolver : null,
             salidas: salidas,
-            alResponder: activo ? _responderDevolucion : null,
-          ),
-          BloqueCaja(
-            caja: caja,
-            salidas: salidas,
-            esResponsable: responsable,
-            alPagar: activo ? () => _pagarConCaja(caja) : null,
-            alAnular: activo ? _anularSalida : null,
-          ),
-          if (responsable || cuotas.isNotEmpty)
-            BloqueCuotas(
+            saldo: mio?.saldo ?? 0,
+            alPagar: activo
+                ? (c, cargo) => _pagarCuota(c, cargo, nombre)
+                : null,
+            caja: responsable ? caja : null,
+            debajo: BloquePorConfirmar(
               cuenta: widget.cuenta,
-              cuotas: cuotas,
-              pagos: pagos,
-              miembros: miembros,
               esResponsable: responsable,
-              hoy: DateTime.now(),
-              alNueva: activo ? () => _nuevaCuota(miembros) : null,
-              alPagar: activo
-                  ? (c, cargo) => _pagarCuota(c, cargo, nombre)
-                  : null,
-              alEliminar: activo ? _eliminarCuota : null,
-              alEditar: activo
-                  ? (c, cargo) => _editarCargo(c, cargo, nombre)
-                  : null,
+              pagos: pagos,
+              nombre: nombre,
+              concepto: concepto,
+              alResolver: activo ? _resolver : null,
+              salidas: salidas,
+              alResponder: activo ? _responderDevolucion : null,
             ),
-          BloqueSaldos(
-            cuenta: widget.cuenta,
-            esResponsable: responsable,
-            saldos: [
-              for (final f in filas)
-                if (f.usuarioId != idCaja) f,
+          ),
+          // El resto, de uno en uno.
+          SegmentedButton<_Vista>(
+            showSelectedIcon: false,
+            segments: const [
+              ButtonSegment(value: _Vista.cobros, label: Text('Cobros')),
+              ButtonSegment(
+                value: _Vista.saldos,
+                label: Text('Gastos y saldos'),
+              ),
+              ButtonSegment(value: _Vista.caja, label: Text('Caja')),
             ],
-            salidas: salidas,
-            nombre: nombre,
-            alCobrar: activo ? _cobrarSaldos : null,
-            alDevolver: activo ? (u, i) => _devolver(u, i, nombre) : null,
+            selected: {_vista},
+            onSelectionChanged: (v) => setState(() => _vista = v.single),
           ),
-          _Balance(
-            cuenta: widget.cuenta,
-            filas: filas,
-            cartas: {
-              for (final (m, carta) in cartasDelEquipo(miembros))
-                m.usuarioId: carta,
-            },
-            nombres: nombres,
-            total: gastos.fold(0, (s, g) => s + g.importe),
-            cantidad: gastos.length,
-          ),
-          BloqueMovimientos(
-            cuenta: widget.cuenta,
-            esResponsable: responsable,
-            pagos: pagos,
-            nombre: nombre,
-            concepto: concepto,
-            alAnular: activo ? (p) => _resolver(p, 'anular') : null,
-          ),
+          ...switch (_vista) {
+            _Vista.cobros => [
+              BloqueCuotas(
+                cuenta: widget.cuenta,
+                cuotas: cuotas,
+                pagos: pagos,
+                miembros: miembros,
+                esResponsable: responsable,
+                hoy: DateTime.now(),
+                alNueva: activo ? () => _nuevaCuota(miembros) : null,
+                alPagar: activo
+                    ? (c, cargo) => _pagarCuota(c, cargo, nombre)
+                    : null,
+                alEliminar: activo ? _eliminarCuota : null,
+                alEditar: activo
+                    ? (c, cargo) => _editarCargo(c, cargo, nombre)
+                    : null,
+              ),
+            ],
+            _Vista.saldos => [
+              if (responsable)
+                BloqueSaldos(
+                  saldos: [
+                    for (final f in filas)
+                      if (f.usuarioId != idCaja) f,
+                  ],
+                  salidas: salidas,
+                  nombre: nombre,
+                  alCobrar: activo ? _cobrarSaldos : null,
+                  alDevolver: activo ? (u, i) => _devolver(u, i, nombre) : null,
+                ),
+              TablaSaldos(
+                cuenta: widget.cuenta,
+                filas: filas,
+                nombres: nombres,
+                total: gastos.fold(0, (s, g) => s + g.importe),
+              ),
+            ],
+            _Vista.caja => [
+              BloqueCaja(
+                caja: caja,
+                salidas: salidas,
+                esResponsable: responsable,
+                alPagar: activo ? () => _pagarConCaja(caja) : null,
+                alAnular: activo ? _anularSalida : null,
+              ),
+              BloqueMovimientos(
+                cuenta: widget.cuenta,
+                esResponsable: responsable,
+                pagos: pagos,
+                nombre: nombre,
+                concepto: concepto,
+                alAnular: activo ? (p) => _resolver(p, 'anular') : null,
+              ),
+            ],
+          },
         ],
       );
     },
   );
 }
+
+enum _Vista { cobros, saldos, caja }
 
 typedef _Datos = ({
   List<Gasto> gastos,
@@ -570,239 +599,6 @@ typedef _Datos = ({
   EstadoCaja caja,
   List<SalidaCaja> salidas,
 });
-
-class _Balance extends StatelessWidget {
-  const _Balance({
-    required this.cuenta,
-    required this.filas,
-    required this.cartas,
-    required this.nombres,
-    required this.total,
-    required this.cantidad,
-  });
-
-  final String cuenta;
-  final List<SaldoMiembro> filas;
-  final Map<String, DatosCarta> cartas;
-  final Map<String, String> nombres;
-  final int total, cantidad;
-
-  String _nombre(String id) =>
-      (nombres[id] ?? 'Antiguo miembro') + (id == cuenta ? ' (tú)' : '');
-
-  @override
-  Widget build(BuildContext context) {
-    final mio = filas.where((f) => f.usuarioId == cuenta).firstOrNull;
-    final asignado = filas.fold(0, (s, f) => s + f.asignado);
-    final suma = filas.fold(0, (s, f) => s + f.saldo);
-    // Un único momento animado: tu saldo cuenta hasta su valor y las cartas
-    // van apareciendo una detrás de otra.
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: 1),
-      duration: duracionClub(context) == Duration.zero
-          ? Duration.zero
-          : const Duration(milliseconds: 1100),
-      curve: Curves.easeOutCubic,
-      builder: (context, avance, _) {
-        final plantilla = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 18,
-          children: [
-            if (mio != null) _TuSaldo(fila: mio, avance: avance),
-            const TituloHoja('Saldo entre compañeros', tamano: 24),
-            Wrap(
-              spacing: 14,
-              runSpacing: 18,
-              children: [
-                for (final (i, fila) in filas.indexed)
-                  Opacity(
-                    opacity: ((avance * (1 + filas.length * .1)) - i * .1)
-                        .clamp(0.0, 1.0),
-                    child: _CartaSaldo(
-                      fila: fila,
-                      nombre: _nombre(fila.usuarioId),
-                      carta: cartas[fila.usuarioId],
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        );
-        final cuentas = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          spacing: 14,
-          children: [
-            const TituloHoja('Cuentas de la temporada', tamano: 24),
-            Wrap(
-              spacing: 32,
-              runSpacing: 12,
-              children: [
-                _Cifra('Gastado', euros(total), '$cantidad gastos'),
-                _Cifra('Repartido', euros(asignado), 'entre los miembros'),
-                _Cifra(
-                  'Suma de saldos',
-                  euros(suma),
-                  suma == 0 ? 'cuadra al céntimo' : 'no cuadra',
-                ),
-              ],
-            ),
-          ],
-        );
-        return LayoutBuilder(
-          builder: (context, limites) => limites.maxWidth >= 820
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 28,
-                  children: [
-                    Expanded(flex: 3, child: plantilla),
-                    Expanded(flex: 2, child: cuentas),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 28,
-                  children: [plantilla, cuentas],
-                ),
-        );
-      },
-    );
-  }
-}
-
-class _TuSaldo extends StatelessWidget {
-  const _TuSaldo({required this.fila, required this.avance});
-  final SaldoMiembro fila;
-  final double avance;
-
-  @override
-  Widget build(BuildContext context) {
-    final visible = (fila.saldo.abs() * avance).round();
-    final titular = switch (fila.saldo) {
-      > 0 => 'Debes recibir ${euros(visible)}',
-      < 0 => 'Debes aportar ${euros(visible)}',
-      _ => 'Estás al día',
-    };
-    return Semantics(
-      // Se anuncia el valor final, no la cuenta animada.
-      label: '${estadoSaldo(fila.saldo)}: ${euros(fila.saldo.abs())}',
-      excludeSemantics: true,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          TituloHoja(
-            'Tu saldo',
-            nota: switch (fila.saldo - (fila.pagado - fila.asignado)) {
-              0 =>
-                'Has pagado ${euros(fila.pagado)} y te corresponden '
-                    '${euros(fila.asignado)}.',
-              final liquidado =>
-                'Has pagado ${euros(fila.pagado)}, te corresponden '
-                    '${euros(fila.asignado)} y has '
-                    '${liquidado > 0 ? 'pagado a otros' : 'cobrado'} '
-                    '${euros(liquidado.abs())}.',
-            },
-          ),
-          const SizedBox(height: 6),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(
-              titular,
-              style: TextStyle(
-                fontFamily: TemaSquadra.marcador,
-                fontWeight: FontWeight.w600,
-                fontSize: 54,
-                height: 1,
-                color: fila.saldo < 0
-                    ? TemaSquadra.negativo
-                    : TemaSquadra.destacado,
-                fontFeatures: TemaSquadra.cifras,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-/// La carta de un miembro con su estado y su saldo debajo.
-class _CartaSaldo extends StatelessWidget {
-  const _CartaSaldo({
-    required this.fila,
-    required this.nombre,
-    required this.carta,
-  });
-
-  final SaldoMiembro fila;
-  final String nombre;
-  final DatosCarta? carta;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    width: 132,
-    child: Column(
-      spacing: 4,
-      children: [
-        if (carta != null) CartaJugador(carta!, ancho: 120),
-        Text(
-          nombre,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: FontWeight.w700),
-        ),
-        Wrap(
-          alignment: WrapAlignment.center,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            Text(
-              '${estadoSaldo(fila.saldo)} ',
-              style: const TextStyle(fontSize: 12, color: TemaSquadra.tenue),
-            ),
-            Text(
-              euros(fila.saldo, signo: true),
-              style: TextStyle(
-                fontFamily: TemaSquadra.marcador,
-                fontWeight: FontWeight.w600,
-                fontSize: 20,
-                height: 1,
-                color: fila.saldo < 0
-                    ? TemaSquadra.negativo
-                    : fila.saldo > 0
-                    ? TemaSquadra.destacado
-                    : TemaSquadra.tinta,
-                fontFeatures: TemaSquadra.cifras,
-              ),
-            ),
-          ],
-        ),
-      ],
-    ),
-  );
-}
-
-class _Cifra extends StatelessWidget {
-  const _Cifra(this.etiqueta, this.valor, this.nota);
-  final String etiqueta, valor, nota;
-
-  @override
-  Widget build(BuildContext context) {
-    final textos = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(etiqueta, style: textos.bodySmall),
-        Text(
-          valor,
-          style: textos.headlineSmall?.copyWith(
-            fontFeatures: TemaSquadra.cifras,
-          ),
-        ),
-        Text(nota, style: textos.bodySmall),
-      ],
-    );
-  }
-}
 
 /// Pide el nuevo importe de un cobro para una persona.
 class _NuevoImporte extends StatefulWidget {
