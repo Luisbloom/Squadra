@@ -1,49 +1,31 @@
 import 'package:flutter/material.dart';
-import 'package:squadra/balance/balance.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
-import 'package:squadra/gastos/gasto.dart';
-import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
-enum NivelCarta { oro, plata, bronce }
-
-/// Oro si debe recibir, plata si está al día y bronce si debe aportar.
-NivelCarta nivelCarta(int saldo) => saldo > 0
-    ? NivelCarta.oro
-    : saldo < 0
-    ? NivelCarta.bronce
-    : NivelCarta.plata;
-
-/// La «media» de la carta: el saldo en euros enteros, con signo.
-String mediaCarta(int saldo) {
-  final euros = saldo.abs() ~/ 100;
-  if (saldo > 0) return '+$euros';
-  if (saldo < 0 && euros > 0) return '−$euros';
-  return '0';
-}
-
+/// Lo que enseña la carta. Nada de dinero: deber o tener a favor no dice nada
+/// de un jugador y la plantilla la ve todo el equipo.
 class DatosCarta {
-  const DatosCarta({
-    required this.nombre,
-    required this.posicion,
-    required this.saldo,
-    required this.pagado,
-    required this.asignado,
-    required this.gastosPagados,
-    required this.repartos,
-    this.dorsal,
-  });
+  const DatosCarta({required this.nombre, required this.posicion, this.dorsal});
 
   final String nombre;
 
   /// Abreviatura de tres letras: POR, CIE, ALA, PIV o el cargo (ENT, RES…).
   final String posicion;
   final int? dorsal;
-
-  /// Céntimos.
-  final int saldo, pagado, asignado;
-  final int gastosPagados, repartos;
 }
+
+/// El nombre entero de una abreviatura de [abreviaturaPosicion].
+String nombrePosicion(String abreviatura) => switch (abreviatura) {
+  'POR' => 'Portero',
+  'CIE' => 'Cierre',
+  'ALA' => 'Ala',
+  'PIV' => 'Pívot',
+  'RES' => 'Responsable',
+  'ENT' => 'Entrenador',
+  'CAP' => 'Capitán',
+  'NUE' => 'Nuevo fichaje',
+  _ => 'Jugador',
+};
 
 /// Carta de jugador al estilo de los cromos de fútbol. Se dibuja siempre a
 /// 150 × 212 y se escala entera, así ninguna pieza se descuadra.
@@ -57,33 +39,13 @@ class CartaJugador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final nivel = nivelCarta(datos.saldo);
-    final (claro, medio, oscuro, tinta) = switch (nivel) {
-      NivelCarta.oro => (
-        const Color(0xFFFFF1B8),
-        const Color(0xFFE8C25A),
-        const Color(0xFFB98A2C),
-        const Color(0xFF3B2A06),
-      ),
-      NivelCarta.plata => (
-        const Color(0xFFFFFFFF),
-        const Color(0xFFCFD5DD),
-        const Color(0xFF8F98A5),
-        const Color(0xFF22262C),
-      ),
-      NivelCarta.bronce => (
-        const Color(0xFFF6C9A0),
-        const Color(0xFFC98A52),
-        const Color(0xFF8A5326),
-        const Color(0xFF2E1605),
-      ),
-    };
-    final estado = estadoSaldo(datos.saldo).toLowerCase();
+    // Todas iguales, en plata, hasta que haya estadísticas de juego.
+    const claro = Color(0xFFFFFFFF), medio = Color(0xFFCFD5DD);
+    const oscuro = Color(0xFF8F98A5), tinta = Color(0xFF22262C);
     return Semantics(
       label:
-          '${datos.nombre}, ${datos.posicion}'
-          '${datos.dorsal == null ? '' : ', dorsal ${datos.dorsal}'}: '
-          '$estado ${euros(datos.saldo.abs())}',
+          '${datos.nombre}, ${nombrePosicion(datos.posicion)}'
+          '${datos.dorsal == null ? '' : ', dorsal ${datos.dorsal}'}',
       excludeSemantics: true,
       child: SizedBox(
         width: ancho,
@@ -129,14 +91,9 @@ class CartaJugador extends StatelessWidget {
                             children: [
                               FittedBox(
                                 child: Text(
-                                  mediaCarta(datos.saldo),
+                                  datos.posicion,
                                   style: const TextStyle(fontSize: 28),
                                 ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                datos.posicion,
-                                style: const TextStyle(fontSize: 16),
                               ),
                               const SizedBox(height: 5),
                               Container(
@@ -194,7 +151,7 @@ class CartaJugador extends StatelessWidget {
                           left: 14,
                           right: 14,
                           top: 131,
-                          child: _Estadisticas(datos, tinta),
+                          child: _Puesto(datos, tinta),
                         ),
                       ],
                     ),
@@ -209,42 +166,24 @@ class CartaJugador extends StatelessWidget {
   }
 }
 
-/// Debajo del nombre, una sola cosa: qué significa el saldo y su importe
-/// exacto. (Antes eran seis cifras de «valoración» sin mucho sentido.)
-class _Estadisticas extends StatelessWidget {
-  const _Estadisticas(this.datos, this.tinta);
+/// Debajo del nombre, el puesto con todas sus letras.
+class _Puesto extends StatelessWidget {
+  const _Puesto(this.datos, this.tinta);
   final DatosCarta datos;
   final Color tinta;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      Text(
-        estadoSaldo(datos.saldo).toUpperCase(),
-        maxLines: 1,
-        style: TextStyle(
-          fontFamily: 'Barlow',
-          fontWeight: FontWeight.w800,
-          fontSize: 11,
-          letterSpacing: .8,
-          color: tinta.withValues(alpha: .85),
-        ),
-      ),
-      // Al día no hay importe que enseñar.
-      if (datos.saldo != 0) ...[
-        const SizedBox(height: 4),
-        FittedBox(
-          child: Text(
-            euros(datos.saldo.abs()),
-            maxLines: 1,
-            style: const TextStyle(
-              fontSize: 26,
-              fontFeatures: TemaSquadra.cifras,
-            ),
-          ),
-        ),
-      ],
-    ],
+  Widget build(BuildContext context) => Text(
+    nombrePosicion(datos.posicion).toUpperCase(),
+    maxLines: 1,
+    textAlign: TextAlign.center,
+    style: TextStyle(
+      fontFamily: 'Barlow',
+      fontWeight: FontWeight.w800,
+      fontSize: 12,
+      letterSpacing: .8,
+      color: tinta.withValues(alpha: .85),
+    ),
   );
 }
 
@@ -337,33 +276,17 @@ String abreviaturaPosicion(String? posicion, String cargo) =>
       },
     };
 
-/// Las cartas de todos los miembros, ordenadas de quien más debe recibir a
-/// quien más debe aportar.
+/// Las cartas de todos los miembros, en el orden de [miembros].
 List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
-  List<Gasto> gastos,
-  List<MiembroEquipo> miembros, [
-  List<Transferencia> transferencias = const [],
-]) {
-  final porId = {for (final m in miembros) m.usuarioId: m};
-  return [
-    for (final s in calcularBalance(gastos, porId.keys, transferencias))
-      if (porId[s.usuarioId] case final m?)
-        (
-          m,
-          DatosCarta(
-            nombre: m.nombre,
-            posicion: abreviaturaPosicion(m.posicion, m.cargo),
-            dorsal: m.dorsal,
-            saldo: s.saldo,
-            pagado: s.pagado,
-            asignado: s.asignado,
-            gastosPagados: gastos
-                .where((g) => g.pagadorId == m.usuarioId)
-                .length,
-            repartos: gastos
-                .where((g) => g.partes.any((p) => p.usuarioId == m.usuarioId))
-                .length,
-          ),
-        ),
-  ];
-}
+  List<MiembroEquipo> miembros,
+) => [
+  for (final m in miembros)
+    (
+      m,
+      DatosCarta(
+        nombre: m.nombre,
+        posicion: abreviaturaPosicion(m.posicion, m.cargo),
+        dorsal: m.dorsal,
+      ),
+    ),
+];

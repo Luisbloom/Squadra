@@ -54,11 +54,6 @@ class _NuevoFichajeState extends State<NuevoFichaje> {
           yo?.cargo ?? temporada.cargo,
         ),
         dorsal: yo?.dorsal,
-        saldo: 0,
-        pagado: 0,
-        asignado: 0,
-        gastosPagados: 0,
-        repartos: 0,
       ),
     );
   }
@@ -99,15 +94,7 @@ class _NuevoFichajeState extends State<NuevoFichaje> {
                       respuesta.data ??
                       (
                         temporada: '',
-                        carta: const DatosCarta(
-                          nombre: 'Tú',
-                          posicion: 'NUE',
-                          saldo: 0,
-                          pagado: 0,
-                          asignado: 0,
-                          gastosPagados: 0,
-                          repartos: 0,
-                        ),
+                        carta: const DatosCarta(nombre: 'Tú', posicion: 'NUE'),
                       );
                   final listo =
                       respuesta.connectionState == ConnectionState.done;

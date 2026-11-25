@@ -14,15 +14,7 @@ void main() {
       dorsal: null,
       puesto: posicion,
     );
-    const carta = DatosCarta(
-      nombre: 'x',
-      posicion: 'JUG',
-      saldo: 0,
-      pagado: 0,
-      asignado: 0,
-      gastosPagados: 0,
-      repartos: 0,
-    );
+    const carta = DatosCarta(nombre: 'x', posicion: 'JUG');
     final plantilla = [
       m('portera', 'portero'),
       m('ala1', 'ala'),
@@ -57,15 +49,7 @@ void main() {
           dorsal: null,
           puesto: posicion,
         );
-        const carta = DatosCarta(
-          nombre: 'x',
-          posicion: 'JUG',
-          saldo: 0,
-          pagado: 0,
-          asignado: 0,
-          gastosPagados: 0,
-          repartos: 0,
-        );
+        const carta = DatosCarta(nombre: 'x', posicion: 'JUG');
         final (:pista, banquillo: _, libres: _) = alinear([
           for (final (id, posicion) in [
             ('portero', 'portero'),
@@ -126,19 +110,11 @@ void main() {
       dorsal: null,
       puesto: 'portero',
     );
-    DatosCarta carta(int saldo) => DatosCarta(
-      nombre: 'x',
-      posicion: 'POR',
-      saldo: saldo,
-      pagado: 0,
-      asignado: 0,
-      gastosPagados: 0,
-      repartos: 0,
-    );
+    DatosCarta carta() => DatosCarta(nombre: 'x', posicion: 'POR');
     final veterana = m('veterana'), nuevo = m('nuevo');
-    // El nuevo tiene mejor saldo y por eso llega primero en las cartas.
+    // El nuevo llega primero en las cartas.
     final cartas = porOrdenDeAlta(
-      [(nuevo, carta(80)), (veterana, carta(-55))],
+      [(nuevo, carta()), (veterana, carta())],
       [veterana, nuevo],
     );
     final (:pista, :banquillo, libres: _) = alinear(cartas);

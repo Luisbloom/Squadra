@@ -1,8 +1,6 @@
 import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
-import 'package:squadra/gastos/gasto.dart';
-import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -22,10 +20,8 @@ class PanelEquipo extends StatefulWidget {
     required this.alCaducar,
     required this.alActualizar,
     this.servicio,
-    this.servicioGastos,
   });
 
-  final ServicioGastos? servicioGastos;
   final String usuarioId;
   final Temporada temporada;
   final VoidCallback alCaducar;
@@ -45,30 +41,11 @@ class _PanelEquipoState extends State<PanelEquipo> {
     () => _servicio.invitaciones(widget.usuarioId, widget.temporada.id),
   );
 
-  /// Las cartas de la plantilla. Si no se pueden leer los gastos, las cartas
-  /// salen igual, con los saldos a cero.
+  /// Las cartas de la plantilla.
   late Future<List<(MiembroEquipo, DatosCarta)>> _cartas = _leerCartas();
-  Future<List<(MiembroEquipo, DatosCarta)>> _leerCartas() =>
-      _miembros.then((miembros) async {
-        List<Gasto> gastos;
-        List<Transferencia> transferencias;
-        try {
-          final servicio = widget.servicioGastos ?? GastosSupabase();
-          final pagos = servicio.transferencias(
-            widget.usuarioId,
-            widget.temporada.id,
-          )..ignore();
-          gastos = await servicio.listar(widget.usuarioId, widget.temporada.id);
-          transferencias = await pagos;
-        } catch (_) {
-          gastos = const [];
-          transferencias = const [];
-        }
-        return porOrdenDeAlta(
-          cartasDelEquipo(gastos, miembros, transferencias),
-          miembros,
-        );
-      });
+  Future<List<(MiembroEquipo, DatosCarta)>> _leerCartas() => _miembros.then(
+    (miembros) => porOrdenDeAlta(cartasDelEquipo(miembros), miembros),
+  );
   bool _gestionando = false;
   bool get _permiteCambios =>
       widget.temporada.esResponsable && !widget.temporada.archivada;

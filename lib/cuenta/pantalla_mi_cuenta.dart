@@ -1,8 +1,6 @@
-import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
-import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
@@ -18,14 +16,12 @@ class PantallaMiCuenta extends StatefulWidget {
     required this.alCaducar,
     this.servicioTemporadas,
     this.servicioEquipo,
-    this.servicioGastos,
   });
   final SesionCuenta sesion;
   final ServicioCuenta servicio;
   final VoidCallback alCaducar;
   final ServicioTemporadas? servicioTemporadas;
   final ServicioEquipo? servicioEquipo;
-  final ServicioGastos? servicioGastos;
 
   @override
   State<PantallaMiCuenta> createState() => _PantallaMiCuentaState();
@@ -54,14 +50,9 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
         id,
         activa.id,
       )..ignore();
-      final servicio = widget.servicioGastos ?? GastosSupabase();
-      final transferencias = servicio.transferencias(id, activa.id)..ignore();
-      final gastos = await servicio.listar(id, activa.id);
-      final mia = cartasDelEquipo(
-        gastos,
-        await miembros,
-        await transferencias,
-      ).where((c) => c.$1.usuarioId == id).firstOrNull;
+      final mia = cartasDelEquipo(await miembros)
+          .where((c) => c.$1.usuarioId == id)
+          .firstOrNull;
       return (temporadas: temporadas, carta: mia, en: activa);
     } catch (_) {
       return (temporadas: temporadas, carta: null, en: activa);
@@ -224,7 +215,7 @@ typedef _Perfil = ({
   Temporada? en,
 });
 
-/// Tu carta en la temporada activa: oro, plata o bronce según tu saldo.
+/// Tu carta en la temporada activa.
 class _TuCarta extends StatelessWidget {
   const _TuCarta({required this.perfil, required this.grande});
   final Future<_Perfil> perfil;
@@ -237,23 +228,14 @@ class _TuCarta extends StatelessWidget {
       final datos = respuesta.data;
       final carta = datos?.carta;
       if (carta == null || datos?.en == null) return const SizedBox.shrink();
-      final saldo = carta.$2.saldo;
       final nota =
-          '${switch (nivelCarta(saldo)) {
-            NivelCarta.oro => 'Oro',
-            NivelCarta.plata => 'Plata',
-            NivelCarta.bronce => 'Bronce',
-          }} en ${datos!.en!.datos.nombre}: '
-          '${saldo == 0
-              ? 'estás al día'
-              : saldo < 0
-              ? 'debes aportar ${euros(-saldo)}'
-              : 'te deben ${euros(saldo)}'}.';
-      final estilo = TextStyle(
+          '${nombrePosicion(carta.$2.posicion)} en '
+          '${datos!.en!.datos.nombre}.';
+      const estilo = TextStyle(
         fontFamily: TemaSquadra.mano,
         fontSize: 17,
         height: 1.3,
-        color: saldo < 0 ? TemaSquadra.negativo : TemaSquadra.destacado,
+        color: TemaSquadra.destacado,
       );
       if (grande) {
         return Column(

@@ -103,10 +103,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
             ),
           );
           final plantilla = _Plantilla(
-            cartas: porOrdenDeAlta(
-              cartasDelEquipo(gastos, miembros, transferencias),
-              miembros,
-            ),
+            cartas: porOrdenDeAlta(cartasDelEquipo(miembros), miembros),
             cuenta: widget.cuenta,
             alPulsar: () => widget.alIr(SeccionTemporada.miembros),
           );
@@ -521,13 +518,13 @@ class _Plantilla extends StatelessWidget {
                           Positioned(
                             left: sitio(fraccion).dx,
                             top: sitio(fraccion).dy,
-                            // La tuya brilla con el color de su nivel.
+                            // La tuya brilla.
                             child: m.usuarioId == cuenta
                                 ? DecoratedBox(
                                     decoration: BoxDecoration(
                                       boxShadow: [
                                         BoxShadow(
-                                          color: _nivel(datos.saldo)
+                                          color: TemaSquadra.destacado
                                               .withValues(alpha: .75),
                                           blurRadius: 18,
                                         ),
@@ -560,14 +557,6 @@ class _Plantilla extends StatelessWidget {
     );
   }
 }
-
-/// Oro si le deben, plata si está al día, bronce si debe aportar: el mismo
-/// código que las cartas.
-Color _nivel(int saldo) => saldo > 0
-    ? const Color(0xFFE8C25A)
-    : saldo == 0
-    ? const Color(0xFFCFD5DD)
-    : const Color(0xFFC98A52);
 
 /// El banquillo en una línea: las fichas en pequeño, solapadas, y cuántos son.
 class _BanquilloMini extends StatelessWidget {

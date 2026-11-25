@@ -152,7 +152,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
             vertical: amplio,
             alElegir: _enviando ? null : _ir,
           );
-    // Al inscribirte se ve la carta con la que empiezas: plata, al día.
+    // Al inscribirte se ve la carta con la que empiezas.
     final carta = _paso != _Paso.alta
         ? null
         : ListenableBuilder(
@@ -163,11 +163,6 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                     ? 'Tú'
                     : _nombre.text.trim(),
                 posicion: 'NUE',
-                saldo: 0,
-                pagado: 0,
-                asignado: 0,
-                gastosPagados: 0,
-                repartos: 0,
               ),
               ancho: 190,
             ),

@@ -1,8 +1,11 @@
 enum CategoriaGasto {
   alquilerPista('alquiler_pista', 'Alquiler de pista'),
   inscripcion('inscripcion', 'Inscripción'),
+  arbitraje('arbitraje', 'Arbitraje'),
+  equipaciones('equipaciones', 'Equipaciones'),
   balones('balones', 'Balones'),
-  transporte('transporte', 'Transporte');
+  transporte('transporte', 'Transporte'),
+  otros('otros', 'Otros');
 
   const CategoriaGasto(this.clave, this.etiqueta);
   final String clave, etiqueta;

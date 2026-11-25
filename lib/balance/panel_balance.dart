@@ -205,11 +205,7 @@ class _PanelBalanceState extends State<PanelBalance> {
             cuenta: widget.cuenta,
             filas: calcularBalance(gastos, nombres.keys, transferencias),
             cartas: {
-              for (final (m, carta) in cartasDelEquipo(
-                gastos,
-                miembros,
-                transferencias,
-              ))
+              for (final (m, carta) in cartasDelEquipo(miembros))
                 m.usuarioId: carta,
             },
             transferencias: transferencias,
@@ -270,11 +266,7 @@ class _Balance extends StatelessWidget {
           spacing: 18,
           children: [
             if (mio != null) _TuSaldo(fila: mio, avance: avance),
-            const TituloHoja(
-              'Saldo por persona',
-              nota: 'Oro: debe recibir · Plata: al día · Bronce: debe aportar',
-              tamano: 24,
-            ),
+            const TituloHoja('Saldo por persona', tamano: 24),
             Wrap(
               spacing: 14,
               runSpacing: 18,

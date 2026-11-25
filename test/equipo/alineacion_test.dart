@@ -4,8 +4,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:squadra/equipo/panel_equipo.dart';
 import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
-import 'package:squadra/gastos/gasto.dart';
-import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 
@@ -58,16 +56,6 @@ class _Equipo extends Fake implements ServicioEquipo {
     puestos['dani'] = 'cierre';
     return 1;
   }
-}
-
-class _SinGastos extends Fake implements ServicioGastos {
-  @override
-  Future<List<Gasto>> listar(String cuenta, String temporada) async => const [];
-  @override
-  Future<List<Transferencia>> transferencias(
-    String cuenta,
-    String temporada,
-  ) async => const [];
 }
 
 MiembroEquipo _m(String id, String cargo, String? posicion, String? puesto) => (
@@ -125,7 +113,6 @@ Future<_Equipo> _montar(
               usuarioId: cuenta,
               temporada: _temporada(cargo),
               servicio: equipo,
-              servicioGastos: _SinGastos(),
               alCaducar: () {},
               alActualizar: recargar,
             ),
