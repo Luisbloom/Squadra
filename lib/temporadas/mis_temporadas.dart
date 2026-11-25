@@ -376,10 +376,8 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
         principal.id,
       )..ignore();
       final servicio = widget.servicioGastos ?? GastosSupabase();
-      final transferencias = servicio.transferencias(
-        widget.cuenta,
-        principal.id,
-      )..ignore();
+      final transferencias = servicio.pagos(widget.cuenta, principal.id)
+        ..ignore();
       final gastos = await servicio.listar(widget.cuenta, principal.id);
       final ids = [for (final m in await miembros) m.usuarioId];
       final mio = calcularBalance(

@@ -501,10 +501,8 @@ class _MonedaSaldoState extends State<_MonedaSaldo> {
       widget.temporada,
     )..ignore();
     final servicio = widget.servicioGastos ?? GastosSupabase();
-    final transferencias = servicio.transferencias(
-      widget.cuenta,
-      widget.temporada,
-    )..ignore();
+    final transferencias = servicio.pagos(widget.cuenta, widget.temporada)
+      ..ignore();
     final gastos = await servicio.listar(widget.cuenta, widget.temporada);
     final saldos = calcularBalance(gastos, [
       for (final m in await miembros) m.usuarioId,

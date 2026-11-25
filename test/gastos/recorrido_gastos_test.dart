@@ -61,10 +61,7 @@ Temporada _temporada(String cargo) => Temporada(
 
 class _Gastos implements ServicioGastos {
   @override
-  Future<List<Transferencia>> transferencias(
-    String cuenta,
-    String temporada,
-  ) async => const [];
+  Future<List<Pago>> pagos(String cuenta, String temporada) async => const [];
 
   @override
   dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);

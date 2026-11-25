@@ -13,7 +13,11 @@ enum SeccionTemporada {
     Icons.receipt_long_outlined,
     'Aún no hay gastos registrados.',
   ),
-  balance('Balance', Icons.balance_outlined, 'Aún no hay gastos que repartir.'),
+  balance(
+    'Tesorería',
+    Icons.account_balance_wallet_outlined,
+    'Aún no hay gastos ni cuotas.',
+  ),
   documentos(
     'Documentos',
     Icons.folder_open_outlined,

@@ -55,10 +55,11 @@ class _GastosLectura implements ServicioGastos {
   Future<List<Cuota>> cuotas(String cuenta, String temporada) async => const [];
 
   @override
-  Future<List<Transferencia>> transferencias(
-    String cuenta,
-    String temporada,
-  ) async => const [];
+  Future<List<Pago>> pagos(String cuenta, String temporada) async => const [];
+
+  @override
+  Future<EstadoCaja> caja(String cuenta, String temporada) async =>
+      (ingresos: 0, porCobrar: 0);
 
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => [
@@ -333,7 +334,7 @@ void main() {
         expect(
           find.text(
             seccion == SeccionTemporada.balance
-                ? 'Saldo por persona'
+                ? 'Saldo entre compañeros'
                 : 'Contenido de ${seccion.etiqueta}',
           ),
           // A 1250 px el resumen lateral repite el último gasto y la plantilla.

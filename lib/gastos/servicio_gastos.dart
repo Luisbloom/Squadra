@@ -15,30 +15,60 @@ abstract interface class ServicioGastos {
   });
   Future<void> eliminar(String cuenta, String temporada, String id);
 
-  /// Pagos ya hechos entre miembros, del más antiguo al más reciente.
-  Future<List<Transferencia>> transferencias(String cuenta, String temporada);
+  /// Los pagos que [cuenta] puede ver, del más antiguo al más reciente: todos
+  /// los de entre compañeros y, de los pagos a la caja, los suyos (el
+  /// responsable, todos).
+  Future<List<Pago>> pagos(String cuenta, String temporada);
+
+  /// Pago entre compañeros por el importe exacto que toca. Si lo apunta quien
+  /// paga queda pendiente; si lo apunta quien cobra, confirmado.
+  Future<EstadoPago> registrarPago(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String de,
+    required String a,
+    required int importe,
+    required MetodoPago metodo,
+  });
+
+  /// [accion]: confirmar, rechazar, cancelar o anular.
+  Future<void> resolverPago(
+    String cuenta,
+    String temporada,
+    String id,
+    String accion,
+  );
 
   /// Cuotas con los cargos visibles para [cuenta], de la más reciente a la
   /// más antigua. Las que no tienen ningún cargo visible no se devuelven.
   Future<List<Cuota>> cuotas(String cuenta, String temporada);
 
-  /// Solo el responsable. El mismo importe para cada miembro de [usuarios].
+  /// Solo el responsable. [importes] va en el mismo orden que [usuarios].
   Future<void> crearCuota(
     String cuenta,
     String temporada, {
     required String id,
     required String concepto,
     required List<String> usuarios,
-    required int importe,
+    required List<int> importes,
+    DateTime? fechaLimite,
   });
-  Future<void> marcarCuota(
+
+  /// Paga a la caja el cargo de [usuario] en [cuota]. Pendiente si lo declara
+  /// quien la debe; confirmado si lo apunta el responsable.
+  Future<EstadoPago> pagarCuota(
     String cuenta,
-    String temporada,
-    String cuota,
-    String usuario, {
-    required bool pagado,
+    String temporada, {
+    required String id,
+    required String cuota,
+    required String usuario,
+    required MetodoPago metodo,
   });
   Future<void> eliminarCuota(String cuenta, String temporada, String id);
+
+  /// Lo cobrado por la caja y lo que falta por cobrar de las cuotas.
+  Future<EstadoCaja> caja(String cuenta, String temporada);
 }
 
 class GastosSupabase implements ServicioGastos {
@@ -105,8 +135,7 @@ class GastosSupabase implements ServicioGastos {
         'p_editar': editar,
         'p_concepto': gasto.concepto,
         'p_importe_centimos': gasto.importe,
-        'p_fecha':
-            '${fecha.year.toString().padLeft(4, '0')}-${fecha.month.toString().padLeft(2, '0')}-${fecha.day.toString().padLeft(2, '0')}',
+        'p_fecha': fechaIso(fecha),
         'p_categoria': gasto.categoria.clave,
         'p_pagador': gasto.pagadorId,
         'p_participantes': [for (final p in gasto.partes) p.usuarioId],
@@ -128,16 +157,16 @@ class GastosSupabase implements ServicioGastos {
   }
 
   @override
-  Future<List<Transferencia>> transferencias(
-    String cuenta,
-    String temporada,
-  ) async {
+  Future<List<Pago>> pagos(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
     final filas = await _cliente
-        .from('transferencias')
-        .select('id,de_id,a_id,importe_centimos,registrada_el')
+        .from('pagos')
+        .select(
+          'id,de_id,a_id,cuota_id,importe_centimos,metodo,estado,'
+          'registrado_por,registrado_el',
+        )
         .eq('temporada_id', temporada)
-        .order('registrada_el')
+        .order('registrado_el')
         .order('id');
     _comprobarCuenta(cuenta);
     return [
@@ -145,11 +174,54 @@ class GastosSupabase implements ServicioGastos {
         (
           id: fila['id'] as String,
           de: fila['de_id'] as String,
-          a: fila['a_id'] as String,
+          a: fila['a_id'] as String?,
+          cuota: fila['cuota_id'] as String?,
           importe: fila['importe_centimos'] as int,
-          fecha: DateTime.parse(fila['registrada_el'] as String).toLocal(),
+          metodo: MetodoPago.values.byName(fila['metodo'] as String),
+          estado: EstadoPago.values.byName(fila['estado'] as String),
+          registradoPor: fila['registrado_por'] as String,
+          fecha: DateTime.parse(fila['registrado_el'] as String).toLocal(),
         ),
     ];
+  }
+
+  @override
+  Future<EstadoPago> registrarPago(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String de,
+    required String a,
+    required int importe,
+    required MetodoPago metodo,
+  }) async {
+    _comprobarCuenta(cuenta);
+    final estado = await _cliente.rpc(
+      'registrar_pago',
+      params: {
+        'p_temporada': temporada,
+        'p_id': id,
+        'p_de': de,
+        'p_a': a,
+        'p_importe_centimos': importe,
+        'p_metodo': metodo.name,
+      },
+    );
+    return EstadoPago.values.byName(estado as String);
+  }
+
+  @override
+  Future<void> resolverPago(
+    String cuenta,
+    String temporada,
+    String id,
+    String accion,
+  ) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'resolver_pago',
+      params: {'p_temporada': temporada, 'p_id': id, 'p_accion': accion},
+    );
   }
 
   @override
@@ -158,8 +230,8 @@ class GastosSupabase implements ServicioGastos {
     final filas = await _cliente
         .from('cuotas')
         .select(
-          'id,concepto,creada_el,'
-          'cargos_cuota(usuario_id,importe_centimos,pagado_el)',
+          'id,concepto,creada_el,fecha_limite,'
+          'cargos_cuota(usuario_id,importe_centimos)',
         )
         .eq('temporada_id', temporada)
         .order('creada_el', ascending: false)
@@ -172,14 +244,14 @@ class GastosSupabase implements ServicioGastos {
             id: fila['id'] as String,
             concepto: fila['concepto'] as String,
             creada: DateTime.parse(fila['creada_el'] as String).toLocal(),
+            fechaLimite: fila['fecha_limite'] == null
+                ? null
+                : DateTime.parse(fila['fecha_limite'] as String),
             cargos: [
               for (final c in (fila['cargos_cuota'] as List).cast<Map>())
                 (
                   usuarioId: c['usuario_id'] as String,
                   importe: c['importe_centimos'] as int,
-                  pagado: c['pagado_el'] == null
-                      ? null
-                      : DateTime.parse(c['pagado_el'] as String).toLocal(),
                 ),
             ],
           ),
@@ -193,7 +265,8 @@ class GastosSupabase implements ServicioGastos {
     required String id,
     required String concepto,
     required List<String> usuarios,
-    required int importe,
+    required List<int> importes,
+    DateTime? fechaLimite,
   }) async {
     _comprobarCuenta(cuenta);
     await _cliente.rpc(
@@ -203,29 +276,33 @@ class GastosSupabase implements ServicioGastos {
         'p_id': id,
         'p_concepto': concepto,
         'p_usuarios': usuarios,
-        'p_importe_centimos': importe,
+        'p_importes': importes,
+        'p_fecha_limite': fechaLimite == null ? null : fechaIso(fechaLimite),
       },
     );
   }
 
   @override
-  Future<void> marcarCuota(
+  Future<EstadoPago> pagarCuota(
     String cuenta,
-    String temporada,
-    String cuota,
-    String usuario, {
-    required bool pagado,
+    String temporada, {
+    required String id,
+    required String cuota,
+    required String usuario,
+    required MetodoPago metodo,
   }) async {
     _comprobarCuenta(cuenta);
-    await _cliente.rpc(
-      'marcar_cuota',
+    final estado = await _cliente.rpc(
+      'pagar_cuota',
       params: {
         'p_temporada': temporada,
+        'p_id': id,
         'p_cuota': cuota,
         'p_usuario': usuario,
-        'p_pagado': pagado,
+        'p_metodo': metodo.name,
       },
     );
+    return EstadoPago.values.byName(estado as String);
   }
 
   @override
@@ -236,7 +313,31 @@ class GastosSupabase implements ServicioGastos {
       params: {'p_temporada': temporada, 'p_id': id},
     );
   }
+
+  @override
+  Future<EstadoCaja> caja(String cuenta, String temporada) async {
+    _comprobarCuenta(cuenta);
+    final filas = await _cliente.rpc(
+      'estado_caja',
+      params: {'p_temporada': temporada},
+    );
+    _comprobarCuenta(cuenta);
+    final fila = (filas as List).cast<Map>().single;
+    return (
+      ingresos: fila['ingresos_centimos'] as int,
+      porCobrar: fila['por_cobrar_centimos'] as int,
+    );
+  }
 }
+
+/// El dinero de la caja del equipo, en céntimos.
+typedef EstadoCaja = ({int ingresos, int porCobrar});
+
+/// Fecha sin hora como la guarda la base de datos: 2026-12-01.
+String fechaIso(DateTime fecha) =>
+    '${fecha.year.toString().padLeft(4, '0')}-'
+    '${fecha.month.toString().padLeft(2, '0')}-'
+    '${fecha.day.toString().padLeft(2, '0')}';
 
 ErrorCuenta interpretarErrorGasto(Object causa) {
   if (causa is PostgrestException) {
@@ -244,13 +345,27 @@ ErrorCuenta interpretarErrorGasto(Object causa) {
       'Escribe el concepto de la cuota.',
       'Elige al menos un miembro.',
       'La cuota ya no existe.',
-      'Hay pagos marcados en esta cuota; desmárcalos antes de borrarla.',
+      'Esta cuota ya tiene pagos; no se puede borrar.',
+      'Esta cuota ya está pagada o pendiente de confirmar.',
+      'La fecha límite ya ha pasado.',
+      'La cuota debe ir a miembros distintos de esta temporada.',
       'El gasto ya no existe.',
       'El importe debe ser positivo.',
       'Selecciona al menos un participante.',
       'El reparto debe contener miembros distintos de esta temporada.',
       'Los importes del reparto deben sumar exactamente el total.',
+      'Elige cómo se ha pagado.',
+      'No hay nada que pagar entre estas dos personas.',
+      'El importe no puede pasar de lo pendiente.',
+      'El pago ya no existe.',
+      'Los pagos con tarjeta los confirma Stripe.',
+      'No puedes cambiar este pago.',
+      'Solo quien paga o quien cobra puede apuntar un pago.',
+      'Solo quien debe la cuota o el responsable pueden apuntar su pago.',
     }.contains(causa.message)) {
+      return ErrorCuenta(causa.message);
+    }
+    if (causa.message.startsWith('Este pago ya está ')) {
       return ErrorCuenta(causa.message);
     }
     // Clave foránea: el pagador dejó de ser miembro de la temporada.

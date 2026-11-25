@@ -31,7 +31,7 @@ typedef _Datos = (
   List<Actividad>,
   List<Gasto>,
   List<MiembroEquipo>,
-  List<Transferencia>,
+  List<Pago>,
 );
 
 /// Portada de la temporada al estilo del menú de un juego de fútbol: cada
@@ -65,8 +65,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     final id = widget.temporada.id;
     final servicioGastos = widget.servicioGastos ?? GastosSupabase();
     final gastos = servicioGastos.listar(widget.cuenta, id)..ignore();
-    final transferencias = servicioGastos.transferencias(widget.cuenta, id)
-      ..ignore();
+    final transferencias = servicioGastos.pagos(widget.cuenta, id)..ignore();
     final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
       widget.cuenta,
       id,
@@ -783,11 +782,11 @@ class _Objetivos extends StatelessWidget {
       color: TemaSquadra.colorBalance,
       foto: 'recursos/imagenes/balance.jpg',
       encuadre: const Alignment(.4, .3),
-      titulo: 'Balance',
+      titulo: 'Tesorería',
       subtitulo: mio == null
           ? 'Saldos y temporada'
           : 'Tu saldo: ${estadoSaldo(mio.saldo).toLowerCase()} ${euros(mio.saldo.abs())}',
-      accion: 'Ver balance',
+      accion: 'Ver tesorería',
       alPulsar: alPulsar,
       // Desplazable sin gestos: con letra grande se recorta sin desbordar.
       child: SingleChildScrollView(
