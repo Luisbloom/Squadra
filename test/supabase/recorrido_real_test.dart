@@ -512,6 +512,13 @@ void main() {
         error('No puedes cambiar este pago.'),
       );
       expect(await saldoDe(idMarcos), -334);
+      // Ana tiene la tesorería abierta: se entera en directo de la
+      // confirmación de Lucía.
+      final enDirecto = Completer<void>();
+      final suscripcion = gastosAna.cambios(idAna, temporada).listen((_) {
+        if (!enDirecto.isCompleted) enDirecto.complete();
+      });
+      await Future<void>.delayed(const Duration(seconds: 3));
       // Lucía lo confirma (dos veces: la segunda no cambia nada).
       for (var i = 0; i < 2; i++) {
         await gastosLucia.resolverPago(
@@ -522,6 +529,8 @@ void main() {
         );
       }
       expect(await saldoDe(idMarcos), 0);
+      await enDirecto.future.timeout(const Duration(seconds: 15));
+      await suscripcion.cancel();
       // Lucía se equivocó: lo anula, la deuda vuelve y el pago queda.
       await gastosLucia.resolverPago(idLucia, temporada, pagoMarcos, 'anular');
       expect(await saldoDe(idMarcos), -334);

@@ -1,4 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/foundation.dart';
+import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -97,6 +100,11 @@ abstract interface class ServicioGastos {
 
   /// No se borra: queda anulado y el dinero vuelve a la caja.
   Future<void> anularSalida(String cuenta, String temporada, String id);
+
+  /// Avisa cuando cambia algo de la tesorería de [temporada] (un gasto, un
+  /// pago, una cuota, la caja) en otra sesión o desde Stripe, y al
+  /// reconectar. Hay que volver a leer: el aviso no trae datos.
+  Stream<void> cambios(String cuenta, String temporada);
 }
 
 class GastosSupabase implements ServicioGastos {
@@ -434,6 +442,55 @@ class GastosSupabase implements ServicioGastos {
         'p_categoria': categoria.clave,
       },
     );
+  }
+
+  @override
+  Stream<void> cambios(String cuenta, String temporada) {
+    late final RealtimeChannel canal;
+    late final StreamController<void> eventos;
+    int? revision;
+    var conectada = false;
+    void avisar() {
+      if (_cliente.auth.currentUser?.id == cuenta) eventos.add(null);
+    }
+
+    eventos = StreamController(
+      onListen: () {
+        // Como la agenda: un número que sube en la fila de la temporada, así
+        // Realtime respeta los permisos sin publicar las tablas de dinero.
+        canal = _cliente
+            .channel(
+              'tesoreria-$temporada-${nuevoIdentificador()}',
+              opts: const RealtimeChannelConfig(replicationReady: true),
+            )
+            .onPostgresChanges(
+              event: PostgresChangeEvent.update,
+              schema: 'public',
+              table: 'temporadas',
+              filter: PostgresChangeFilter(
+                type: PostgresChangeFilterType.eq,
+                column: 'id',
+                value: temporada,
+              ),
+              callback: (cambio) {
+                final siguiente = cambio.newRecord['revision_tesoreria'];
+                if (siguiente is int && siguiente != revision) {
+                  revision = siguiente;
+                  avisar();
+                }
+              },
+            )
+            .subscribe((estado, _) {
+              // Al reconectar puede haberse perdido algo: se vuelve a leer.
+              if (estado == RealtimeSubscribeStatus.subscribed) {
+                if (conectada) avisar();
+                conectada = true;
+              }
+            });
+      },
+      onCancel: () => _cliente.removeChannel(canal),
+    );
+    return eventos.stream;
   }
 
   @override

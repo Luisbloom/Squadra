@@ -66,15 +66,29 @@ class _PanelBalanceState extends State<PanelBalance> {
   void _avisar(String tipo, String id) =>
       unawaited((widget.avisar ?? avisarPorCorreo)(tipo, id));
 
+  StreamSubscription<void>? _enDirecto;
+
   @override
   void initState() {
     super.initState();
     _vuelta;
+    try {
+      _enDirecto = _servicio.cambios(widget.cuenta, widget.temporada.id).listen(
+        (_) {
+          if (mounted && !_ocupado) setState(() => _consulta = null);
+        },
+        // Sin directo la pantalla sigue sirviendo; se lee al volver.
+        onError: (_) {},
+      );
+    } catch (_) {
+      // Servicios sin directo (como los de las pruebas).
+    }
   }
 
   @override
   void dispose() {
     _vuelta.dispose();
+    _enDirecto?.cancel();
     super.dispose();
   }
 
