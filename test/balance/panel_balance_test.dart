@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:squadra/balance/balance.dart';
 import 'package:squadra/balance/panel_balance.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/gastos/gasto.dart';
@@ -24,6 +25,7 @@ class _Gastos implements ServicioGastos {
           concepto: c.concepto,
           creada: c.creada,
           fechaLimite: c.fechaLimite,
+          deSaldo: c.deSaldo,
           cargos: [
             for (final x in c.cargos)
               if (cuenta == 'lucia' || x.usuarioId == cuenta) x,
@@ -47,6 +49,7 @@ class _Gastos implements ServicioGastos {
       concepto: concepto,
       creada: DateTime(2026, 12, 1),
       fechaLimite: fechaLimite,
+      deSaldo: false,
       cargos: [
         for (final (i, u) in usuarios.indexed)
           (usuarioId: u, importe: importes[i]),
@@ -94,21 +97,6 @@ class _Gastos implements ServicioGastos {
     listaPagos.add(
       _nuevo(cuenta, id, usuario, null, cuota, cargo.importe, metodo, estado),
     );
-    return estado;
-  }
-
-  @override
-  Future<EstadoPago> registrarPago(
-    String cuenta,
-    String temporada, {
-    required String id,
-    required String de,
-    required String a,
-    required int importe,
-    required MetodoPago metodo,
-  }) async {
-    final estado = cuenta == a ? EstadoPago.confirmado : EstadoPago.pendiente;
-    listaPagos.add(_nuevo(cuenta, id, de, a, null, importe, metodo, estado));
     return estado;
   }
 
@@ -185,7 +173,99 @@ class _Gastos implements ServicioGastos {
     fecha: fecha,
     categoria: categoria,
     anulada: false,
+    beneficiario: null,
+    confirmada: false,
   ));
+
+  /// Lo mismo que la base de datos: lo que debe cada uno por los gastos,
+  /// menos lo que ya se le pidió y no ha pagado.
+  @override
+  Future<int> cobrarSaldos(String cuenta, String temporada, String id) async {
+    final filas = calcularBalance(
+      await listar(cuenta, temporada),
+      const ['lucia', 'ana', 'marcos'],
+      conElEquipo(listaPagos, {
+        for (final c in listaCuotas)
+          if (c.deSaldo) c.id,
+      }, listaSalidas),
+    );
+    final cargos = [
+      for (final f in filas)
+        if (f.usuarioId != idCaja && f.saldo < 0)
+          (usuarioId: f.usuarioId, importe: -f.saldo),
+    ];
+    listaCuotas.add((
+      id: id,
+      concepto: 'Saldo de gastos',
+      creada: DateTime(2026, 12, 2),
+      fechaLimite: null,
+      cargos: cargos,
+      deSaldo: true,
+    ));
+    return cargos.length;
+  }
+
+  @override
+  Future<void> devolver(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String usuario,
+    required int importe,
+  }) async => listaSalidas.add((
+    id: id,
+    concepto: 'Devolución',
+    importe: importe,
+    fecha: DateTime(2026, 12, 3),
+    categoria: CategoriaGasto.otros,
+    anulada: false,
+    beneficiario: usuario,
+    confirmada: false,
+  ));
+
+  @override
+  Future<void> responderDevolucion(
+    String cuenta,
+    String temporada,
+    String id, {
+    required bool recibida,
+  }) async {
+    final i = listaSalidas.indexWhere((x) => x.id == id);
+    final x = listaSalidas[i];
+    listaSalidas[i] = (
+      id: x.id,
+      concepto: x.concepto,
+      importe: x.importe,
+      fecha: x.fecha,
+      categoria: x.categoria,
+      anulada: !recibida,
+      beneficiario: x.beneficiario,
+      confirmada: recibida,
+    );
+  }
+
+  @override
+  Future<void> editarCargo(
+    String cuenta,
+    String temporada, {
+    required String cuota,
+    required String usuario,
+    required int importe,
+  }) async {
+    final i = listaCuotas.indexWhere((c) => c.id == cuota);
+    final c = listaCuotas[i];
+    listaCuotas[i] = (
+      id: c.id,
+      concepto: c.concepto,
+      creada: c.creada,
+      fechaLimite: c.fechaLimite,
+      cargos: [
+        for (final x in c.cargos)
+          x.usuarioId == usuario ? (usuarioId: usuario, importe: importe) : x,
+      ],
+      deSaldo: c.deSaldo,
+    );
+  }
 
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => [
@@ -311,10 +391,10 @@ void main() {
     final gastos = _Gastos();
     await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
     expect(
-      find.text('Aún no hay cuotas. Crea la primera con «Nueva cuota».'),
+      find.text('Aún no hay cobros. Crea el primero con «Nuevo cobro».'),
       findsOneWidget,
     );
-    await tester.tap(find.text('Nueva cuota'));
+    await tester.tap(find.text('Nuevo cobro'));
     await tester.pumpAndSettle();
     await tester.enterText(
       find.widgetWithText(TextFormField, 'Concepto'),
@@ -335,7 +415,7 @@ void main() {
     );
     await tester.pump();
     expect(find.text('A quién (2): cobrarás 25,00 € en total'), findsOneWidget);
-    await tester.tap(find.text('Crear cuota'));
+    await tester.tap(find.text('Crear cobro'));
     await tester.pumpAndSettle();
     expect(
       gastos.listaCuotas.single.cargos.map((c) => (c.usuarioId, c.importe)),
@@ -343,6 +423,20 @@ void main() {
     );
     expect(
       find.text('Cobrado 0,00 € de 25,00 € · 0 de 2 han pagado'),
+      findsOneWidget,
+    );
+    // Mientras Ana no lo pague, se puede cambiar lo que se le pide.
+    await tester.tap(find.byTooltip('Cambiar el importe de Ana'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Nuevo importe'),
+      '12',
+    );
+    await tester.tap(find.text('Guardar'));
+    await tester.pumpAndSettle();
+    expect(gastos.listaCuotas.single.cargos.first.importe, 1200);
+    expect(
+      find.text('Cobrado 0,00 € de 27,00 € · 0 de 2 han pagado'),
       findsOneWidget,
     );
 
@@ -355,10 +449,12 @@ void main() {
     await tester.pumpAndSettle();
     expect(gastos.listaPagos.single.estado, EstadoPago.confirmado);
     expect(
-      find.text('Cobrado 15,00 € de 25,00 € · 1 de 2 han pagado'),
+      find.text('Cobrado 15,00 € de 27,00 € · 1 de 2 han pagado'),
       findsOneWidget,
     );
     expect(find.text('Pagado el 2 dic 2026 · Efectivo'), findsOneWidget);
+    // Lo ya pagado no se puede cambiar.
+    expect(find.byTooltip('Cambiar el importe de Marcos'), findsNothing);
     // Con un pago ya no se puede borrar la cuota.
     expect(
       find.byTooltip('Eliminar la cuota «Cuota de diciembre»'),
@@ -374,16 +470,17 @@ void main() {
         concepto: 'Cuota de diciembre',
         creada: DateTime(2026, 12, 1),
         fechaLimite: null,
+        deSaldo: false,
         cargos: const [
           (usuarioId: 'marcos', importe: 1500),
           (usuarioId: 'ana', importe: 1000),
         ],
       ));
     await _ver(tester, _panel('marcos', gastos));
-    expect(find.text('Tus cuotas'), findsOneWidget);
+    expect(find.text('Tus cobros'), findsOneWidget);
     expect(find.text('Debes 15,00 € al equipo.'), findsOneWidget);
     expect(find.text('10,00 €'), findsNothing);
-    expect(find.text('Nueva cuota'), findsNothing);
+    expect(find.text('Nuevo cobro'), findsNothing);
 
     await tester.tap(find.widgetWithText(FilledButton, 'Pagar').first);
     await tester.pumpAndSettle();
@@ -416,55 +513,65 @@ void main() {
     );
   });
 
-  testWidgets('quién paga a quién: el pago cuenta cuando lo confirma quien '
-      'lo recibe', (tester) async {
+  testWidgets('los saldos se pagan al equipo y el equipo devuelve: nadie se '
+      'paga entre sí', (tester) async {
     final gastos = _Gastos();
     await _ver(tester, _panel('marcos', gastos));
     expect(find.text('Debes aportar 25,00 €'), findsOneWidget);
-    expect(find.text('Marcos (tú) → Ana'), findsOneWidget);
-    expect(find.text('Lucía → Ana'), findsOneWidget);
-    // Marcos solo puede pagar lo suyo.
-    expect(find.widgetWithText(FilledButton, 'Pagar'), findsOneWidget);
+    expect(find.textContaining('Se paga al equipo'), findsOneWidget);
+    expect(find.text('Quién paga a quién'), findsNothing);
+    expect(find.text('Me lo ha dado'), findsNothing);
 
-    await _elegir(tester, 'Pagar', 'Bizum');
-    final pago = gastos.listaPagos.single;
-    expect((pago.de, pago.a, pago.importe), ('marcos', 'ana', 2500));
-    expect(pago.estado, EstadoPago.pendiente);
-    // Aún no cuenta, pero ya no se propone otra vez: solo queda en el
-    // historial.
-    expect(find.text('Debes aportar 25,00 €'), findsOneWidget);
-    expect(find.widgetWithText(FilledButton, 'Pagar'), findsNothing);
-    expect(find.text('Marcos (tú) → Ana'), findsOneWidget);
-    expect(find.text('Falta que Ana lo confirme.'), findsOneWidget);
-
-    // Ana no lo ha recibido: lo rechaza y la deuda vuelve a proponerse.
-    await _ver(tester, _panel('ana', gastos, cargo: 'capitan'));
-    await tester.tap(find.text('No lo he recibido'));
+    // Lucía pide los saldos: un cobro con lo que debe cada uno.
+    await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    expect(find.text('Marcos debe al equipo'), findsOneWidget);
+    expect(find.text('El equipo debe a Ana'), findsOneWidget);
+    await tester.tap(find.text('Cobrar saldos'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Rechazar'));
+    await tester.tap(find.text('Cobrar saldos').last);
     await tester.pumpAndSettle();
-    expect(gastos.listaPagos.single.estado, EstadoPago.rechazado);
-    expect(find.text('Por confirmar'), findsNothing);
+    final saldo = gastos.listaCuotas.single;
+    expect(saldo.deSaldo, isTrue);
     expect(
-      find.widgetWithText(OutlinedButton, 'Me lo ha dado'),
-      findsNWidgets(2),
+      {for (final c in saldo.cargos) c.usuarioId: c.importe},
+      {'marcos': 2500, 'lucia': 5500},
     );
+    expect(gastos.avisos.last, ('cuota', saldo.id));
+    // Lucía apunta lo suyo: lo tiene ella, cuenta al momento.
+    await _elegir(tester, 'Pagar', 'Efectivo');
 
-    // Marcos se lo da en mano y Ana lo apunta: confirmado al momento. (Lucía,
-    // que debe más, va primera en la lista.)
-    await tester.tap(find.widgetWithText(OutlinedButton, 'Me lo ha dado').last);
+    // Marcos lo paga por Bizum y Lucía lo confirma.
+    await _ver(tester, _panel('marcos', gastos));
+    await _elegir(tester, 'Pagar', 'Bizum');
+    expect(find.text('Debes aportar 25,00 €'), findsOneWidget);
+    await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Efectivo'));
-    await tester.pumpAndSettle();
-    expect(gastos.listaPagos.last.estado, EstadoPago.confirmado);
     await _ver(tester, _panel('marcos', gastos));
     expect(find.text('Estás al día'), findsOneWidget);
+
+    // Con 80 € en caja, Lucía devuelve a Ana; cuenta cuando Ana lo confirma.
+    await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    await tester.tap(find.widgetWithText(OutlinedButton, 'Devolver'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Devolver'));
+    await tester.pumpAndSettle();
+    expect(gastos.listaSalidas.single.importe, 8000);
+    expect(
+      find.text('80,00 € devueltos, falta que lo confirme'),
+      findsOneWidget,
+    );
+    await _ver(tester, _panel('ana', gastos, cargo: 'capitan'));
+    expect(
+      find.text('El equipo dice que te ha devuelto 80,00 €'),
+      findsOneWidget,
+    );
+    await tester.tap(find.text('Confirmar'));
+    await tester.pumpAndSettle();
+    expect(find.text('Estás al día'), findsOneWidget);
+    // Todos a cero, también la caja, y la suma cuadra.
     expect(find.text('cuadra al céntimo'), findsOneWidget);
-    // En el historial quedan los dos, el rechazado y el bueno.
-    expect(find.text('Bizum · 2 dic 2026 · Rechazado'), findsOneWidget);
-    expect(find.text('Efectivo · 2 dic 2026 · Confirmado'), findsOneWidget);
-    // Marcos no recibió el pago: no puede anularlo.
-    expect(find.text('Anular'), findsNothing);
+    expect(find.text('Saldos de los gastos'), findsNothing);
   });
 
   testWidgets('el responsable paga el árbitro con la caja, sin pasar de lo '
@@ -475,6 +582,7 @@ void main() {
         concepto: 'Cuota de diciembre',
         creada: DateTime(2026, 12, 1),
         fechaLimite: null,
+        deSaldo: false,
         cargos: const [(usuarioId: 'marcos', importe: 1500)],
       ));
     await gastos.pagarCuota(
@@ -510,7 +618,16 @@ void main() {
   testWidgets('en una temporada archivada no se puede pagar ni confirmar', (
     tester,
   ) async {
-    await _ver(tester, _panel('marcos', _Gastos(), archivada: true));
+    final gastos = _Gastos()
+      ..listaCuotas.add((
+        id: 'c1',
+        concepto: 'Cuota de diciembre',
+        creada: DateTime(2026, 12, 1),
+        fechaLimite: null,
+        deSaldo: false,
+        cargos: const [(usuarioId: 'marcos', importe: 1500)],
+      ));
+    await _ver(tester, _panel('marcos', gastos, archivada: true));
     final pagar = tester.widget<FilledButton>(
       find.widgetWithText(FilledButton, 'Pagar'),
     );

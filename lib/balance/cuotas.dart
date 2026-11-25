@@ -23,6 +23,7 @@ class BloqueCuotas extends StatelessWidget {
     required this.alNueva,
     required this.alPagar,
     required this.alEliminar,
+    this.alEditar,
   });
 
   final String cuenta;
@@ -36,6 +37,9 @@ class BloqueCuotas extends StatelessWidget {
   final VoidCallback? alNueva;
   final void Function(Cuota, CargoCuota)? alPagar;
   final ValueChanged<Cuota>? alEliminar;
+
+  /// Cambiar el importe de alguien que aún no lo ha pagado.
+  final void Function(Cuota, CargoCuota)? alEditar;
 
   String _nombre(String id) =>
       (miembros.where((m) => m.usuarioId == id).firstOrNull?.nombre ??
@@ -57,9 +61,10 @@ class BloqueCuotas extends StatelessWidget {
       spacing: 12,
       children: [
         TituloHoja(
-          esResponsable ? 'Cuotas' : 'Tus cuotas',
+          esResponsable ? 'Cobros' : 'Tus cobros',
           nota: esResponsable
-              ? 'Lo que pides a cada uno para la caja del equipo.'
+              ? 'Lo que pides a cada uno: cuotas, inscripción, equipación… '
+                    'Todo se paga al equipo.'
               : pendiente == 0
               ? 'No tienes nada pendiente con el equipo.'
               : 'Debes ${euros(pendiente)} al equipo.',
@@ -71,11 +76,11 @@ class BloqueCuotas extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: alNueva,
               icon: const Icon(Icons.add),
-              label: const Text('Nueva cuota'),
+              label: const Text('Nuevo cobro'),
             ),
           ),
         if (cuotas.isEmpty)
-          const Text('Aún no hay cuotas. Crea la primera con «Nueva cuota».'),
+          const Text('Aún no hay cobros. Crea el primero con «Nuevo cobro».'),
         for (final cuota in cuotas)
           esResponsable ? _cuotaResponsable(cuota) : _tuCuota(cuota),
       ],
@@ -172,13 +177,27 @@ class BloqueCuotas extends StatelessWidget {
               ),
               subtitle: _estado(cuota, cargo),
               trailing: pagoDelCargo(pagos, cuota.id, cargo.usuarioId) == null
-                  ? OutlinedButton(
-                      onPressed: alPagar == null
-                          ? null
-                          : () => alPagar!(cuota, cargo),
-                      child: Text(
-                        cargo.usuarioId == cuenta ? 'Pagar' : 'Cobrado',
-                      ),
+                  ? Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          onPressed: alEditar == null
+                              ? null
+                              : () => alEditar!(cuota, cargo),
+                          tooltip:
+                              'Cambiar el importe de '
+                              '${_nombre(cargo.usuarioId)}',
+                          icon: const Icon(Icons.edit_outlined),
+                        ),
+                        OutlinedButton(
+                          onPressed: alPagar == null
+                              ? null
+                              : () => alPagar!(cuota, cargo),
+                          child: Text(
+                            cargo.usuarioId == cuenta ? 'Pagar' : 'Cobrado',
+                          ),
+                        ),
+                      ],
                     )
                   : null,
             ),
@@ -347,7 +366,7 @@ class _FormularioCuotaState extends State<FormularioCuota> {
       return s == null || i == null ? null : s + i;
     });
     return AlertDialog(
-      title: const Text('Nueva cuota'),
+      title: const Text('Nuevo cobro'),
       content: SizedBox(
         width: 440,
         child: Form(
@@ -365,10 +384,10 @@ class _FormularioCuotaState extends State<FormularioCuota> {
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Concepto',
-                    hintText: 'Cuota de diciembre',
+                    hintText: 'Cuota de diciembre, inscripción, equipación…',
                   ),
                   validator: (valor) => (valor ?? '').trim().isEmpty
-                      ? 'Escribe el concepto de la cuota.'
+                      ? 'Escribe el concepto del cobro.'
                       : null,
                 ),
                 if (!_distintos)
@@ -488,7 +507,7 @@ class _FormularioCuotaState extends State<FormularioCuota> {
         ),
         FilledButton(
           onPressed: _guardando ? null : _enviar,
-          child: const Text('Crear cuota'),
+          child: const Text('Crear cobro'),
         ),
       ],
     );

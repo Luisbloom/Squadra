@@ -421,7 +421,8 @@ void main() {
       );
       expect(await gastosLucia.listar(idLucia, temporada), hasLength(1));
 
-      // Pagos entre compañeros: Marcos debe 3,34 € a Lucía y Ana 3,33 €.
+      // Saldos: Marcos debe 3,34 € y Ana 3,33 €; a Lucía le deben 6,67 €.
+      // Todo pasa por el equipo: nadie se paga entre sí.
       final gastosMarcos = GastosSupabase(cliente: marcos);
       final gastosAna = GastosSupabase(cliente: ana);
       Future<int> saldoDe(String usuario) async =>
@@ -451,62 +452,52 @@ void main() {
         }),
         throwsA(isA<PostgrestException>()),
       );
-      // Ni se paga más de lo que se debe.
+      // Los pagos entre compañeros ya no existen.
       await expectLater(
-        gastosMarcos.registrarPago(
-          idMarcos,
-          temporada,
-          id: nuevoIdentificador(),
-          de: idMarcos,
-          a: idLucia,
-          importe: 335,
-          metodo: MetodoPago.bizum,
-        ),
-        error('El importe no puede pasar de lo pendiente.'),
-      );
-      // Ana no puede apuntar un pago entre otros dos.
-      await expectLater(
-        gastosAna.registrarPago(
-          idAna,
-          temporada,
-          id: nuevoIdentificador(),
-          de: idMarcos,
-          a: idLucia,
-          importe: 334,
-          metodo: MetodoPago.bizum,
+        marcos.rpc(
+          'registrar_pago',
+          params: {
+            'p_temporada': temporada,
+            'p_id': nuevoIdentificador(),
+            'p_de': idMarcos,
+            'p_a': idLucia,
+            'p_importe_centimos': 334,
+            'p_metodo': 'bizum',
+          },
         ),
         throwsA(isA<PostgrestException>()),
       );
-      // Marcos lo declara; repetir con el mismo id no duplica.
-      final pagoMarcos = nuevoIdentificador();
+      // Solo el responsable pide los saldos, una vez por deuda.
+      await expectLater(
+        gastosAna.cobrarSaldos(idAna, temporada, nuevoIdentificador()),
+        throwsA(isA<PostgrestException>()),
+      );
+      final cobroSaldo = nuevoIdentificador();
       for (var i = 0; i < 2; i++) {
         expect(
-          await gastosMarcos.registrarPago(
-            idMarcos,
-            temporada,
-            id: pagoMarcos,
-            de: idMarcos,
-            a: idLucia,
-            importe: 334,
-            metodo: MetodoPago.bizum,
-          ),
-          EstadoPago.pendiente,
+          await gastosLucia.cobrarSaldos(idLucia, temporada, cobroSaldo),
+          2,
         );
       }
-      // Con ese pago pendiente no puede declarar otro por lo mismo.
       await expectLater(
-        gastosMarcos.registrarPago(
+        gastosLucia.cobrarSaldos(idLucia, temporada, nuevoIdentificador()),
+        error('Nadie debe nada por los gastos.'),
+      );
+      final deSaldo = (await gastosMarcos.cuotas(idMarcos, temporada)).single;
+      expect((deSaldo.deSaldo, deSaldo.cargos.single.importe), (true, 334));
+      // Marcos lo paga al equipo; no cuenta hasta que Lucía lo confirma.
+      final pagoMarcos = nuevoIdentificador();
+      expect(
+        await gastosMarcos.pagarCuota(
           idMarcos,
           temporada,
-          id: nuevoIdentificador(),
-          de: idMarcos,
-          a: idLucia,
-          importe: 334,
-          metodo: MetodoPago.efectivo,
+          id: pagoMarcos,
+          cuota: cobroSaldo,
+          usuario: idMarcos,
+          metodo: MetodoPago.bizum,
         ),
-        error('No hay nada que pagar entre estas dos personas.'),
+        EstadoPago.pendiente,
       );
-      // Ni confirmarlo él mismo. Pendiente no cuenta en el saldo.
       await expectLater(
         gastosMarcos.resolverPago(idMarcos, temporada, pagoMarcos, 'confirmar'),
         error('No puedes cambiar este pago.'),
@@ -519,7 +510,6 @@ void main() {
         if (!enDirecto.isCompleted) enDirecto.complete();
       });
       await Future<void>.delayed(const Duration(seconds: 3));
-      // Lucía lo confirma (dos veces: la segunda no cambia nada).
       for (var i = 0; i < 2; i++) {
         await gastosLucia.resolverPago(
           idLucia,
@@ -531,36 +521,76 @@ void main() {
       expect(await saldoDe(idMarcos), 0);
       await enDirecto.future.timeout(const Duration(seconds: 15));
       await suscripcion.cancel();
-      // Lucía se equivocó: lo anula, la deuda vuelve y el pago queda.
-      await gastosLucia.resolverPago(idLucia, temporada, pagoMarcos, 'anular');
-      expect(await saldoDe(idMarcos), -334);
-      expect((await gastosAna.pagos(idAna, temporada)).map((p) => p.estado), [
-        EstadoPago.anulado,
-      ]);
-      // Ana le da a Lucía lo suyo en mano y Lucía lo apunta: confirmado.
+      // El pago de un saldo cuenta en el balance, así que lo ve todo el equipo.
       expect(
-        await gastosLucia.registrarPago(
+        (await gastosAna.pagos(idAna, temporada)).map((p) => p.id),
+        contains(pagoMarcos),
+      );
+      // Ana lo paga en mano y Lucía lo apunta.
+      await gastosLucia.pagarCuota(
+        idLucia,
+        temporada,
+        id: nuevoIdentificador(),
+        cuota: cobroSaldo,
+        usuario: idAna,
+        metodo: MetodoPago.efectivo,
+      );
+      expect(await saldoDe(idAna), 0);
+      // Devolver a quien le deben: nunca más de lo que se le debe ni de lo
+      // que hay en caja (6,67 €), y cuenta cuando lo confirma quien lo recibe.
+      await expectLater(
+        gastosLucia.devolver(
           idLucia,
           temporada,
           id: nuevoIdentificador(),
-          de: idAna,
-          a: idLucia,
-          importe: 333,
-          metodo: MetodoPago.efectivo,
+          usuario: idAna,
+          importe: 1,
         ),
-        EstadoPago.confirmado,
+        error('No se le puede devolver más de lo que se le debe.'),
       );
-      expect(await saldoDe(idAna), 0);
-      // La vista coincide con el cálculo en Dart contando los pagos.
-      final conPagos = calcularBalance(despues, [
+      final devolucion = nuevoIdentificador();
+      await gastosLucia.devolver(
         idLucia,
-        idAna,
-        idMarcos,
-      ], await gastosMarcos.pagos(idMarcos, temporada));
-      expect(
-        {for (final f in conPagos) f.usuarioId: f.saldo},
-        {idLucia: 334, idAna: 0, idMarcos: -334},
+        temporada,
+        id: devolucion,
+        usuario: idLucia,
+        importe: 600,
       );
+      expect(await saldoDe(idLucia), 667);
+      await expectLater(
+        gastosMarcos.responderDevolucion(
+          idMarcos,
+          temporada,
+          devolucion,
+          recibida: true,
+        ),
+        error('Solo quien la recibe puede confirmarla.'),
+      );
+      await gastosLucia.responderDevolucion(
+        idLucia,
+        temporada,
+        devolucion,
+        recibida: true,
+      );
+      expect(await saldoDe(idLucia), 67);
+      // La vista coincide con el cálculo en Dart, con la caja como una fila
+      // más (aún guarda los 67 céntimos que debe devolver a Lucía).
+      final conEquipo = calcularBalance(
+        despues,
+        [idLucia, idAna, idMarcos],
+        conElEquipo(await gastosLucia.pagos(idLucia, temporada), {
+          cobroSaldo,
+        }, await gastosLucia.salidas(idLucia, temporada)),
+      );
+      expect(
+        {for (final f in conEquipo) f.usuarioId: f.saldo},
+        {idLucia: 67, idAna: 0, idMarcos: 0, idCaja: -67},
+      );
+      expect(await gastosAna.caja(idAna, temporada), (
+        ingresos: 667,
+        salidas: 600,
+        porCobrar: 0,
+      ));
 
       // Cuotas: solo el responsable las pide; cada uno ve lo suyo y la paga a
       // la caja por su importe exacto.
@@ -589,10 +619,16 @@ void main() {
         );
       }
       expect(
-        (await gastosLucia.cuotas(idLucia, temporada)).single.cargos,
+        (await gastosLucia.cuotas(
+          idLucia,
+          temporada,
+        )).firstWhere((c) => c.id == cuota).cargos,
         hasLength(2),
       );
-      final deMarcos = (await gastosMarcos.cuotas(idMarcos, temporada)).single;
+      final deMarcos = (await gastosMarcos.cuotas(
+        idMarcos,
+        temporada,
+      )).firstWhere((c) => c.id == cuota);
       expect(deMarcos.cargos.map((c) => (c.usuarioId, c.importe)), [
         (idMarcos, 1500),
       ]);
@@ -634,14 +670,14 @@ void main() {
         ),
         error('Esta cuota ya está pagada o pendiente de confirmar.'),
       );
-      // Ana no ve el pago de Marcos a la caja.
+      // Ana no ve el pago de la cuota de Marcos.
       expect(
-        (await gastosAna.pagos(idAna, temporada)).where((p) => p.a == null),
-        isEmpty,
+        (await gastosAna.pagos(idAna, temporada)).map((p) => p.id),
+        isNot(contains(cuotaMarcos)),
       );
       expect(await gastosAna.caja(idAna, temporada), (
-        ingresos: 0,
-        salidas: 0,
+        ingresos: 667,
+        salidas: 600,
         porCobrar: 2500,
       ));
       await gastosLucia.resolverPago(
@@ -651,8 +687,8 @@ void main() {
         'confirmar',
       );
       expect(await gastosAna.caja(idAna, temporada), (
-        ingresos: 1500,
-        salidas: 0,
+        ingresos: 2167,
+        salidas: 600,
         porCobrar: 1000,
       ));
       await expectLater(
@@ -672,12 +708,12 @@ void main() {
         EstadoPago.confirmado,
       );
       expect(await gastosMarcos.caja(idMarcos, temporada), (
-        ingresos: 2500,
-        salidas: 0,
+        ingresos: 3167,
+        salidas: 600,
         porCobrar: 0,
       ));
-      // La caja no toca los saldos entre compañeros.
-      expect(await saldoDe(idMarcos), -334);
+      // Las cuotas normales no tocan los saldos de los gastos.
+      expect(await saldoDe(idMarcos), 0);
 
       // Tarjeta: la reserva del pago la hace la base de datos con el importe
       // del cargo; repetirla devuelve el mismo pago y nadie la confirma a mano.
@@ -753,21 +789,33 @@ void main() {
         throwsA(isA<PostgrestException>()),
       );
       await expectLater(
-        pagarConCaja(gastosLucia, idLucia, 2501),
+        pagarConCaja(gastosLucia, idLucia, 2568),
         error('No hay tanto dinero en la caja.'),
       );
       await pagarConCaja(gastosLucia, idLucia, 2000);
-      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 2000);
+      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 2600);
       await expectLater(
-        pagarConCaja(gastosLucia, idLucia, 501),
+        pagarConCaja(gastosLucia, idLucia, 568),
         error('No hay tanto dinero en la caja.'),
       );
-      final salida = (await gastosMarcos.salidas(idMarcos, temporada)).single;
+      bool esArbitro(SalidaCaja s) => s.concepto == 'Árbitro';
+      final salida = (await gastosMarcos.salidas(
+        idMarcos,
+        temporada,
+      )).firstWhere(esArbitro);
       await gastosLucia.anularSalida(idLucia, temporada, salida.id);
-      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 0);
+      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 600);
       expect(
-        (await gastosMarcos.salidas(idMarcos, temporada)).single.anulada,
+        (await gastosMarcos.salidas(
+          idMarcos,
+          temporada,
+        )).firstWhere(esArbitro).anulada,
         isTrue,
+      );
+      // Una devolución confirmada ya no se anula.
+      await expectLater(
+        gastosLucia.anularSalida(idLucia, temporada, devolucion),
+        error('Esa devolución ya está confirmada.'),
       );
 
       // Recortar las fechas dejando fuera la actividad se rechaza.

@@ -31,7 +31,7 @@ typedef _Datos = (
   List<Actividad>,
   List<Gasto>,
   List<MiembroEquipo>,
-  List<Pago>,
+  List<SaldoMiembro>,
 );
 
 /// Portada de la temporada al estilo del menú de un juego de fútbol: cada
@@ -65,7 +65,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     final id = widget.temporada.id;
     final servicioGastos = widget.servicioGastos ?? GastosSupabase();
     final gastos = servicioGastos.listar(widget.cuenta, id)..ignore();
-    final transferencias = servicioGastos.pagos(widget.cuenta, id)..ignore();
+    final saldos = servicioGastos.saldos(widget.cuenta, id)..ignore();
     final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
       widget.cuenta,
       id,
@@ -74,7 +74,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       widget.cuenta,
       id,
     );
-    return (agenda, await gastos, await miembros, await transferencias);
+    return (agenda, await gastos, await miembros, await saldos);
   }
 
   @override
@@ -89,7 +89,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       reintentar: () => setState(() => _datos = _leer()),
     ),
     datos: (datos) {
-      final (agenda, gastos, miembros, transferencias) = datos;
+      final (agenda, gastos, miembros, saldos) = datos;
       return LayoutBuilder(
         builder: (context, limites) {
           final amplio = limites.maxWidth >= 720;
@@ -112,11 +112,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
           );
           final objetivos = _Objetivos(
             temporada: widget.temporada,
-            saldos: calcularBalance(
-              gastos,
-              miembros.map((m) => m.usuarioId),
-              transferencias,
-            ),
+            saldos: saldos,
             cuenta: widget.cuenta,
             alPulsar: () => widget.alIr(SeccionTemporada.balance),
           );

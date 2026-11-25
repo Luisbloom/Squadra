@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:squadra/gastos/gasto.dart';
 
 /// Lo que ha pagado, lo que le corresponde y su saldo, en céntimos.
@@ -72,61 +70,45 @@ String estadoSaldo(int saldo) => saldo > 0
     ? 'Debe aportar'
     : 'Al día';
 
-/// Los saldos contando también los pagos entre compañeros que esperan
-/// confirmación, como si ya estuvieran hechos. Así no se propone pagar dos
-/// veces lo mismo. Es la misma cuenta que hace la base de datos.
-List<SaldoMiembro> saldosEfectivos(List<SaldoMiembro> filas, List<Pago> pagos) {
-  final pendiente = <String, int>{};
-  for (final p in pagos) {
-    final a = p.a;
-    if (p.estado != EstadoPago.pendiente || a == null) continue;
-    pendiente.update(p.de, (v) => v + p.importe, ifAbsent: () => p.importe);
-    pendiente.update(a, (v) => v - p.importe, ifAbsent: () => -p.importe);
-  }
-  return [
-    for (final f in filas)
+/// Identificador de la caja del equipo en el balance.
+const idCaja = 'caja';
+
+/// Los movimientos de dinero con el equipo que cuentan en el balance de
+/// gastos, como pagos con la caja de por medio: lo pagado al equipo por los
+/// cobros de saldo ([cobrosDeSaldo]) y las devoluciones confirmadas. Con ellos
+/// la caja aparece como una fila más y la suma sigue siendo cero.
+List<Pago> conElEquipo(
+  List<Pago> pagos,
+  Set<String> cobrosDeSaldo,
+  List<SalidaCaja> salidas,
+) => [
+  for (final p in pagos)
+    if (p.a != null)
+      p
+    else if (p.estado == EstadoPago.confirmado &&
+        cobrosDeSaldo.contains(p.cuota))
       (
-        usuarioId: f.usuarioId,
-        pagado: f.pagado,
-        asignado: f.asignado,
-        saldo: f.saldo + (pendiente[f.usuarioId] ?? 0),
+        id: p.id,
+        de: p.de,
+        a: idCaja,
+        cuota: p.cuota,
+        importe: p.importe,
+        metodo: p.metodo,
+        estado: p.estado,
+        registradoPor: p.registradoPor,
+        fecha: p.fecha,
       ),
-  ];
-}
-
-/// Un pago que falta para dejar las cuentas a cero: quién paga, a quién y cuánto.
-typedef PagoPropuesto = ({String de, String a, int importe});
-
-/// Quién paga a quién para que todos los saldos queden a cero, con como mucho
-/// un pago menos que miembros con saldo. Quien más debe paga primero a quien
-/// más tiene que recibir. Ningún importe pasa de lo que debe uno ni de lo
-/// que tiene que recibir el otro, que es lo que exige la base de datos.
-List<PagoPropuesto> liquidar(List<SaldoMiembro> saldos) {
-  final orden = [...saldos]..sort((a, b) => b.saldo.compareTo(a.saldo));
-  final acreedores = [
-    for (final s in orden)
-      if (s.saldo > 0) s,
-  ];
-  final deudores = [
-    for (final s in orden.reversed)
-      if (s.saldo < 0) s,
-  ];
-  final pendiente = [for (final s in acreedores) s.saldo];
-  final pagos = <PagoPropuesto>[];
-  var i = 0;
-  for (final deudor in deudores) {
-    var debe = -deudor.saldo;
-    while (debe > 0 && i < acreedores.length) {
-      final cantidad = min(debe, pendiente[i]);
-      pagos.add((
-        de: deudor.usuarioId,
-        a: acreedores[i].usuarioId,
-        importe: cantidad,
-      ));
-      debe -= cantidad;
-      pendiente[i] -= cantidad;
-      if (pendiente[i] == 0) i++;
-    }
-  }
-  return pagos;
-}
+  for (final s in salidas)
+    if (s.beneficiario case final beneficiario? when s.confirmada && !s.anulada)
+      (
+        id: s.id,
+        de: idCaja,
+        a: beneficiario,
+        cuota: null,
+        importe: s.importe,
+        metodo: MetodoPago.efectivo,
+        estado: EstadoPago.confirmado,
+        registradoPor: idCaja,
+        fecha: s.fecha,
+      ),
+];

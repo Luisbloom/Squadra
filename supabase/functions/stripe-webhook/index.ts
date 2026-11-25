@@ -65,8 +65,11 @@ Deno.serve(async (peticion) => {
   const pago = sesion?.metadata?.pago;
   if (!pago) return new Response("Sin pago de Squadra.", { status: 200 });
   try {
+    // Con tarjeta llega «completed» ya pagado; con métodos que tardan
+    // (transferencia, SEPA…) el cobro llega después en «async_payment_succeeded».
     if (
-      evento.type === "checkout.session.completed" &&
+      (evento.type === "checkout.session.completed" ||
+        evento.type === "checkout.session.async_payment_succeeded") &&
       sesion.payment_status === "paid"
     ) {
       const nuevo = await rpc<boolean>("confirmar_pago_tarjeta", {
@@ -83,7 +86,10 @@ Deno.serve(async (peticion) => {
         });
         await enviarCorreos(correos, `recibo-${pago}`);
       }
-    } else if (evento.type === "checkout.session.expired") {
+    } else if (
+      evento.type === "checkout.session.expired" ||
+      evento.type === "checkout.session.async_payment_failed"
+    ) {
       await rpc("cancelar_pago_tarjeta", { p_pago: pago });
     }
     return new Response("ok", { status: 200 });

@@ -26,7 +26,12 @@ export class ErrorBase extends Error {
   }
 }
 
-export type Llamada = { token: string; apikey: string; id: string };
+export type Llamada = {
+  token: string;
+  apikey: string;
+  id: string;
+  correo?: string;
+};
 
 /// Llama a una función de la base de datos. Con [como], como el usuario que
 /// llama (se aplican sus permisos); sin él, con la clave de servicio.
@@ -60,8 +65,8 @@ export async function quienLlama(peticion: Request): Promise<Llamada> {
     headers: { apikey, Authorization: `Bearer ${token}` },
   });
   if (!respuesta.ok) throw new ErrorBase("La sesión ha caducado.", 401);
-  const { id } = await respuesta.json();
-  return { token, apikey, id: id as string };
+  const { id, email } = await respuesta.json();
+  return { token, apikey, id: id as string, correo: email as string | undefined };
 }
 
 export type Correo = { correo: string; asunto: string; texto: string };

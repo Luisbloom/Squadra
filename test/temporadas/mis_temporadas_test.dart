@@ -6,6 +6,7 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:squadra/documentos/documento.dart';
 import 'package:squadra/documentos/servicio_documentos.dart';
+import 'package:squadra/balance/balance.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/agenda/actividad.dart';
@@ -64,6 +65,10 @@ class _GastosLectura implements ServicioGastos {
   @override
   Future<List<SalidaCaja>> salidas(String cuenta, String temporada) async =>
       const [];
+
+  @override
+  Future<List<SaldoMiembro>> saldos(String cuenta, String temporada) async =>
+      calcularBalance(await listar(cuenta, temporada), const []);
 
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => [

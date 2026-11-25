@@ -92,11 +92,17 @@ class BloquePorConfirmar extends StatelessWidget {
     required this.nombre,
     required this.concepto,
     required this.alResolver,
+    this.salidas = const [],
+    this.alResponder,
   });
 
   final String cuenta;
   final bool esResponsable;
   final List<Pago> pagos;
+
+  /// Las devoluciones que te ha hecho el equipo y aún no has confirmado.
+  final List<SalidaCaja> salidas;
+  final void Function(SalidaCaja, bool recibida)? alResponder;
   final String Function(String usuario) nombre;
 
   /// El concepto de la cuota de un pago a la caja.
@@ -119,7 +125,13 @@ class BloquePorConfirmar extends StatelessWidget {
       for (final p in pendientes)
         if (p.registradoPor == cuenta && !_meToca(p)) p,
     ];
-    if (aMi.isEmpty && mios.isEmpty) return const SizedBox.shrink();
+    final devoluciones = [
+      for (final s in salidas)
+        if (s.beneficiario == cuenta && !s.confirmada && !s.anulada) s,
+    ];
+    if (aMi.isEmpty && mios.isEmpty && devoluciones.isEmpty) {
+      return const SizedBox.shrink();
+    }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 10,
@@ -150,6 +162,25 @@ class BloquePorConfirmar extends StatelessWidget {
               ),
             ],
           ),
+        for (final s in devoluciones)
+          _Fila(
+            titulo: 'El equipo dice que te ha devuelto ${euros(s.importe)}',
+            nota: fechaCorta(s.fecha),
+            acciones: [
+              TextButton(
+                onPressed: alResponder == null
+                    ? null
+                    : () => alResponder!(s, false),
+                child: const Text('No lo he recibido'),
+              ),
+              FilledButton(
+                onPressed: alResponder == null
+                    ? null
+                    : () => alResponder!(s, true),
+                child: const Text('Confirmar'),
+              ),
+            ],
+          ),
         for (final p in mios)
           _Fila(
             titulo: p.metodo == MetodoPago.tarjeta
@@ -175,55 +206,120 @@ class BloquePorConfirmar extends StatelessWidget {
   }
 }
 
-/// «Quién paga a quién»: los pagos que faltan entre compañeros para dejar los
-/// saldos a cero. Solo quien paga o quien cobra ve los botones.
-class BloqueLiquidacion extends StatelessWidget {
-  const BloqueLiquidacion({
+/// Los saldos de los gastos se arreglan con el equipo, nunca entre
+/// compañeros: quien debe lo paga al equipo cuando el responsable lo pide como
+/// cobro, y el equipo devuelve a quien le deben. El responsable ve a todos y
+/// tiene los botones; cada jugador, solo lo suyo.
+class BloqueSaldos extends StatelessWidget {
+  const BloqueSaldos({
     super.key,
     required this.cuenta,
-    required this.propuestos,
+    required this.esResponsable,
+    required this.saldos,
+    required this.salidas,
     required this.nombre,
-    required this.alPagar,
+    required this.alCobrar,
+    required this.alDevolver,
   });
 
   final String cuenta;
-  final List<PagoPropuesto> propuestos;
+  final bool esResponsable;
+
+  /// Saldo de cada miembro (sin la caja), ya con lo pagado y lo devuelto.
+  final List<SaldoMiembro> saldos;
+  final List<SalidaCaja> salidas;
   final String Function(String usuario) nombre;
 
   /// Null cuando no se puede cambiar nada.
-  final ValueChanged<PagoPropuesto>? alPagar;
+  final VoidCallback? alCobrar;
+  final void Function(String usuario, int importe)? alDevolver;
+
+  /// Devoluciones dadas que el miembro aún no ha confirmado.
+  int _enCamino(String usuario) => [
+    for (final s in salidas)
+      if (s.beneficiario == usuario && !s.confirmada && !s.anulada) s.importe,
+  ].fold(0, (a, b) => a + b);
 
   @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      const TituloHoja(
-        'Quién paga a quién',
-        nota: 'Los menos pagos posibles para dejar a todos al día.',
-        tamano: 24,
-      ),
-      if (propuestos.isEmpty)
-        const Text('Nadie debe nada a nadie. Todos al día.'),
-      for (final p in propuestos)
-        _Fila(
-          titulo: '${nombre(p.de)} → ${nombre(p.a)}',
-          importe: p.importe,
-          acciones: [
-            if (p.de == cuenta)
-              FilledButton(
-                onPressed: alPagar == null ? null : () => alPagar!(p),
-                child: const Text('Pagar'),
-              )
-            else if (p.a == cuenta)
-              OutlinedButton(
-                onPressed: alPagar == null ? null : () => alPagar!(p),
-                child: const Text('Me lo ha dado'),
-              ),
-          ],
+  Widget build(BuildContext context) {
+    final deben = [
+      for (final f in saldos)
+        if (f.saldo < 0) f,
+    ];
+    final reciben = [
+      for (final f in saldos)
+        if (f.saldo > 0) f,
+    ];
+    if (!esResponsable) {
+      final mio = saldos.where((f) => f.usuarioId == cuenta).firstOrNull;
+      if (mio == null || mio.saldo == 0) return const SizedBox.shrink();
+      final enCamino = _enCamino(cuenta);
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 6,
+        children: [
+          const TituloHoja('Tu saldo con el equipo', tamano: 24),
+          Text(
+            mio.saldo < 0
+                ? 'Debes ${euros(-mio.saldo)} por los gastos. Se paga al '
+                      'equipo: te saldrá en tus cobros cuando el responsable '
+                      'lo pida.'
+                : enCamino > 0
+                ? 'El equipo te ha devuelto ${euros(enCamino)}: confírmalo en '
+                      '«Por confirmar».'
+                : 'El equipo te devolverá ${euros(mio.saldo)}.',
+          ),
+        ],
+      );
+    }
+    if (deben.isEmpty && reciben.isEmpty) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 10,
+      children: [
+        const TituloHoja(
+          'Saldos de los gastos',
+          nota:
+              'Nadie se paga entre sí: quien debe paga al equipo y el '
+              'equipo devuelve a quien le deben.',
+          tamano: 24,
         ),
-    ],
-  );
+        if (deben.isNotEmpty) ...[
+          for (final f in deben)
+            _Fila(
+              titulo: '${nombre(f.usuarioId)} debe al equipo',
+              importe: -f.saldo,
+            ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: alCobrar,
+              icon: const Icon(Icons.request_quote_outlined),
+              label: const Text('Cobrar saldos'),
+            ),
+          ),
+        ],
+        for (final f in reciben)
+          if (_enCamino(f.usuarioId) case final enCamino)
+            _Fila(
+              titulo: 'El equipo debe a ${nombre(f.usuarioId)}',
+              nota: enCamino == 0
+                  ? null
+                  : '${euros(enCamino)} devueltos, falta que lo confirme',
+              importe: f.saldo,
+              acciones: [
+                if (f.saldo - enCamino > 0)
+                  OutlinedButton(
+                    onPressed: alDevolver == null
+                        ? null
+                        : () => alDevolver!(f.usuarioId, f.saldo - enCamino),
+                    child: const Text('Devolver'),
+                  ),
+              ],
+            ),
+      ],
+    );
+  }
 }
 
 /// Historial: todos los pagos visibles, del más reciente al más antiguo. Nada

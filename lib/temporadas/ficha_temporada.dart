@@ -496,17 +496,10 @@ class _MonedaSaldoState extends State<_MonedaSaldo> {
   late final Future<(int?,)> _saldo = _leer().then((saldo) => (saldo,));
 
   Future<int?> _leer() async {
-    final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
+    final saldos = await (widget.servicioGastos ?? GastosSupabase()).saldos(
       widget.cuenta,
       widget.temporada,
-    )..ignore();
-    final servicio = widget.servicioGastos ?? GastosSupabase();
-    final transferencias = servicio.pagos(widget.cuenta, widget.temporada)
-      ..ignore();
-    final gastos = await servicio.listar(widget.cuenta, widget.temporada);
-    final saldos = calcularBalance(gastos, [
-      for (final m in await miembros) m.usuarioId,
-    ], await transferencias);
+    );
     return saldos.where((s) => s.usuarioId == widget.cuenta).firstOrNull?.saldo;
   }
 

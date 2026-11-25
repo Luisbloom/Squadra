@@ -2,7 +2,6 @@ import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/equipo/nuevo_fichaje.dart';
 import 'package:squadra/gastos/reparto.dart';
-import 'package:squadra/balance/balance.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/temporadas/portada_temporada.dart';
 import 'package:squadra/tema/carpeta.dart';
@@ -376,15 +375,12 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
         principal.id,
       )..ignore();
       final servicio = widget.servicioGastos ?? GastosSupabase();
-      final transferencias = servicio.pagos(widget.cuenta, principal.id)
-        ..ignore();
+      final saldos = servicio.saldos(widget.cuenta, principal.id)..ignore();
       final gastos = await servicio.listar(widget.cuenta, principal.id);
       final ids = [for (final m in await miembros) m.usuarioId];
-      final mio = calcularBalance(
-        gastos,
-        ids,
-        await transferencias,
-      ).where((s) => s.usuarioId == widget.cuenta).firstOrNull;
+      final mio = (await saldos)
+          .where((s) => s.usuarioId == widget.cuenta)
+          .firstOrNull;
       return (
         citas: citas,
         miembros: ids.length,

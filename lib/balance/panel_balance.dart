@@ -144,33 +144,105 @@ class _PanelBalanceState extends State<PanelBalance> {
     }
   }
 
-  Future<void> _pagarA(PagoPropuesto p, String Function(String) nombre) async {
-    final pago = p.de == widget.cuenta;
-    final metodo = await elegirMetodo(
+  Future<void> _cobrarSaldos() async {
+    final seguro = await confirmar(
       context,
-      titulo: pago
-          ? 'Pagar ${euros(p.importe)} a ${nombre(p.a)}'
-          : '${nombre(p.de)} te ha dado ${euros(p.importe)}',
-      explicacion: pago
-          ? 'Págaselo y dinos cómo. Contará cuando ${nombre(p.a)} lo confirme.'
-          : '¿Cómo te lo ha dado? Contará en cuanto lo apuntes.',
+      titulo: '¿Cobrar los saldos?',
+      texto:
+          'A cada uno que deba dinero por los gastos se le pedirá lo que debe '
+          'como un cobro del equipo, «Saldo de gastos». Podrás cambiar los '
+          'importes mientras no lo hayan pagado.',
+      accion: 'Cobrar saldos',
     );
-    if (metodo == null || !mounted) return;
+    if (!seguro || !mounted) return;
     await _cambiar(() async {
       final id = nuevoIdentificador();
-      final estado = await _servicio.registrarPago(
+      final cuantos = await _servicio.cobrarSaldos(
         widget.cuenta,
         widget.temporada.id,
-        id: id,
-        de: p.de,
-        a: p.a,
-        importe: p.importe,
-        metodo: metodo,
+        id,
       );
-      _avisar(estado == EstadoPago.confirmado ? 'recibo' : 'pago', id);
-      return estado == EstadoPago.confirmado
-          ? 'Cobro de ${euros(p.importe)} apuntado.'
-          : 'Pago apuntado: falta que ${nombre(p.a)} lo confirme.';
+      _avisar('cuota', id);
+      return 'Saldo de gastos pedido a $cuantos '
+          '${cuantos == 1 ? 'persona' : 'personas'}.';
+    });
+  }
+
+  Future<void> _devolver(
+    String usuario,
+    int importe,
+    String Function(String) nombre,
+  ) async {
+    final seguro = await confirmar(
+      context,
+      titulo: 'Devolver ${euros(importe)} a ${nombre(usuario)}',
+      texto:
+          'Sale de la caja. Dáselo (en mano, Bizum o transferencia) y '
+          'contará cuando ${nombre(usuario)} confirme que lo ha recibido.',
+      accion: 'Devolver',
+    );
+    if (!seguro || !mounted) return;
+    await _cambiar(() async {
+      await _servicio.devolver(
+        widget.cuenta,
+        widget.temporada.id,
+        id: nuevoIdentificador(),
+        usuario: usuario,
+        importe: importe,
+      );
+      return 'Devolución apuntada: falta que ${nombre(usuario)} la confirme.';
+    });
+  }
+
+  Future<void> _responderDevolucion(SalidaCaja salida, bool recibida) async {
+    if (!recibida) {
+      final seguro = await confirmar(
+        context,
+        titulo: '¿No te ha llegado?',
+        texto:
+            'La devolución de ${euros(salida.importe)} quedará anulada y el '
+            'equipo te seguirá debiendo ese dinero.',
+        accion: 'No lo he recibido',
+      );
+      if (!seguro || !mounted) return;
+    }
+    await _cambiar(() async {
+      await _servicio.responderDevolucion(
+        widget.cuenta,
+        widget.temporada.id,
+        salida.id,
+        recibida: recibida,
+      );
+      return recibida
+          ? 'Devolución de ${euros(salida.importe)} confirmada.'
+          : 'Devolución rechazada.';
+    });
+  }
+
+  Future<void> _editarCargo(
+    Cuota cuota,
+    CargoCuota cargo,
+    String Function(String) nombre,
+  ) async {
+    final importe = await showDialog<int>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _NuevoImporte(
+        titulo: '${cuota.concepto}: ${nombre(cargo.usuarioId)}',
+        actual: cargo.importe,
+      ),
+    );
+    if (importe == null || importe == cargo.importe || !mounted) return;
+    await _cambiar(() async {
+      await _servicio.editarCargo(
+        widget.cuenta,
+        widget.temporada.id,
+        cuota: cuota.id,
+        usuario: cargo.usuarioId,
+        importe: importe,
+      );
+      return '${cuota.concepto}: ${nombre(cargo.usuarioId)} pagará '
+          '${euros(importe)}.';
     });
   }
 
@@ -393,7 +465,10 @@ class _PanelBalanceState extends State<PanelBalance> {
     ),
     datos: (datos) {
       final (:gastos, :miembros, :pagos, :cuotas, :caja, :salidas) = datos;
-      final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
+      final nombres = {
+        for (final m in miembros) m.usuarioId: m.nombre,
+        idCaja: 'Caja del equipo',
+      };
       String nombre(String id) =>
           (nombres[id] ?? 'Antiguo miembro') +
           (id == widget.cuenta ? ' (tú)' : '');
@@ -402,7 +477,15 @@ class _PanelBalanceState extends State<PanelBalance> {
       // En una temporada archivada las cuentas se miran, no se tocan.
       final activo = !widget.temporada.archivada && !_ocupado;
       final responsable = widget.temporada.esResponsable;
-      final filas = calcularBalance(gastos, nombres.keys, pagos);
+      // La caja entra en el balance cuando cobra saldos o devuelve dinero.
+      final filas = calcularBalance(
+        gastos,
+        miembros.map((m) => m.usuarioId),
+        conElEquipo(pagos, {
+          for (final c in cuotas)
+            if (c.deSaldo) c.id,
+        }, salidas),
+      );
       return Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         spacing: 28,
@@ -415,6 +498,8 @@ class _PanelBalanceState extends State<PanelBalance> {
             nombre: nombre,
             concepto: concepto,
             alResolver: activo ? _resolver : null,
+            salidas: salidas,
+            alResponder: activo ? _responderDevolucion : null,
           ),
           BloqueCaja(
             caja: caja,
@@ -436,12 +521,21 @@ class _PanelBalanceState extends State<PanelBalance> {
                   ? (c, cargo) => _pagarCuota(c, cargo, nombre)
                   : null,
               alEliminar: activo ? _eliminarCuota : null,
+              alEditar: activo
+                  ? (c, cargo) => _editarCargo(c, cargo, nombre)
+                  : null,
             ),
-          BloqueLiquidacion(
+          BloqueSaldos(
             cuenta: widget.cuenta,
-            propuestos: liquidar(saldosEfectivos(filas, pagos)),
+            esResponsable: responsable,
+            saldos: [
+              for (final f in filas)
+                if (f.usuarioId != idCaja) f,
+            ],
+            salidas: salidas,
             nombre: nombre,
-            alPagar: activo ? (p) => _pagarA(p, nombre) : null,
+            alCobrar: activo ? _cobrarSaldos : null,
+            alDevolver: activo ? (u, i) => _devolver(u, i, nombre) : null,
           ),
           _Balance(
             cuenta: widget.cuenta,
@@ -708,4 +802,64 @@ class _Cifra extends StatelessWidget {
       ],
     );
   }
+}
+
+/// Pide el nuevo importe de un cobro para una persona.
+class _NuevoImporte extends StatefulWidget {
+  const _NuevoImporte({required this.titulo, required this.actual});
+  final String titulo;
+  final int actual;
+
+  @override
+  State<_NuevoImporte> createState() => _NuevoImporteState();
+}
+
+class _NuevoImporteState extends State<_NuevoImporte> {
+  late final _importe = TextEditingController(
+    text: eurosEditables(widget.actual),
+  );
+  final _formulario = GlobalKey<FormState>();
+
+  @override
+  void dispose() {
+    _importe.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: Text(widget.titulo),
+    content: Form(
+      key: _formulario,
+      child: TextFormField(
+        controller: _importe,
+        autofocus: true,
+        keyboardType: const TextInputType.numberWithOptions(decimal: true),
+        decoration: const InputDecoration(
+          labelText: 'Nuevo importe',
+          suffixText: '€',
+        ),
+        validator: (valor) {
+          final importe = leerEuros(valor ?? '');
+          if (importe == null) return 'Escribe un importe como 15,00.';
+          if (importe <= 0) return 'El importe debe ser positivo.';
+          return null;
+        },
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: () {
+          if (_formulario.currentState!.validate()) {
+            Navigator.pop(context, leerEuros(_importe.text));
+          }
+        },
+        child: const Text('Guardar'),
+      ),
+    ],
+  );
 }

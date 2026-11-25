@@ -4,7 +4,6 @@ import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/reparto.dart';
-import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
@@ -77,7 +76,11 @@ class BloqueCaja extends StatelessWidget {
                   ),
                   Text(
                     '${s.categoria.etiqueta} · ${fechaCorta(s.fecha)}'
-                    '${s.anulada ? ' · Anulado' : ''}',
+                    '${s.anulada
+                        ? ' · Anulado'
+                        : s.beneficiario != null && !s.confirmada
+                        ? ' · Falta que lo confirme'
+                        : ''}',
                     style: const TextStyle(color: TemaSquadra.tenue),
                   ),
                 ],
@@ -93,7 +96,7 @@ class BloqueCaja extends StatelessWidget {
                 fontFeatures: TemaSquadra.cifras,
               ),
             ),
-            if (esResponsable && !s.anulada)
+            if (esResponsable && !s.anulada && !s.confirmada)
               IconButton(
                 onPressed: alAnular == null ? null : () => alAnular!(s),
                 tooltip: 'Anular «${s.concepto}»',

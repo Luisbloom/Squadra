@@ -146,44 +146,73 @@ void main() {
     expect(saldos.map((f) => f.saldo), [8000, -2500, -5500]);
   });
 
-  test('lo pendiente cuenta para no proponer dos veces el mismo pago', () {
-    SaldoMiembro s(String id, int saldo) =>
-        (usuarioId: id, pagado: 0, asignado: 0, saldo: saldo);
-    final saldos = [s('ana', 8000), s('marcos', -2500), s('lucia', -5500)];
-    final efectivos = saldosEfectivos(saldos, [
-      _pago('p', 'marcos', 'ana', 2500, estado: EstadoPago.pendiente),
-      _pago('r', 'lucia', 'ana', 5500, estado: EstadoPago.rechazado),
-    ]);
-    expect(liquidar(efectivos), [(de: 'lucia', a: 'ana', importe: 5500)]);
-  });
-
-  test('liquidar deja todos los saldos a cero con pocos pagos', () {
-    SaldoMiembro s(String id, int saldo) =>
-        (usuarioId: id, pagado: 0, asignado: 0, saldo: saldo);
-    final saldos = [
-      s('ana', 12400),
-      s('lucia', 7000),
-      s('javi', -4000),
-      s('dani', -3533),
-      s('sergio', -5933),
-      s('marcos', -5934),
-    ];
-    final pagos = liquidar(saldos);
-    // Quien más debe paga primero a quien más tiene que recibir.
-    expect(pagos, [
-      (de: 'marcos', a: 'ana', importe: 5934),
-      (de: 'sergio', a: 'ana', importe: 5933),
-      (de: 'javi', a: 'ana', importe: 533),
-      (de: 'javi', a: 'lucia', importe: 3467),
-      (de: 'dani', a: 'lucia', importe: 3533),
-    ]);
-    final resto = {for (final x in saldos) x.usuarioId: x.saldo};
-    for (final p in pagos) {
-      resto[p.de] = resto[p.de]! + p.importe;
-      resto[p.a] = resto[p.a]! - p.importe;
-    }
-    expect(resto.values.every((v) => v == 0), isTrue);
-    expect(pagos.length, lessThan(saldos.length));
-    expect(liquidar([s('a', 0), s('b', 0)]), isEmpty);
-  });
+  test(
+    'los saldos se arreglan con el equipo y la caja sale como una fila más',
+    () {
+      final gastos = [
+        _gasto('ana', 12000, ['ana', 'marcos', 'lucia']),
+        _gasto('marcos', 3000, ['marcos', 'lucia']),
+      ];
+      final miembros = ['lucia', 'ana', 'marcos'];
+      // Marcos paga sus 25 € al equipo (cobro de saldo) y el equipo devuelve
+      // 25 € a Ana. Un pago de una cuota normal no cuenta.
+      final movimientos = conElEquipo(
+        [
+          _pago('saldo', 'marcos', null, 2500, cuota: 'saldos'),
+          _pago('cuota', 'lucia', null, 1500, cuota: 'diciembre'),
+          _pago(
+            'pendiente',
+            'lucia',
+            null,
+            5500,
+            cuota: 'saldos',
+            estado: EstadoPago.pendiente,
+          ),
+        ],
+        {'saldos'},
+        [
+          (
+            id: 'devolucion',
+            concepto: 'Devolución a Ana',
+            importe: 2500,
+            fecha: DateTime(2026, 12, 2),
+            categoria: CategoriaGasto.otros,
+            anulada: false,
+            beneficiario: 'ana',
+            confirmada: true,
+          ),
+          // Sin confirmar todavía: no cuenta.
+          (
+            id: 'en-camino',
+            concepto: 'Devolución a Ana',
+            importe: 1000,
+            fecha: DateTime(2026, 12, 3),
+            categoria: CategoriaGasto.otros,
+            anulada: false,
+            beneficiario: 'ana',
+            confirmada: false,
+          ),
+        ],
+      );
+      final filas = calcularBalance(gastos, miembros, movimientos);
+      expect(
+        {for (final f in filas) f.usuarioId: f.saldo},
+        {'ana': 5500, 'marcos': 0, 'lucia': -5500, idCaja: 0},
+      );
+      expect(_suma(filas), 0);
+      // Si el equipo aún no ha devuelto nada, la caja «debe aportar» los 25 €
+      // que tiene que devolver.
+      final sinDevolver = calcularBalance(
+        gastos,
+        miembros,
+        conElEquipo(
+          [_pago('saldo', 'marcos', null, 2500, cuota: 'saldos')],
+          {'saldos'},
+          const [],
+        ),
+      );
+      expect(sinDevolver.firstWhere((f) => f.usuarioId == idCaja).saldo, -2500);
+      expect(_suma(sinDevolver), 0);
+    },
+  );
 }

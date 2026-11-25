@@ -93,6 +93,8 @@ Deno.serve(async (peticion) => {
         ),
         "line_items[0][price_data][product_data][name]": reserva.concepto,
         client_reference_id: reserva.pago_id,
+        // La página de pago sale ya con el correo del jugador.
+        ...(llamada.correo ? { customer_email: llamada.correo } : {}),
         "metadata[pago]": reserva.pago_id,
         success_url: regreso,
         cancel_url: regreso,

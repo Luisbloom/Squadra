@@ -88,6 +88,27 @@ typedef Cuota = ({
   DateTime creada,
   DateTime? fechaLimite,
   List<CargoCuota> cargos,
+
+  /// Cobro de lo que se debe por los gastos: sus pagos cuentan en el balance.
+  bool deSaldo,
+});
+
+/// El dinero de la caja del equipo, en céntimos. Lo que hay es lo cobrado
+/// menos lo gastado (incluidas las devoluciones).
+typedef EstadoCaja = ({int ingresos, int salidas, int porCobrar});
+
+/// Dinero que sale de la caja: un gasto del equipo o, si tiene
+/// [beneficiario], una devolución a ese miembro, que cuenta cuando él la
+/// confirma. Céntimos.
+typedef SalidaCaja = ({
+  String id,
+  String concepto,
+  int importe,
+  DateTime fecha,
+  CategoriaGasto categoria,
+  bool anulada,
+  String? beneficiario,
+  bool confirmada,
 });
 
 /// El pago que cuenta para el cargo de [usuario] en [cuota]: el confirmado o
