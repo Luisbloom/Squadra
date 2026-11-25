@@ -111,8 +111,9 @@ class BloquePorConfirmar extends StatelessWidget {
   /// Null cuando no se puede cambiar nada.
   final void Function(Pago, String accion)? alResolver;
 
-  bool _meToca(Pago p) =>
-      p.a == cuenta || (p.a == null && esResponsable && p.de != cuenta);
+  /// Los pagos al equipo los confirma el responsable (salvo los suyos, que
+  /// ya cuentan al apuntarlos).
+  bool _meToca(Pago p) => esResponsable && p.de != cuenta;
 
   @override
   Widget build(BuildContext context) {
@@ -141,7 +142,7 @@ class BloquePorConfirmar extends StatelessWidget {
           _Fila(
             titulo:
                 '${nombre(p.de)} dice que ha pagado ${euros(p.importe)}'
-                '${p.a == null ? ' de «${concepto(p.cuota!)}»' : ''}',
+                ' de «${concepto(p.cuota!)}»',
             nota: '${p.metodo.etiqueta} · ${fechaCorta(p.fecha)}',
             acciones: [
               TextButton(
@@ -181,12 +182,11 @@ class BloquePorConfirmar extends StatelessWidget {
           _Fila(
             titulo: p.metodo == MetodoPago.tarjeta
                 ? 'Pago con tarjeta de ${euros(p.importe)} en curso'
-                : 'Has pagado ${euros(p.importe)} a '
-                      '${p.a == null ? 'la caja' : nombre(p.a!)}',
+                : 'Has pagado ${euros(p.importe)} de '
+                      '«${concepto(p.cuota!)}»',
             nota: p.metodo == MetodoPago.tarjeta
                 ? 'Se apunta solo en cuanto Stripe confirma el cobro.'
-                : 'Falta que ${p.a == null ? 'el responsable' : nombre(p.a!)} '
-                      'lo confirme.',
+                : 'Falta que el responsable lo confirme.',
             acciones: [
               if (p.metodo != MetodoPago.tarjeta)
                 TextButton(
@@ -320,9 +320,7 @@ class BloqueMovimientos extends StatelessWidget {
         const TituloHoja('Movimientos', tamano: 24),
         for (final p in pagos.reversed)
           _Fila(
-            titulo:
-                '${nombre(p.de)} → '
-                '${p.a == null ? 'Caja (${concepto(p.cuota!)})' : nombre(p.a!)}',
+            titulo: '${nombre(p.de)} · ${concepto(p.cuota!)}',
             nota:
                 '${p.metodo.etiqueta} · ${fechaCorta(p.fecha)} · '
                 '${p.estado.etiqueta}',
@@ -333,7 +331,7 @@ class BloqueMovimientos extends StatelessWidget {
             acciones: [
               if (p.estado == EstadoPago.confirmado &&
                   p.metodo != MetodoPago.tarjeta &&
-                  (p.a == cuenta || (p.a == null && esResponsable)))
+                  esResponsable)
                 TextButton(
                   onPressed: alAnular == null ? null : () => alAnular!(p),
                   child: const Text('Anular'),

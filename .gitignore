@@ -59,3 +59,7 @@ supabase/.temp/
 
 # Maquetas y notas de diseño locales
 .taste-skill/
+
+# Skills del agente: viven en el disco de cada uno, no en la entrega
+.agents/skills/
+.claude/skills/
