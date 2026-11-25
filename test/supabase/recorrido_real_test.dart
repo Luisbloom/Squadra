@@ -632,6 +632,7 @@ void main() {
       );
       expect(await gastosAna.caja(idAna, temporada), (
         ingresos: 0,
+        salidas: 0,
         porCobrar: 2500,
       ));
       await gastosLucia.resolverPago(
@@ -642,6 +643,7 @@ void main() {
       );
       expect(await gastosAna.caja(idAna, temporada), (
         ingresos: 1500,
+        salidas: 0,
         porCobrar: 1000,
       ));
       await expectLater(
@@ -662,10 +664,45 @@ void main() {
       );
       expect(await gastosMarcos.caja(idMarcos, temporada), (
         ingresos: 2500,
+        salidas: 0,
         porCobrar: 0,
       ));
       // La caja no toca los saldos entre compañeros.
       expect(await saldoDe(idMarcos), -334);
+
+      // Gastos pagados con la caja: solo el responsable y nunca más de lo
+      // que hay. Anular devuelve el dinero sin borrar nada.
+      Future<void> pagarConCaja(GastosSupabase g, String cuenta, int importe) =>
+          g.pagarConCaja(
+            cuenta,
+            temporada,
+            id: nuevoIdentificador(),
+            concepto: 'Árbitro',
+            importe: importe,
+            fecha: DateTime.now(),
+            categoria: CategoriaGasto.arbitraje,
+          );
+      await expectLater(
+        pagarConCaja(gastosAna, idAna, 1000),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        pagarConCaja(gastosLucia, idLucia, 2501),
+        error('No hay tanto dinero en la caja.'),
+      );
+      await pagarConCaja(gastosLucia, idLucia, 2000);
+      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 2000);
+      await expectLater(
+        pagarConCaja(gastosLucia, idLucia, 501),
+        error('No hay tanto dinero en la caja.'),
+      );
+      final salida = (await gastosMarcos.salidas(idMarcos, temporada)).single;
+      await gastosLucia.anularSalida(idLucia, temporada, salida.id);
+      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 0);
+      expect(
+        (await gastosMarcos.salidas(idMarcos, temporada)).single.anulada,
+        isTrue,
+      );
 
       // Recortar las fechas dejando fuera la actividad se rechaza.
       await expectLater(

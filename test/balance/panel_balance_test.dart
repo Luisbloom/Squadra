@@ -154,8 +154,37 @@ class _Gastos implements ServicioGastos {
       for (final c in listaCuotas)
         for (final x in c.cargos) x.importe,
     ].fold(0, (s, i) => s + i);
-    return (ingresos: cobrado, porCobrar: total - cobrado);
+    final gastado = [
+      for (final x in listaSalidas)
+        if (!x.anulada) x.importe,
+    ].fold(0, (s, i) => s + i);
+    return (ingresos: cobrado, salidas: gastado, porCobrar: total - cobrado);
   }
+
+  final listaSalidas = <SalidaCaja>[];
+
+  @override
+  Future<List<SalidaCaja>> salidas(String cuenta, String temporada) async => [
+    ...listaSalidas.reversed,
+  ];
+
+  @override
+  Future<void> pagarConCaja(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String concepto,
+    required int importe,
+    required DateTime fecha,
+    required CategoriaGasto categoria,
+  }) async => listaSalidas.add((
+    id: id,
+    concepto: concepto,
+    importe: importe,
+    fecha: fecha,
+    categoria: categoria,
+    anulada: false,
+  ));
 
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => [
@@ -428,6 +457,46 @@ void main() {
     expect(find.text('Efectivo · 2 dic 2026 · Confirmado'), findsOneWidget);
     // Marcos no recibió el pago: no puede anularlo.
     expect(find.text('Anular'), findsNothing);
+  });
+
+  testWidgets('el responsable paga el árbitro con la caja, sin pasar de lo '
+      'que hay', (tester) async {
+    final gastos = _Gastos()
+      ..listaCuotas.add((
+        id: 'c1',
+        concepto: 'Cuota de diciembre',
+        creada: DateTime(2026, 12, 1),
+        fechaLimite: null,
+        cargos: const [(usuarioId: 'marcos', importe: 1500)],
+      ));
+    await gastos.pagarCuota(
+      'lucia',
+      'liga',
+      id: 'p1',
+      cuota: 'c1',
+      usuario: 'marcos',
+      metodo: MetodoPago.bizum,
+    );
+    await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    await tester.tap(find.text('Pagar con la caja'));
+    await tester.pumpAndSettle();
+    expect(find.text('Hay 15,00 € en la caja.'), findsOneWidget);
+    await tester.enterText(
+      find.widgetWithText(TextFormField, 'Concepto'),
+      'Árbitro de la jornada 5',
+    );
+    await tester.enterText(find.widgetWithText(TextFormField, 'Importe'), '20');
+    await tester.tap(find.widgetWithText(FilledButton, 'Pagar').last);
+    await tester.pumpAndSettle();
+    // No deja pagar más de lo que hay.
+    expect(find.text('No hay tanto dinero en la caja.'), findsOneWidget);
+    expect(gastos.listaSalidas, isEmpty);
+    await tester.enterText(find.widgetWithText(TextFormField, 'Importe'), '12');
+    await tester.tap(find.widgetWithText(FilledButton, 'Pagar').last);
+    await tester.pumpAndSettle();
+    expect(gastos.listaSalidas.single.categoria, CategoriaGasto.arbitraje);
+    expect(find.text('Árbitro de la jornada 5'), findsOneWidget);
+    expect(find.text('3,00 €'), findsOneWidget);
   });
 
   testWidgets('en una temporada archivada no se puede pagar ni confirmar', (

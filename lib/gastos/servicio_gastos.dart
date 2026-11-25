@@ -67,8 +67,25 @@ abstract interface class ServicioGastos {
   });
   Future<void> eliminarCuota(String cuenta, String temporada, String id);
 
-  /// Lo cobrado por la caja y lo que falta por cobrar de las cuotas.
+  /// Lo cobrado por la caja, lo gastado con ella y lo que falta por cobrar.
   Future<EstadoCaja> caja(String cuenta, String temporada);
+
+  /// Gastos pagados con la caja, del más reciente al más antiguo.
+  Future<List<SalidaCaja>> salidas(String cuenta, String temporada);
+
+  /// Solo el responsable y nunca por encima de lo que hay en caja.
+  Future<void> pagarConCaja(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String concepto,
+    required int importe,
+    required DateTime fecha,
+    required CategoriaGasto categoria,
+  });
+
+  /// No se borra: queda anulado y el dinero vuelve a la caja.
+  Future<void> anularSalida(String cuenta, String temporada, String id);
 }
 
 class GastosSupabase implements ServicioGastos {
@@ -318,20 +335,88 @@ class GastosSupabase implements ServicioGastos {
   Future<EstadoCaja> caja(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
     final filas = await _cliente.rpc(
-      'estado_caja',
+      'resumen_caja',
       params: {'p_temporada': temporada},
     );
     _comprobarCuenta(cuenta);
     final fila = (filas as List).cast<Map>().single;
     return (
       ingresos: fila['ingresos_centimos'] as int,
+      salidas: fila['salidas_centimos'] as int,
       porCobrar: fila['por_cobrar_centimos'] as int,
+    );
+  }
+
+  @override
+  Future<List<SalidaCaja>> salidas(String cuenta, String temporada) async {
+    _comprobarCuenta(cuenta);
+    final filas = await _cliente
+        .from('salidas_caja')
+        .select('id,concepto,importe_centimos,fecha,categoria,anulada_el')
+        .eq('temporada_id', temporada)
+        .order('fecha', ascending: false)
+        .order('creada_el', ascending: false);
+    _comprobarCuenta(cuenta);
+    return [
+      for (final fila in filas)
+        (
+          id: fila['id'] as String,
+          concepto: fila['concepto'] as String,
+          importe: fila['importe_centimos'] as int,
+          fecha: DateTime.parse(fila['fecha'] as String),
+          categoria: CategoriaGasto.deClave(fila['categoria'] as String),
+          anulada: fila['anulada_el'] != null,
+        ),
+    ];
+  }
+
+  @override
+  Future<void> pagarConCaja(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String concepto,
+    required int importe,
+    required DateTime fecha,
+    required CategoriaGasto categoria,
+  }) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'pagar_con_caja',
+      params: {
+        'p_temporada': temporada,
+        'p_id': id,
+        'p_concepto': concepto,
+        'p_importe_centimos': importe,
+        'p_fecha': fechaIso(fecha),
+        'p_categoria': categoria.clave,
+      },
+    );
+  }
+
+  @override
+  Future<void> anularSalida(String cuenta, String temporada, String id) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'anular_salida',
+      params: {'p_temporada': temporada, 'p_id': id},
     );
   }
 }
 
-/// El dinero de la caja del equipo, en céntimos.
-typedef EstadoCaja = ({int ingresos, int porCobrar});
+/// El dinero de la caja del equipo, en céntimos. Lo que hay es lo cobrado
+/// menos lo gastado.
+typedef EstadoCaja = ({int ingresos, int salidas, int porCobrar});
+
+/// Un gasto pagado con la caja. Céntimos.
+typedef SalidaCaja = ({
+  String id,
+  String concepto,
+  int importe,
+  DateTime fecha,
+  CategoriaGasto categoria,
+  bool anulada,
+});
 
 /// Fecha sin hora como la guarda la base de datos: 2026-12-01.
 String fechaIso(DateTime fecha) =>
@@ -355,6 +440,9 @@ ErrorCuenta interpretarErrorGasto(Object causa) {
       'El reparto debe contener miembros distintos de esta temporada.',
       'Los importes del reparto deben sumar exactamente el total.',
       'Elige cómo se ha pagado.',
+      'Escribe el concepto del gasto.',
+      'No hay tanto dinero en la caja.',
+      'Indica la fecha.',
       'No hay nada que pagar entre estas dos personas.',
       'El importe no puede pasar de lo pendiente.',
       'El pago ya no existe.',

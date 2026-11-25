@@ -1,6 +1,7 @@
 import 'package:squadra/comun/lectura.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/balance/balance.dart';
+import 'package:squadra/balance/caja.dart';
 import 'package:squadra/balance/cuotas.dart';
 import 'package:squadra/balance/pagos.dart';
 import 'package:squadra/comun/identificador.dart';
@@ -53,6 +54,7 @@ class _PanelBalanceState extends State<PanelBalance> {
     final pagos = _servicio.pagos(cuenta, id)..ignore();
     final cuotas = _servicio.cuotas(cuenta, id)..ignore();
     final caja = _servicio.caja(cuenta, id)..ignore();
+    final salidas = _servicio.salidas(cuenta, id)..ignore();
     try {
       final gastos = await _servicio.listar(cuenta, id);
       return (
@@ -61,6 +63,7 @@ class _PanelBalanceState extends State<PanelBalance> {
         pagos: await pagos,
         cuotas: await cuotas,
         caja: await caja,
+        salidas: await salidas,
       );
     } catch (causa) {
       throw _interpretar(causa);
@@ -190,6 +193,61 @@ class _PanelBalanceState extends State<PanelBalance> {
     });
   }
 
+  Future<void> _pagarConCaja(EstadoCaja caja) async {
+    if (_ocupado) return;
+    final pagado = await showDialog<bool>(
+      context: context,
+      useRootNavigator: false,
+      barrierDismissible: false,
+      builder: (_) => FormularioSalida(
+        disponible: caja.ingresos - caja.salidas,
+        guardar: (id, concepto, importe, fecha, categoria) async {
+          try {
+            await _servicio.pagarConCaja(
+              widget.cuenta,
+              widget.temporada.id,
+              id: id,
+              concepto: concepto,
+              importe: importe,
+              fecha: fecha,
+              categoria: categoria,
+            );
+          } catch (causa) {
+            final error = _interpretar(causa);
+            if (error is TemporadaSoloLectura) widget.alActualizarFicha?.call();
+            throw error;
+          }
+        },
+      ),
+    );
+    if (pagado == true && mounted) {
+      setState(() {
+        _aviso = 'Gasto pagado con la caja.';
+        _consulta = null;
+      });
+    }
+  }
+
+  Future<void> _anularSalida(SalidaCaja salida) async {
+    final seguro = await confirmar(
+      context,
+      titulo: '¿Anular el gasto?',
+      texto:
+          '«${salida.concepto}» dejará de contar y sus ${euros(salida.importe)} '
+          'volverán a la caja. Quedará en la lista como anulado.',
+      accion: 'Anular',
+    );
+    if (!seguro || !mounted) return;
+    await _cambiar(() async {
+      await _servicio.anularSalida(
+        widget.cuenta,
+        widget.temporada.id,
+        salida.id,
+      );
+      return 'Gasto de la caja anulado.';
+    });
+  }
+
   Future<void> _nuevaCuota(List<MiembroEquipo> miembros) async {
     if (_ocupado) return;
     final creada = await showDialog<bool>(
@@ -256,7 +314,7 @@ class _PanelBalanceState extends State<PanelBalance> {
       reintentar: () => setState(() => _consulta = null),
     ),
     datos: (datos) {
-      final (:gastos, :miembros, :pagos, :cuotas, :caja) = datos;
+      final (:gastos, :miembros, :pagos, :cuotas, :caja, :salidas) = datos;
       final nombres = {for (final m in miembros) m.usuarioId: m.nombre};
       String nombre(String id) =>
           (nombres[id] ?? 'Antiguo miembro') +
@@ -280,7 +338,13 @@ class _PanelBalanceState extends State<PanelBalance> {
             concepto: concepto,
             alResolver: activo ? _resolver : null,
           ),
-          _Caja(caja: caja),
+          BloqueCaja(
+            caja: caja,
+            salidas: salidas,
+            esResponsable: responsable,
+            alPagar: activo ? () => _pagarConCaja(caja) : null,
+            alAnular: activo ? _anularSalida : null,
+          ),
           if (responsable || cuotas.isNotEmpty)
             BloqueCuotas(
               cuenta: widget.cuenta,
@@ -332,36 +396,8 @@ typedef _Datos = ({
   List<Pago> pagos,
   List<Cuota> cuotas,
   EstadoCaja caja,
+  List<SalidaCaja> salidas,
 });
-
-/// El dinero del equipo: lo cobrado en la caja y lo que falta por cobrar.
-class _Caja extends StatelessWidget {
-  const _Caja({required this.caja});
-  final EstadoCaja caja;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    crossAxisAlignment: CrossAxisAlignment.stretch,
-    spacing: 10,
-    children: [
-      const TituloHoja(
-        'Caja del equipo',
-        nota:
-            'El dinero de las cuotas. No se mezcla con los saldos entre '
-            'compañeros.',
-        tamano: 24,
-      ),
-      Wrap(
-        spacing: 32,
-        runSpacing: 12,
-        children: [
-          _Cifra('En caja', euros(caja.ingresos), 'cobrado y confirmado'),
-          _Cifra('Por cobrar', euros(caja.porCobrar), 'de las cuotas'),
-        ],
-      ),
-    ],
-  );
-}
 
 class _Balance extends StatelessWidget {
   const _Balance({

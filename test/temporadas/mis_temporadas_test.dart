@@ -59,7 +59,11 @@ class _GastosLectura implements ServicioGastos {
 
   @override
   Future<EstadoCaja> caja(String cuenta, String temporada) async =>
-      (ingresos: 0, porCobrar: 0);
+      (ingresos: 0, salidas: 0, porCobrar: 0);
+
+  @override
+  Future<List<SalidaCaja>> salidas(String cuenta, String temporada) async =>
+      const [];
 
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async => [
