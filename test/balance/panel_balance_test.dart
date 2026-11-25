@@ -12,6 +12,7 @@ import 'package:squadra/temporadas/modelo_temporada.dart';
 /// confirmado, y cada jugador ve solo sus cuotas y sus pagos a la caja.
 class _Gastos implements ServicioGastos {
   final listaPagos = <Pago>[];
+  final avisos = <(String, String)>[];
   final listaCuotas = <Cuota>[];
 
   @override
@@ -283,6 +284,7 @@ Widget _panel(
         servicio: gastos,
         servicioEquipo: _Equipo(),
         alCaducar: () {},
+        avisar: (tipo, id) async => gastos.avisos.add((tipo, id)),
       ),
     ),
   ),
@@ -347,6 +349,8 @@ void main() {
     // Marcos le da el dinero en mano: el responsable lo apunta y cuenta ya.
     await tester.tap(find.widgetWithText(OutlinedButton, 'Cobrado').last);
     await tester.pumpAndSettle();
+    // Lo que cobra el responsable nunca va con tarjeta.
+    expect(find.text('Tarjeta (ahora, con Stripe)'), findsNothing);
     await tester.tap(find.text('Efectivo'));
     await tester.pumpAndSettle();
     expect(gastos.listaPagos.single.estado, EstadoPago.confirmado);
@@ -383,11 +387,13 @@ void main() {
 
     await tester.tap(find.widgetWithText(FilledButton, 'Pagar').first);
     await tester.pumpAndSettle();
-    // Sin tarjeta todavía: eso llega con Stripe.
-    expect(find.textContaining('Tarjeta'), findsNothing);
+    // Su propia cuota también se puede pagar con tarjeta.
+    expect(find.text('Tarjeta (ahora, con Stripe)'), findsOneWidget);
     await tester.tap(find.text('Bizum'));
     await tester.pumpAndSettle();
     expect(gastos.listaPagos.single.estado, EstadoPago.pendiente);
+    // Se avisa por correo al responsable de que tiene un pago por confirmar.
+    expect(gastos.avisos, [('pago', gastos.listaPagos.single.id)]);
     expect(find.text('Pagado por Bizum, falta confirmarlo'), findsOneWidget);
     expect(find.text('Falta que el responsable lo confirme.'), findsOneWidget);
     expect((await gastos.caja('marcos', 'liga')).ingresos, 0);
@@ -401,6 +407,8 @@ void main() {
     await tester.tap(find.text('Confirmar'));
     await tester.pumpAndSettle();
     expect(gastos.listaPagos.single.estado, EstadoPago.confirmado);
+    // Y a Marcos le llega el recibo.
+    expect(gastos.avisos.last, ('recibo', gastos.listaPagos.single.id));
     expect(find.text('Por confirmar'), findsNothing);
     expect(
       find.text('Cobrado 15,00 € de 25,00 € · 1 de 2 han pagado'),

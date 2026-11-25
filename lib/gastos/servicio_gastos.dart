@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -66,6 +67,16 @@ abstract interface class ServicioGastos {
     required MetodoPago metodo,
   });
   Future<void> eliminarCuota(String cuenta, String temporada, String id);
+
+  /// Abre el pago con tarjeta (Stripe, modo prueba) del cargo de [cuenta] en
+  /// [cuota] y devuelve la dirección de la página de pago. El importe lo pone
+  /// el servidor; el pago cuenta cuando Stripe confirma el cobro.
+  Future<Uri> pagarConTarjeta(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String cuota,
+  });
 
   /// Lo cobrado por la caja, lo gastado con ella y lo que falta por cobrar.
   Future<EstadoCaja> caja(String cuenta, String temporada);
@@ -320,6 +331,37 @@ class GastosSupabase implements ServicioGastos {
       },
     );
     return EstadoPago.values.byName(estado as String);
+  }
+
+  @override
+  Future<Uri> pagarConTarjeta(
+    String cuenta,
+    String temporada, {
+    required String id,
+    required String cuota,
+  }) async {
+    _comprobarCuenta(cuenta);
+    try {
+      final respuesta = await _cliente.functions.invoke(
+        'pagar-con-tarjeta',
+        body: {
+          'temporada': temporada,
+          'cuota': cuota,
+          'pago': id,
+          // En la web se vuelve a la propia app; en el móvil, a una página
+          // del servidor que dice que se puede volver a Squadra.
+          if (kIsWeb) 'vuelta': Uri.base.origin,
+        },
+      );
+      return Uri.parse((respuesta.data as Map)['url'] as String);
+    } on FunctionException catch (error) {
+      final detalle = error.details;
+      throw ErrorCuenta(
+        detalle is Map && detalle['error'] is String
+            ? detalle['error'] as String
+            : 'No se ha podido abrir el pago con tarjeta.',
+      );
+    }
   }
 
   @override

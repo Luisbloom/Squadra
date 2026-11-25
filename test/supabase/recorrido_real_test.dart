@@ -670,6 +670,63 @@ void main() {
       // La caja no toca los saldos entre compañeros.
       expect(await saldoDe(idMarcos), -334);
 
+      // Tarjeta: la reserva del pago la hace la base de datos con el importe
+      // del cargo; repetirla devuelve el mismo pago y nadie la confirma a mano.
+      final otraCuota = nuevoIdentificador();
+      await gastosLucia.crearCuota(
+        idLucia,
+        temporada,
+        id: otraCuota,
+        concepto: 'Inscripción',
+        usuarios: [idMarcos],
+        importes: [2000],
+      );
+      Future<Map> reservar(String id) async => ((await marcos.rpc(
+        'iniciar_pago_tarjeta',
+        params: {'p_temporada': temporada, 'p_id': id, 'p_cuota': otraCuota},
+      )) as List).cast<Map>().single;
+      final tarjeta = nuevoIdentificador();
+      final reserva = await reservar(tarjeta);
+      expect(
+        (reserva['pago_id'], reserva['importe_centimos']),
+        (tarjeta, 2000),
+      );
+      expect((await reservar(nuevoIdentificador()))['pago_id'], tarjeta);
+      await expectLater(
+        gastosLucia.resolverPago(idLucia, temporada, tarjeta, 'confirmar'),
+        error('Los pagos con tarjeta los confirma Stripe.'),
+      );
+      await expectLater(
+        gastosMarcos.pagarCuota(
+          idMarcos,
+          temporada,
+          id: nuevoIdentificador(),
+          cuota: otraCuota,
+          usuario: idMarcos,
+          metodo: MetodoPago.bizum,
+        ),
+        error('Esta cuota ya está pagada o pendiente de confirmar.'),
+      );
+      // Las funciones del servidor no están al alcance de un usuario.
+      await expectLater(
+        marcos.rpc(
+          'confirmar_pago_tarjeta',
+          params: {
+            'p_pago': tarjeta,
+            'p_sesion': 'cs_falsa',
+            'p_importe_centimos': 2000,
+          },
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+      await expectLater(
+        marcos.rpc(
+          'correos_aviso',
+          params: {'p_actor': idLucia, 'p_tipo': 'cuota', 'p_id': cuota},
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+
       // Gastos pagados con la caja: solo el responsable y nunca más de lo
       // que hay. Anular devuelve el dinero sin borrar nada.
       Future<void> pagarConCaja(GastosSupabase g, String cuenta, int importe) =>

@@ -1,5 +1,10 @@
 import 'package:squadra/comun/lectura.dart';
+
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:squadra/comun/avisos.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/balance/caja.dart';
 import 'package:squadra/balance/cuotas.dart';
@@ -26,6 +31,7 @@ class PanelBalance extends StatefulWidget {
     this.servicio,
     this.servicioEquipo,
     this.alActualizarFicha,
+    this.avisar,
   });
 
   final String cuenta;
@@ -37,6 +43,9 @@ class PanelBalance extends StatefulWidget {
   /// Si la temporada se archivó o cambió el cargo mientras se miraba.
   final VoidCallback? alActualizarFicha;
 
+  /// Envía los avisos por correo. Null: [avisarPorCorreo].
+  final Future<void> Function(String tipo, String id)? avisar;
+
   @override
   State<PanelBalance> createState() => _PanelBalanceState();
 }
@@ -47,6 +56,27 @@ class _PanelBalanceState extends State<PanelBalance> {
   Future<_Datos>? _consulta;
   bool _ocupado = false;
   String? _aviso;
+  late final _vuelta = AppLifecycleListener(
+    onResume: () {
+      if (mounted && !_ocupado) setState(() => _consulta = null);
+    },
+  );
+
+  /// Por defecto, el correo real; en las pruebas no se manda nada.
+  void _avisar(String tipo, String id) =>
+      unawaited((widget.avisar ?? avisarPorCorreo)(tipo, id));
+
+  @override
+  void initState() {
+    super.initState();
+    _vuelta;
+  }
+
+  @override
+  void dispose() {
+    _vuelta.dispose();
+    super.dispose();
+  }
 
   Future<_Datos> _leer() async {
     final cuenta = widget.cuenta, id = widget.temporada.id;
@@ -113,15 +143,17 @@ class _PanelBalanceState extends State<PanelBalance> {
     );
     if (metodo == null || !mounted) return;
     await _cambiar(() async {
+      final id = nuevoIdentificador();
       final estado = await _servicio.registrarPago(
         widget.cuenta,
         widget.temporada.id,
-        id: nuevoIdentificador(),
+        id: id,
         de: p.de,
         a: p.a,
         importe: p.importe,
         metodo: metodo,
       );
+      _avisar(estado == EstadoPago.confirmado ? 'recibo' : 'pago', id);
       return estado == EstadoPago.confirmado
           ? 'Cobro de ${euros(p.importe)} apuntado.'
           : 'Pago apuntado: falta que ${nombre(p.a)} lo confirme.';
@@ -151,6 +183,7 @@ class _PanelBalanceState extends State<PanelBalance> {
         pago.id,
         accion,
       );
+      if (accion == 'confirmar') _avisar('recibo', pago.id);
       return switch (accion) {
         'confirmar' => 'Pago de ${euros(pago.importe)} confirmado.',
         'rechazar' => 'Pago rechazado.',
@@ -173,19 +206,47 @@ class _PanelBalanceState extends State<PanelBalance> {
           ? 'Pagar «${cuota.concepto}»: ${euros(cargo.importe)}'
           : '${nombre(cargo.usuarioId)} ha pagado «${cuota.concepto}»',
       explicacion: propio && !responsable
-          ? 'Págaselo al responsable y dinos cómo. Contará cuando lo confirme.'
+          ? 'Con tarjeta se apunta solo. Si lo pagas de otra forma, dinos '
+                'cómo: contará cuando el responsable lo confirme.'
+          : propio
+          ? 'Con tarjeta se apunta solo; si no, dinos cómo lo has pagado.'
           : '¿Cómo lo ha pagado? Contará en cuanto lo apuntes.',
+      conTarjeta: propio,
     );
     if (metodo == null || !mounted) return;
+    if (metodo == MetodoPago.tarjeta) {
+      await _cambiar(() async {
+        final pagina = await _servicio.pagarConTarjeta(
+          widget.cuenta,
+          widget.temporada.id,
+          id: nuevoIdentificador(),
+          cuota: cuota.id,
+        );
+        // En la web se paga en la misma pestaña y Stripe devuelve a la app;
+        // en el móvil se abre el navegador y al volver se recarga.
+        if (!await launchUrl(
+          pagina,
+          mode: LaunchMode.externalApplication,
+          webOnlyWindowName: '_self',
+        )) {
+          throw const ErrorCuenta('No se ha podido abrir la página de pago.');
+        }
+        return 'Pago con tarjeta abierto. Se apuntará solo en cuanto Stripe '
+            'lo confirme.';
+      });
+      return;
+    }
     await _cambiar(() async {
+      final id = nuevoIdentificador();
       final estado = await _servicio.pagarCuota(
         widget.cuenta,
         widget.temporada.id,
-        id: nuevoIdentificador(),
+        id: id,
         cuota: cuota.id,
         usuario: cargo.usuarioId,
         metodo: metodo,
       );
+      _avisar(estado == EstadoPago.confirmado ? 'recibo' : 'pago', id);
       return estado == EstadoPago.confirmado
           ? '${cuota.concepto}: ${euros(cargo.importe)} cobrados.'
           : '${cuota.concepto}: pago apuntado, falta que el responsable lo '
@@ -250,6 +311,7 @@ class _PanelBalanceState extends State<PanelBalance> {
 
   Future<void> _nuevaCuota(List<MiembroEquipo> miembros) async {
     if (_ocupado) return;
+    String? creadaId;
     final creada = await showDialog<bool>(
       context: context,
       useRootNavigator: false,
@@ -258,6 +320,7 @@ class _PanelBalanceState extends State<PanelBalance> {
         cuenta: widget.cuenta,
         miembros: miembros,
         guardar: (id, concepto, usuarios, importes, limite) async {
+          creadaId = id;
           try {
             await _servicio.crearCuota(
               widget.cuenta,
@@ -277,6 +340,7 @@ class _PanelBalanceState extends State<PanelBalance> {
       ),
     );
     if (creada == true && mounted) {
+      _avisar('cuota', creadaId!);
       setState(() {
         _aviso = 'Cuota creada.';
         _consulta = null;

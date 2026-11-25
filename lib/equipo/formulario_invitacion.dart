@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:squadra/comun/avisos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -110,12 +113,17 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
             codigo: nuevoCodigoInvitacion(),
           );
         }
-        await _servicio.crear(
+        final invitacion = await _servicio.crear(
           widget.usuarioId,
           temporada.id,
           valor,
           _cargo,
           _intento!.codigo,
+        );
+        // El código también le llega por correo; si el correo falla, sigue
+        // aquí para compartirlo a mano.
+        unawaited(
+          avisarPorCorreo('invitacion', invitacion, codigo: _intento!.codigo),
         );
         if (mounted) setState(() => _creada = true);
       }

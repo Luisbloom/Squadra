@@ -36,10 +36,12 @@ Future<MetodoPago?> elegirMetodo(
                   MetodoPago.transferencia => Icons.account_balance_outlined,
                   MetodoPago.tarjeta => Icons.credit_card,
                 }),
-                Text(
-                  metodo == MetodoPago.tarjeta
-                      ? 'Tarjeta (ahora, con Stripe)'
-                      : metodo.etiqueta,
+                Flexible(
+                  child: Text(
+                    metodo == MetodoPago.tarjeta
+                        ? 'Tarjeta (ahora, con Stripe)'
+                        : metodo.etiqueta,
+                  ),
                 ),
               ],
             ),
