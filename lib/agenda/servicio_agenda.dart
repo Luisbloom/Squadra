@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/comun/identificador.dart';
+import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -9,6 +10,14 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 enum EventoAgenda { conectada, desconectada, revision }
 
 abstract interface class ServicioAgenda {
+  Future<Map<String, String>> plantilla(String cuenta, String temporada);
+  Future<void> participar(
+    String cuenta,
+    String temporada,
+    String actividad,
+    bool valor, {
+    String? convocado,
+  });
   Stream<EventoAgenda> vigilar(String cuenta, String temporada);
   Future<List<Actividad>> listar(String cuenta, String temporada);
   Future<void> guardar(
@@ -25,6 +34,34 @@ class AgendaSupabase implements ServicioAgenda {
     : _cliente = cliente ?? Supabase.instance.client;
 
   final SupabaseClient _cliente;
+
+  @override
+  Future<Map<String, String>> plantilla(String cuenta, String temporada) async {
+    final equipo = await EquipoSupabase(cliente: _cliente)
+        .miembros(cuenta, temporada);
+    return {for (final miembro in equipo) miembro.usuarioId: miembro.nombre};
+  }
+
+  @override
+  Future<void> participar(
+    String cuenta,
+    String temporada,
+    String actividad,
+    bool valor, {
+    String? convocado,
+  }) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'cambiar_participacion',
+      params: {
+        'p_temporada': temporada,
+        'p_actividad': actividad,
+        'p_valor': valor,
+        'p_convocado': convocado,
+      },
+    );
+    _comprobarCuenta(cuenta);
+  }
 
   void _comprobarCuenta(String cuenta) {
     if (_cliente.auth.currentUser?.id != cuenta) throw const SesionCaducada();
@@ -99,7 +136,7 @@ class AgendaSupabase implements ServicioAgenda {
       final pagina = await _cliente
           .from('actividades')
           .select(
-            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento',
+            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,asistencias(usuario_id,asiste,convocado)',
           )
           .eq('temporada_id', temporada)
           .order('fecha', ascending: true)
@@ -111,10 +148,21 @@ class AgendaSupabase implements ServicioAgenda {
         String? hora(String columna) => fila[columna] == null
             ? null
             : normalizarHora(fila[columna] as String);
+        final asistencia = (fila['asistencias'] as List? ?? const [])
+            .cast<Map>();
         actividades.add(
           Actividad(
             id: fila['id'] as String,
             autorId: fila['autor_id'] as String,
+            respuestas: {
+              for (final fila in asistencia)
+                if (fila['asiste'] is bool)
+                  fila['usuario_id'] as String: fila['asiste'] as bool,
+            },
+            convocados: {
+              for (final fila in asistencia)
+                if (fila['convocado'] == true) fila['usuario_id'] as String,
+            },
             titulo: fila['titulo'] as String,
             fecha: DateTime.parse(fila['fecha'] as String),
             inicio: hora('hora_inicio')!,
@@ -177,6 +225,7 @@ class AgendaSupabase implements ServicioAgenda {
 ErrorCuenta interpretarErrorAgenda(Object causa) {
   if (causa is PostgrestException &&
       const {
+        'Ya hay 14 convocados.',
         'La actividad ya no existe.',
         'La fecha de la actividad debe estar dentro de la temporada.',
       }.contains(causa.message)) {

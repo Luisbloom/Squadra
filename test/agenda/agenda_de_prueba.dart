@@ -14,6 +14,22 @@ class AgendaDePrueba implements ServicioAgenda {
   Object? errorLectura, errorEscritura;
   int eliminaciones = 0;
   int lecturas = 0;
+  final participaciones = <(String, bool, String?)>[];
+  @override
+  Future<Map<String, String>> plantilla(
+    String cuenta,
+    String temporada,
+  ) async => {'ana': 'Ana', 'marcos': 'Marcos'};
+  @override
+  Future<void> participar(
+    String cuenta,
+    String temporada,
+    String actividad,
+    bool valor, {
+    String? convocado,
+  }) async {
+    participaciones.add((actividad, valor, convocado));
+  }
 
   @override
   Stream<EventoAgenda> vigilar(String cuenta, String temporada) =>

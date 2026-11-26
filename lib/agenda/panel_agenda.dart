@@ -204,6 +204,73 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
     }
   }
 
+  Future<void> _participar(Actividad actividad, {bool? asistencia}) async {
+    if (_ocupado) return;
+    final generacion = _generacion;
+    setState(() => _ocupado = true);
+    try {
+      final cuenta = widget.cuenta;
+      final temporada = widget.temporada;
+      String? convocado;
+      var valor = asistencia;
+      if (valor == null) {
+        final miembros = await _servicio.plantilla(cuenta, temporada.id);
+        if (!mounted || generacion != _generacion) return;
+        convocado = await showDialog<String>(
+          context: context,
+          builder: (context) => SimpleDialog(
+            title: Text('Convocatoria · ${actividad.convocados.length}/14'),
+            children: [
+              for (final m in miembros.entries)
+                CheckboxListTile(
+                  title: Text(m.value),
+                  subtitle: Text(switch (actividad.respuestas[m.key]) {
+                    true => 'Voy',
+                    false => 'No voy',
+                    null => 'Sin respuesta',
+                  }),
+                  value: actividad.convocados.contains(m.key),
+                  onChanged:
+                      temporada.puedeEscribir &&
+                          (actividad.convocados.length < 14 ||
+                              actividad.convocados.contains(m.key))
+                      ? (_) => Navigator.pop(context, m.key)
+                      : null,
+                ),
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Cerrar'),
+              ),
+            ],
+          ),
+        );
+        if (convocado == null || !mounted || generacion != _generacion) return;
+        valor = !actividad.convocados.contains(convocado);
+      }
+      await _servicio.participar(
+        cuenta,
+        temporada.id,
+        actividad.id,
+        valor,
+        convocado: convocado,
+      );
+      if (mounted && generacion == _generacion) await _cargar();
+    } catch (causa) {
+      if (!mounted || generacion != _generacion) return;
+      final error = interpretarErrorAgenda(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+      } else {
+        setState(() => _aviso = error.mensaje);
+        if (error is TemporadaSoloLectura) widget.alActualizarFicha();
+      }
+    } finally {
+      if (mounted && generacion == _generacion) {
+        setState(() => _ocupado = false);
+      }
+    }
+  }
+
   Future<void> _eliminar(Actividad actividad) async {
     if (_ocupado) return;
     setState(() {
@@ -400,6 +467,10 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
             for (final actividad in grupo.value)
               _FilaActividad(
                 actividad: actividad,
+                cuenta: widget.cuenta,
+                temporada: widget.temporada,
+                responder: (valor) => _participar(actividad, asistencia: valor),
+                convocatoria: () => _participar(actividad),
                 puedeModificar: puedeModificarActividad(
                   widget.temporada,
                   widget.cuenta,
@@ -418,12 +489,20 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
 class _FilaActividad extends StatelessWidget {
   const _FilaActividad({
     required this.actividad,
+    required this.cuenta,
+    required this.temporada,
+    required this.responder,
+    required this.convocatoria,
     required this.puedeModificar,
     required this.ocupado,
     required this.editar,
     required this.eliminar,
   });
   final Actividad actividad;
+  final String cuenta;
+  final Temporada temporada;
+  final ValueChanged<bool> responder;
+  final VoidCallback convocatoria;
   final bool puedeModificar, ocupado;
   final VoidCallback editar, eliminar;
 
@@ -448,6 +527,37 @@ class _FilaActividad extends StatelessWidget {
           Text('Equipamiento: $equipo', style: textos.bodySmall),
         if (actividad.notas case final notas?)
           Text(notas, style: textos.bodySmall),
+        if (actividad.categoria == CategoriaActividad.entrenamiento ||
+            actividad.categoria == CategoriaActividad.partido) ...[
+          Text(switch (actividad.respuestas[cuenta]) {
+            true => 'Tu respuesta · Voy',
+            false => 'Tu respuesta · No voy',
+            null => 'Aún no has respondido',
+          }),
+          if (temporada.cargo != 'jugador')
+            Text(
+              'Asisten: ${actividad.respuestas.values.where((v) => v).length} · No asisten: ${actividad.respuestas.values.where((v) => !v).length}',
+            ),
+          Wrap(
+            spacing: 8,
+            children: [
+              if (!temporada.archivada)
+                for (final valor in [true, false])
+                  ChoiceChip(
+                    label: Text(valor ? 'Voy' : 'No voy'),
+                    selected: actividad.respuestas[cuenta] == valor,
+                    onSelected: ocupado ? null : (_) => responder(valor),
+                  ),
+              if (actividad.categoria == CategoriaActividad.partido)
+                TextButton(
+                  onPressed: ocupado ? null : convocatoria,
+                  child: Text(
+                    'Convocatoria (${actividad.convocados.length}/14)',
+                  ),
+                ),
+            ],
+          ),
+        ],
       ],
     );
     final horario = Column(

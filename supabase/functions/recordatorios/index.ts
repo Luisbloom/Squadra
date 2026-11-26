@@ -1,6 +1,8 @@
 // Recordatorio diario de cuotas vencidas, una sola vez por cargo. Lo llama
 // pg_cron con un secreto que guarda la base de datos (Vault); nadie más puede.
-import { type Correo, enviarCorreos, rpc } from "../_compartido/servidor.ts";
+import { type Correo, enviarCorreo, rpc } from "../_compartido/servidor.ts";
+
+type Reserva = Correo & { cuota: string; usuario: string; reserva: string };
 
 Deno.serve(async (peticion) => {
   const secreto = await rpc<string>("secreto_recordatorios", {});
@@ -8,9 +10,16 @@ Deno.serve(async (peticion) => {
   if (!secreto || recibido !== secreto) {
     return new Response("No autorizado.", { status: 401 });
   }
-  const correos = await rpc<Correo[]>("recordatorios_vencidos", {});
-  const hoy = new Date().toISOString().slice(0, 10);
-  const resultado = await enviarCorreos(correos, `vencida-${hoy}`);
+  const correos = await rpc<Reserva[]>("reservar_recordatorios", {});
+  let enviados = 0;
+  for (const c of correos) {
+    const estado = await enviarCorreo(c, `vencida-${c.cuota}-${c.usuario}`);
+    await rpc("finalizar_recordatorio", {
+      p_cuota: c.cuota, p_usuario: c.usuario, p_reserva: c.reserva, p_estado: estado,
+    });
+    if (estado === "aceptado") enviados++;
+  }
+  const resultado = { enviados, fallidos: correos.length - enviados };
   return new Response(JSON.stringify(resultado), {
     headers: { "Content-Type": "application/json" },
   });

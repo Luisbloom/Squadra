@@ -89,6 +89,20 @@ Future<void> _escribir(WidgetTester tester, String campo, String texto) async {
 }
 
 void main() {
+  testWidgets('el jugador responde y la capitana convoca por partido', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([
+      _actividad('Copa', 8, '17:00', CategoriaActividad.partido),
+    ]);
+    await _montar(tester, agenda, cargo: 'jugador');
+    await _pulsar(tester, find.text('Voy'));
+    expect(agenda.participaciones.single, ('Copa', true, null));
+    await _montar(tester, agenda);
+    await _pulsar(tester, find.text('Convocatoria (0/14)'));
+    await _pulsar(tester, find.text('Marcos'));
+    expect(agenda.participaciones.last, ('Copa', true, 'marcos'));
+  });
   testWidgets(
     'el jugador ve altas, cambios y bajas de otro día sin refrescar y mantiene el filtro',
     (tester) async {

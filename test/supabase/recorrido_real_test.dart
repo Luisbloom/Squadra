@@ -288,6 +288,29 @@ void main() {
         'Polideportivo Norte',
       );
 
+      final agendaMarcos = AgendaSupabase(cliente: marcos);
+      for (final respuesta in [true, false]) {
+        await agendaMarcos.participar(
+          idMarcos,
+          temporada,
+          entrenamiento.id,
+          respuesta,
+        );
+        expect(await siguiente(), EventoAgenda.revision);
+        final actividad = (await agendaAna.listar(idAna, temporada)).single;
+        expect(actividad.respuestas, {idMarcos: respuesta});
+      }
+      await expectLater(
+        agendaMarcos.participar(
+          idMarcos,
+          temporada,
+          entrenamiento.id,
+          true,
+          convocado: idAna,
+        ),
+        throwsA(isA<PostgrestException>()),
+      );
+
       // Marcos, lector, intenta actualizar la actividad directamente.
       await expectLater(
         marcos
@@ -836,6 +859,10 @@ void main() {
 
       // Archivada: lectura sí, escritura no; después se reactiva.
       await temporadas.archivar(idLucia, temporada, true);
+      await expectLater(
+        agendaMarcos.participar(idMarcos, temporada, entrenamiento.id, true),
+        throwsA(isA<PostgrestException>()),
+      );
       await expectLater(
         agendaAna.eliminar(idAna, temporada, entrenamiento.id),
         throwsA(isA<PostgrestException>()),

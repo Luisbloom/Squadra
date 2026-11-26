@@ -81,21 +81,22 @@ function escapar(texto: string) {
 /// Envía cada correo con Resend. [clave] evita duplicados si el mismo aviso se
 /// pide dos veces. Un correo que falla no para a los demás: los avisos
 /// acompañan, nunca deciden si algo se guardó.
-export async function enviarCorreos(correos: Correo[], clave: string) {
+export async function enviarCorreo(c: Correo, clave: string): Promise<"aceptado" | "rechazado" | "incierto"> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   // Sin dominio propio, Resend solo deja enviar desde su dirección de pruebas
   // y solo a la cuenta dueña de la clave.
   const remitente = Deno.env.get("RESEND_FROM") ??
     "Squadra <onboarding@resend.dev>";
-  if (!apiKey) return { enviados: 0, fallidos: correos.length };
-  let enviados = 0;
-  for (const c of correos) {
+  if (!apiKey) return "rechazado";
+  try {
     const respuesta = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
         Authorization: `Bearer ${apiKey}`,
         "Content-Type": "application/json",
-        "Idempotency-Key": `${clave}-${c.correo}-${c.asunto}`.slice(0, 256),
+        // Las cabeceras solo admiten ASCII: el asunto puede llevar «€» o
+        // tildes, así que la clave va codificada.
+        "Idempotency-Key": clave,
       },
       body: JSON.stringify({
         from: remitente,
@@ -108,10 +109,24 @@ export async function enviarCorreos(correos: Correo[], clave: string) {
       }),
     });
     if (respuesta.ok) {
-      enviados++;
+      return "aceptado";
     } else {
-      console.error("Resend", respuesta.status, await respuesta.text());
+      console.error("Resend", respuesta.status);
+      return [400, 401, 403, 422, 429].includes(respuesta.status) ? "rechazado" : "incierto";
     }
+  } catch (error) {
+    // Un correo que no sale nunca deshace ni repite lo que ya se guardó.
+    console.error("Resend", error);
+    return "incierto";
+  }
+
+}
+
+export async function enviarCorreos(correos: Correo[], clave: string) {
+  let enviados = 0;
+  for (const c of correos) {
+    const id = encodeURIComponent(`${clave}-${c.correo}-${c.asunto}`).slice(0, 256);
+    if (await enviarCorreo(c, id) === "aceptado") enviados++;
   }
   return { enviados, fallidos: correos.length - enviados };
 }

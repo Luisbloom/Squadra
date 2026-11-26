@@ -2,6 +2,8 @@
 
 Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que manda sobre este plan. Replanificado el 23 de noviembre de 2026 tras revisar el trabajo anterior.
 
+El [plan de continuación del 26 de noviembre](superpowers/plans/2026-11-26-continuacion-squadra.md) recoge el orden de trabajo y las verificaciones de la entrega.
+
 ## Punto de partida (23/11/2026)
 
 - Hechos por Codex y con tests: arranque, cuenta, temporadas, invitaciones y equipo, agenda (con suscripción Realtime ya escrita).
@@ -24,18 +26,17 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 | [x] | 7b. Alineación y cambios en la plantilla: puesto en pista guardado (distinto de la posición natural), cambios titular↔suplente tocando o arrastrando cartas, huecos vacíos, «Completar alineación», aviso de fuera de posición, banquillo bajo el campo. Solo responsable y editores (`supabase/migrations/…_alineacion.sql`, `lib/equipo/`) | Cambio con banquillo y vuelta; puesto ocupado rechazado; el entrenador no entra en pista; jugador lector no puede; dos cambios a la vez sin pasar de 5 |
 | [x] | 8. Liquidación entre compañeros (sustituida por la tesorería: hoy todo pasa por el equipo) | — |
 | [x] | 8b. Cuotas marcadas a mano (sustituidas por los cobros de la tesorería) | — |
-| | **Tesorería** (T1–T9, ver Decisiones → Dinero). Va antes que 9 y 10 | |
-| [x] | T1. La carta deja de depender del saldo (neutra hasta 9/10); categorías de gasto arbitraje, equipaciones y otros | Tests de la carta; gasto con categoría nueva |
-| [ ] | T2. Resend: Edge Function `avisos` (invitación con código, cuota nueva, pago por confirmar, recibo); la base de datos decide a quién y solo si quien lo pide lo hizo (`correos_aviso`). Código desplegado. **Falta**: el secreto `RESEND_API_KEY` y, para que lleguen a otras cuentas, un dominio verificado (`RESEND_FROM`); el SMTP de Supabase Auth por Resend también espera al dominio | Ana recibe la invitación y la acepta; clave mala o cuota ajena: ningún correo; con la clave quitada lo guardado no cambia |
+| | **Tesorería** (T1–T9, ver Decisiones → Dinero). Va antes del módulo 9 | |
+| [x] | T1. La carta deja de depender del saldo; categorías de gasto arbitraje, equipaciones y otros | Tests de la carta; gasto con categoría nueva |
+| [ ] | T2. Avisos por Resend desplegados. La invitación, cuota, pago por confirmar y recibo salen del servidor. Verificado el aviso de inscripción de la liga. | Pendiente de confirmar el recibo y la entrega a un segundo destinatario controlado |
 | [x] | T3. Pagos con estado (tabla `pagos`): quien paga declara, quien recibe confirma o rechaza, se anula en vez de borrar. Los pagos entre compañeros y «Quién paga a quién» se retiraron en T9 | Pagar dos veces deja un pago; quien paga no confirma; anular conserva el historial |
 | [x] | T4. Caja y cuotas: la cuota es deuda con la caja, importe por jugador y fecha límite (vencida calculada); se paga entera con un pago a la caja; migrar las cuotas actuales; correo de cuota nueva | Cuota de 15 €: pagar 10 € rechazado, 15 € aceptado; la caja sube solo al confirmar; cada jugador ve solo lo suyo |
-| [ ] | T5. Stripe en modo prueba: `pagar-con-tarjeta` (la base de datos reserva el pago con el importe del cargo; solo claves `sk_test_`), `stripe-webhook` con firma HMAC y 5 min de margen que confirma una sola vez y cancela la sesión caducada, recibo por Resend. Solo cuotas (deudas con el equipo); el dinero va a la cuenta de prueba de Squadra. Código desplegado y comprobado sin claves (firma falsa → 400, sin clave → 503 sin reservar). **Falta**: secretos `STRIPE_SECRET_KEY` y `STRIPE_WEBHOOK_SECRET` y el endpoint del webhook en Stripe | Tarjeta 4242 apuntada una vez aunque el webhook se repita; firma falsa rechazada; caducada cancelada; claves solo en secretos |
+| [ ] | T5. Stripe de prueba en funcionamiento. Supabase confirma un único abono con sesión de Checkout de 20 € por «Inscripción de la liga». | Pendiente de repetir el evento desde Stripe y comprobar la sesión caducada en Checkout |
 | [x] | T6. Gastos pagados con la caja: solo el responsable, nunca por encima de lo que hay; se anulan, no se borran. Si solo afecta a algunos, se les pide con una cuota de importe por persona (`salidas_caja`, `lib/balance/caja.dart`) | La caja baja al registrarlo; más de lo que hay rechazado; anular devuelve el dinero; suma cero entre compañeros intacta |
 | [x] | T7. Pantalla Tesorería (la antigua Balance): arriba una tarjeta con lo que te toca pagar o recibir y «Por confirmar»; debajo, pestañas Cobros, Gastos y saldos y Caja. En directo con Realtime (`revision_tesoreria`) y se vuelve a leer al volver a la app (tras pagar con Stripe). Sin filtro de movimientos ni justificantes | Tests de widget de cada flujo; Ana ve en directo la confirmación de Lucía contra Supabase real; `flutter build web` |
-| [ ] | T8. Recordatorio de cuota vencida: pg_cron a las 8:00 UTC llama a `recordatorios` con un secreto de Vault; una vez por cargo (`recordado_el`). Desplegado; sin secreto → 401. **Falta**: `RESEND_API_KEY` | Una cuota vencida manda un solo correo |
+| [ ] | T8. Recordatorios con reserva por cargo y confirmación posterior a la aceptación por Resend. Ventanas de reintento cada 15 min entre las 08:00 y las 22:45 UTC. | Probados el rechazo seguido de reintento, el lote parcial y la cuota pagada. Falta recepción real del recordatorio en un buzón controlado |
 | [x] | T9. Todo al equipo (25/11/2026, a petición del usuario y siguiendo el ejemplo del profesor, `D:\proyectostripe`): fuera los pagos entre compañeros y «Quién paga a quién»; los cobros tienen importe fijo por persona que el responsable cambia mientras no esté pagado; «Cobrar saldos» convierte lo que cada uno debe por los gastos en un cobro; el equipo devuelve desde la caja a quien le deben y cuenta cuando este lo confirma; la caja sale como una fila más del balance (suma cero). Webhook también con `async_payment_succeeded` y Checkout con el correo del jugador; `supabase/functions/.env.example` | Widget: cobrar saldos, pagar, devolver y confirmar, editar importe; real: `registrar_pago` rechazado, cobrar saldos una vez por deuda, devolución acotada y solo la confirma quien la recibe, vista = Dart |
-| [ ] | 9. Asistencia y convocatoria: «Voy / No voy» en entrenamientos y partidos, recuento para el capitán y convocatoria de cada partido con un tope de 14 (5 en pista + 9 suplentes, regla 3 de la FIFA; el reglamento de la liga puede bajarlo) (`lib/agenda/`) | Dos sesiones: el jugador confirma y el capitán lo ve en directo; no se cambia tras archivar |
-| [ ] | 10. Clasificación y estadísticas: equipos de la liga y resultados de cada jornada (los mete el responsable; importación desde la API del campeonato si existe una), tabla calculada y goleadores de tu equipo en sus cartas | Tabla con 3/1/0 puntos, GF, GC y diferencia correctos; desempates; solo el responsable la edita; todos la ven |
+| [x] | 9. Asistencia en entrenamientos y partidos, recuento en directo y convocatoria por partido hasta 14 miembros | Dos sesiones reales, cambio de respuesta, temporada archivada y dos editores compitiendo por la plaza 14 verificados |
 | [ ] | 12. Entrega: semilla de demo (con documentos), pruebas contra Supabase, README y guion de demo | Seguir el README desde cero |
 | [ ] | 13. Demo final con dos sesiones y revisión de diseño y código | Guion completo |
 
@@ -65,7 +66,7 @@ Ideas para después, sin orden: exportar gastos a CSV, agenda sin conexión, rec
 - Commits pequeños en español, uno o varios por módulo verificado.
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - La app sigue creciendo después de la entrega (24/11/2026): cuanto más completa, mejor.
-- Clasificación (módulo 10): el usuario la quiere entera. El responsable la rellena a mano y, si el campeonato tiene una API pública, se importa de ahí; esa API se investiga al empezar el módulo, sin suponer que existe.
+- El 26/11/2026 se retiraron la clasificación de liga y las estadísticas del alcance de la entrega. Quedan como idea futura.
 - Dinero (25/11/2026). Stripe y Resend son requisito del profesor; el ejemplo de referencia es su tienda mínima (`D:\proyectostripe`). Todo el dinero pasa por el equipo, como en esa tienda:
   - Los gastos compartidos y su balance se quedan tal cual pide el enunciado (apartado 4.5, suma cero).
   - Cobros: el responsable pide un importe fijo por persona y puede cambiarlo mientras no esté pagado. Se paga entero, una vez, con tarjeta (Stripe en modo prueba, nunca dinero real) o en mano (Bizum, efectivo, transferencia), y entonces lo confirma el responsable.
@@ -118,4 +119,4 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 - Añadir en Supabase → Authentication → URL Configuration las direcciones `squadra://auth/callback` y `http://localhost:5301/` (solo afecta al enlace de recuperación de contraseña): https://supabase.com/dashboard/project/yjajovrwnpobcwxffhsz/auth/url-configuration
 
-- Para el pago con tarjeta y los correos: secretos `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET` y `RESEND_API_KEY` (plantilla en `supabase/functions/.env.example`) y el endpoint `…/functions/v1/stripe-webhook` en Stripe con `checkout.session.completed`, `checkout.session.async_payment_succeeded` y `checkout.session.expired`.
+- Rotar las claves de prueba de Stripe y Resend que constaban en el historial de desarrollo. Revisar entrega del recibo y segundo destinatario. La integración ya registró un pago de prueba de 20 €.
