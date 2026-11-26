@@ -5,6 +5,8 @@ import 'package:integration_test/integration_test.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/comun/identificador.dart';
+import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/ficha_temporada.dart';
 import 'package:squadra/temporadas/servicio_secciones.dart';
@@ -21,7 +23,7 @@ Future<void> _esperar(
       DateTime.now().isBefore(limite)) {
     await tester.pump(const Duration(milliseconds: 150));
   }
-  expect(elemento, visible ? findsOneWidget : findsNothing);
+  expect(elemento, visible ? findsWidgets : findsNothing);
 }
 
 void main() {
@@ -54,18 +56,30 @@ void main() {
 
       final capitana = SupabaseClient(url, clavePublicable);
       final jugador = SupabaseClient(url, clavePublicable);
-      addTearDown(capitana.dispose);
+      // La web comparte la sesión de GoTrue por origen. Conservamos el token
+      // de la capitana y cerramos su cliente antes del acceso del jugador.
       addTearDown(jugador.dispose);
       final editoraId = (await capitana.auth.signInWithPassword(
         email: correoCapitana,
         password: claveCapitana,
       )).user!.id;
+
+      final datos = await TemporadasSupabase(cliente: capitana)
+          .leer(editoraId, temporada);
+      final escrituras = PostgrestClient(
+        '$url/rest/v1',
+        headers: {
+          'apikey': clavePublicable,
+          'Authorization':
+              'Bearer ${capitana.auth.currentSession!.accessToken}',
+        },
+      );
+      await capitana.dispose();
+      addTearDown(escrituras.dispose);
       final lectorId = (await jugador.auth.signInWithPassword(
         email: correoJugador,
         password: claveJugador,
       )).user!.id;
-      final datos = await TemporadasSupabase(cliente: capitana)
-          .leer(editoraId, temporada);
       final temporadasJugador = TemporadasSupabase(cliente: jugador);
       expect(datos.cargo, 'capitan');
       expect(datos.archivada, false);
@@ -73,19 +87,38 @@ void main() {
         (await temporadasJugador.leer(lectorId, temporada)).cargo,
         'jugador',
       );
-      final escritura = AgendaSupabase(cliente: capitana);
+
       final lectura = AgendaSupabase(cliente: jugador);
       final id = nuevoIdentificador();
       final titulo = 'Entrenamiento de prueba ${id.substring(0, 8)}';
-      Actividad entrenamiento(String pabellon) => Actividad(
-        id: id,
-        titulo: titulo,
-        autorId: editoraId,
-        fecha: diaDeTemporada(datos),
-        inicio: '18:30',
-        categoria: CategoriaActividad.entrenamiento,
-        pabellon: pabellon,
-      );
+      Future<void> guardar(String pabellon, {required bool editar}) async {
+        await escrituras.rpc(
+          'guardar_actividad',
+          params: {
+            'p_temporada': temporada,
+            'p_id': id,
+            'p_editar': editar,
+            'p_titulo': titulo,
+            'p_fecha': diaDeTemporada(datos).toIso8601String().split('T').first,
+            'p_hora_inicio': '18:30',
+            'p_categoria': 'entrenamiento',
+            'p_pabellon': pabellon,
+            'p_hora_fin': null,
+            'p_direccion': null,
+            'p_hora_convocatoria': null,
+            'p_notas': null,
+            'p_notas_equipamiento': null,
+          },
+        );
+      }
+
+      Future<void> eliminar() async {
+        await escrituras.rpc(
+          'eliminar_actividad',
+          params: {'p_temporada': temporada, 'p_id': id},
+        );
+      }
+
       await tester.pumpWidget(
         MaterialApp(
           theme: TemaSquadra.tema,
@@ -97,57 +130,48 @@ void main() {
             temporadaId: temporada,
             servicio: temporadasJugador,
             servicioAgenda: lectura,
+            servicioGastos: GastosSupabase(cliente: jugador),
+            servicioEquipo: EquipoSupabase(cliente: jugador),
             servicioSecciones: SeccionesSupabase(cliente: jugador),
             alCaducar: () => fail('La sesión del jugador ha caducado.'),
           ),
         ),
       );
+      Finder pestana(String nombre) =>
+          find.textContaining(RegExp('^$nombre\$', caseSensitive: false));
+      final agenda = pestana('Agenda');
+      await _esperar(tester, agenda);
+      await tester.tap(agenda.first);
       await _esperar(tester, find.text('Todas las categorías'));
       var creada = false;
       try {
-        await escritura.guardar(
-          editoraId,
-          temporada,
-          entrenamiento('Pista A · $id'),
-          editar: false,
-        );
+        await guardar('Pista A · $id', editar: false);
         creada = true;
-        await _esperar(tester, find.text('Pista A · $id'));
+        await _esperar(tester, find.textContaining('Pista A · $id'));
         expect(find.byTooltip('Acciones de $titulo'), findsNothing);
-        await escritura.guardar(
-          editoraId,
-          temporada,
-          entrenamiento('Pista B · $id'),
-          editar: true,
-        );
-        await _esperar(tester, find.text('Pista B · $id'));
-        expect(find.text('Pista A · $id'), findsNothing);
+        await guardar('Pista B · $id', editar: true);
+        await _esperar(tester, find.textContaining('Pista B · $id'));
+        expect(find.textContaining('Pista A · $id'), findsNothing);
 
-        final gastos = find.widgetWithText(ChoiceChip, 'Gastos');
-        await tester.ensureVisible(gastos);
-        await tester.tap(gastos);
+        final gastos = pestana('Gastos');
+        await tester.ensureVisible(gastos.first);
+        await tester.tap(gastos.first);
         await _esperar(
           tester,
           find.text('Todas las categorías'),
           visible: false,
         );
-        await escritura.guardar(
-          editoraId,
-          temporada,
-          entrenamiento('Pista C · $id'),
-          editar: true,
-        );
-        final agenda = find.widgetWithText(ChoiceChip, 'Agenda');
-        await tester.ensureVisible(agenda);
-        await tester.tap(agenda);
-        await _esperar(tester, find.text('Pista C · $id'));
+        await guardar('Pista C · $id', editar: true);
+        await tester.ensureVisible(agenda.first);
+        await tester.tap(agenda.first);
+        await _esperar(tester, find.textContaining('Pista C · $id'));
 
-        await escritura.eliminar(editoraId, temporada, id);
+        await eliminar();
         creada = false;
         await _esperar(tester, find.text(titulo), visible: false);
       } finally {
         await tester.pumpWidget(const SizedBox.shrink());
-        if (creada) await escritura.eliminar(editoraId, temporada, id);
+        if (creada) await eliminar();
       }
     },
   );

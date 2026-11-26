@@ -96,6 +96,16 @@ where recordado_el is null and primer_intento_aviso <= now() - interval '23 hour
 
 Busca el mensaje en los registros de Resend por destinatario, asunto y hora. Si fue aceptado, registra la fecha de aceptación en `recordado_el`. Si el proveedor confirma que nunca lo aceptó, restablece `primer_intento_aviso`, `reserva_aviso` y `reservado_el` a NULL únicamente para esa pareja de cuota y usuario. Mantén pendiente cualquier caso que siga sin poder determinarse.
 
+### Ensayo de agenda en Chrome
+
+`integration_test/agenda_test.dart` abre la ficha del jugador mientras la capitana crea, modifica y elimina un entrenamiento. Usa ChromeDriver de la misma versión que Chrome. Arráncalo en una terminal con `chromedriver --port=4444`. En una copia temporal de pruebas, prepara un JSON local con las claves públicas de `local.json` y los campos `AGENDA_TEMPORADA_ID`, `AGENDA_CORREO_CAPITANA`, `AGENDA_CLAVE_CAPITANA`, `AGENDA_CORREO_JUGADOR` y `AGENDA_CLAVE_JUGADOR`. Para la Liga de invierno el identificador es `d0000000-0000-4000-8000-000000000001`.
+
+```powershell
+flutter drive --driver=test_driver/integration_test.dart --target=integration_test/agenda_test.dart -d web-server --browser-name=chrome --driver-port=4444 --headless --dart-define-from-file=RUTA_JSON_DE_PRUEBA
+```
+
+Esta compilación incorpora las credenciales de prueba. Elimina la copia temporal al terminar y usa la compilación normal de `lib/main.dart` para la entrega.
+
 ## Guion de demostración
 
 1. Abre la app en dos perfiles de navegador independientes. Como Lucía, crea una temporada, invita a Ana como capitana y acepta la invitación en la segunda sesión. Incorpora a Marcos como jugador.

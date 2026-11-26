@@ -10,7 +10,7 @@ El alcance de la entrega viene del [enunciado, apartados 7 y 8 y variante 4](../
 
 Supabase registra un abono de 2.000 céntimos asociado a Checkout. En el buzón conectado se localizó la notificación de la inscripción. Sigue pendiente confirmar el recibo. Se desplegaron avisos v5, stripe-webhook v6 y recordatorios v5. Se verificaron la reserva, el reintento y el resultado por cargo mediante una transacción revertida. La agenda pasó el recorrido de dos sesiones y el último puesto de la convocatoria se asignó a un solo jugador al escribir dos editores simultáneamente.
 
-El README incluye la instalación y el guion. La confirmación de correo de Auth seguía desactivada al consultarla. Para cerrar la entrega quedan las verificaciones de proveedores, autenticación y demo visual que figuran abajo.
+La aplicación arrancó en Chrome desde una copia limpia. Pasaron 93 pruebas locales, dos recorridos en Supabase real y el recorrido de agenda en Chrome con capitana y jugador. El cron respondió HTTP 200. La confirmación de correo de Auth seguía desactivada al consultarla. Quedan la recuperación en web y Android, la comprobación de proveedores y un ensayo visual de todo el guion de entrega.
 
 ## 1. Cerrar el cobro con tarjeta y los correos
 
@@ -23,7 +23,7 @@ El README incluye la instalación y el guion. La confirmación de correo de Auth
 
 ## 2. Hacer fiables los recordatorios de cuotas vencidas
 
-- [ ] Reproducir el fallo con un remitente simulado y una cuota vencida. Hoy `privado.recordatorios_vencidos()` escribe `recordado_el` antes de conocer el resultado del envío. La prueba debe detectar que, tras un fallo, el cargo desaparece del siguiente intento.
+- [x] Reproducir el fallo con un remitente simulado y una cuota vencida. La implementación anterior de `privado.recordatorios_vencidos()` escribía `recordado_el` antes de conocer el resultado del envío. La prueba debe detectar que, tras un fallo, el cargo desaparece del siguiente intento.
 - [x] Añadir una migración en `supabase/migrations/` para reservar el cargo durante el envío y confirmar la entrega aceptada por el proveedor. Recuperar reservas abandonadas. Conservar los cargos que ya figuran como recordados y volver a comprobar que el cargo sigue pendiente antes del reintento.
 - [x] Adaptar `supabase/functions/recordatorios/index.ts` y el envío compartido para registrar el resultado por cargo. Usar una clave de idempotencia estable por cargo también al cambiar de día. Si se desconoce el resultado de un envío y ha vencido la deduplicación del proveedor, reconciliarlo antes de reenviar.
 - [ ] Probar un fallo seguido de éxito, dos ejecuciones simultáneas, un lote con éxito parcial y una cuota pagada antes del reintento. Verificar el trabajo diario con un destinatario de prueba.
@@ -36,7 +36,7 @@ Esta fase puede empezar mientras se espera acceso a Stripe o al dominio de corre
 
 - [x] Sustituir el README inicial por instrucciones verificadas para configurar Flutter y Supabase, aplicar migraciones, preparar las cuentas, la temporada y los documentos de demo, arrancar la app y ejecutar las pruebas. Incluir un esquema breve de relaciones, roles, permisos de Storage y sincronización.
 - [ ] Seguir el README desde una copia limpia. Comprobar el alta con confirmación de correo y la recuperación en web y Android, incluidas las redirecciones previstas. Verificar que cada cuenta de demo puede abrir la temporada que le corresponde.
-- [ ] Ejecutar `flutter analyze`, `flutter test` y `flutter build web` con la configuración del proyecto. En PowerShell, activar `$env:SQUADRA_SUPABASE='1'` y ejecutar `flutter test test/supabase` en el entorno de pruebas. Registrar los resultados, incluida la escritura denegada al lector y la privacidad de documentos.
+- [x] Ejecutar `flutter analyze`, `flutter test` y `flutter build web` con la configuración del proyecto. En PowerShell, activar `$env:SQUADRA_SUPABASE='1'` y ejecutar `flutter test test/supabase` en el entorno de pruebas. Registrar los resultados, incluida la escritura denegada al lector y la privacidad de documentos.
 - [ ] Ensayar el guion con dos sesiones abiertas. Crear una temporada y aceptar una invitación. Cambiar el pabellón como capitana y verlo como jugador. Registrar 10 € entre tres y reabrir el gasto para comprobar 3,34 / 3,33 / 3,33 €. Mostrar el balance, abrir un documento como miembro y comprobar la denegación con la cuenta ajena.
 - [ ] Identificar el commit que se ha ensayado y comprobar que el repositorio de entrega contiene esa revisión, las migraciones, el README y la semilla. La última inspección situaba la rama local 91 commits por delante de la referencia remota guardada.
 
