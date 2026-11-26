@@ -1,3 +1,7 @@
+import 'dart:typed_data';
+
+import 'package:squadra/cuenta/encuadrar_foto.dart';
+import 'package:squadra/cuenta/servicio_foto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
@@ -16,12 +20,16 @@ class PantallaMiCuenta extends StatefulWidget {
     required this.alCaducar,
     this.servicioTemporadas,
     this.servicioEquipo,
+    this.servicioFoto,
+    this.elegirFoto = elegirFotoDePerfil,
   });
   final SesionCuenta sesion;
   final ServicioCuenta servicio;
   final VoidCallback alCaducar;
   final ServicioTemporadas? servicioTemporadas;
   final ServicioEquipo? servicioEquipo;
+  final ServicioFoto? servicioFoto;
+  final Future<Uint8List?> Function(BuildContext) elegirFoto;
 
   @override
   State<PantallaMiCuenta> createState() => _PantallaMiCuentaState();
@@ -34,6 +42,12 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   bool _guardando = false;
   String? _errorCarga;
   String? _aviso;
+  String _nombreGuardado = '';
+  bool _leyendoFoto = true;
+  bool _falloLecturaFoto = false;
+  String? _revisionFoto, _mensajeFoto;
+  Uint8List? _fotoActual, _fotoPendiente;
+  ServicioFoto get _fotos => widget.servicioFoto ?? FotosSupabase();
   int _peticion = 0;
   late final Future<_Perfil> _perfil = _leerPerfil();
 
@@ -63,6 +77,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   void initState() {
     super.initState();
     _cargar();
+    _cargarFoto();
   }
 
   @override
@@ -82,7 +97,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     try {
       final nombre = await widget.servicio.leerNombre(id);
       if (!mounted || peticion != _peticion) return;
-      _nombre.text = nombre;
+      _nombre.text = _nombreGuardado = nombre;
     } catch (causa) {
       if (!mounted || peticion != _peticion) return;
       final error = interpretarErrorCuenta(causa);
@@ -93,6 +108,124 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
       _errorCarga = error.mensaje;
     }
     if (mounted && peticion == _peticion) setState(() => _cargando = false);
+  }
+
+  Future<void> _cargarFoto() async {
+    final cuenta = widget.sesion.id;
+    setState(() {
+      _leyendoFoto = true;
+      _falloLecturaFoto = false;
+      _mensajeFoto = null;
+    });
+    try {
+      final fotos = _fotos;
+      final revision = await fotos.revision(cuenta);
+      final bytes = revision == null
+          ? null
+          : await fotos.leer(cuenta, revision);
+      if (!mounted) return;
+      setState(() {
+        _revisionFoto = revision;
+        _fotoActual = bytes;
+      });
+    } catch (causa) {
+      if (!mounted) return;
+      if (interpretarErrorCuenta(causa) is SesionCaducada) {
+        widget.alCaducar();
+        return;
+      }
+      setState(() {
+        _falloLecturaFoto = true;
+        _mensajeFoto = 'No se pudo cargar tu foto.';
+      });
+    } finally {
+      if (mounted) setState(() => _leyendoFoto = false);
+    }
+  }
+
+  Future<void> _cambiarFoto({bool reintentar = false}) async {
+    if (_guardando) return;
+    setState(() {
+      _guardando = true;
+      _mensajeFoto = null;
+    });
+    try {
+      final bytes = reintentar
+          ? _fotoPendiente
+          : await widget.elegirFoto(context);
+      if (!mounted || bytes == null) return;
+      setState(() {
+        _fotoPendiente = bytes;
+        _mensajeFoto = 'Guardando foto…';
+      });
+      final revision = await _fotos.guardar(widget.sesion.id, bytes);
+      if (!mounted) return;
+      setState(() {
+        _revisionFoto = revision;
+        _fotoActual = bytes;
+        _fotoPendiente = null;
+        _falloLecturaFoto = false;
+        _mensajeFoto = 'Foto guardada.';
+      });
+    } catch (causa) {
+      if (!mounted) return;
+      final error = interpretarErrorCuenta(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+      } else {
+        setState(
+          () => _mensajeFoto = _fotoPendiente == null ? error.mensaje : 'No se pudo guardar la foto. Puedes reintentar con el mismo encuadre.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Future<void> _quitarFoto() async {
+    if (_guardando) return;
+    final quitar = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('¿Quitar tu foto?'),
+        content: const Text('Tus cartas volverán a mostrar la camiseta.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Quitar foto'),
+          ),
+        ],
+      ),
+    );
+    if (!mounted || quitar != true) return;
+    setState(() => _guardando = true);
+    try {
+      await _fotos.quitar(widget.sesion.id);
+      if (!mounted) return;
+      setState(() {
+        _revisionFoto = null;
+        _fotoActual = null;
+        _fotoPendiente = null;
+        _mensajeFoto = 'Foto eliminada.';
+      });
+    } catch (causa) {
+      if (!mounted) return;
+      final error = interpretarErrorCuenta(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+      } else {
+        setState(
+          () =>
+              _mensajeFoto = 'No se pudo quitar la foto. Vuelve a intentarlo.',
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
   }
 
   Future<void> _actualizar({bool salir = false}) async {
@@ -111,7 +244,10 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
         );
         if (mounted) {
           FocusManager.instance.primaryFocus?.unfocus();
-          setState(() => _aviso = 'Nombre actualizado.');
+          setState(() {
+            _nombreGuardado = _nombre.text.trim();
+            _aviso = 'Nombre actualizado.';
+          });
         }
       }
     } catch (causa) {
@@ -137,7 +273,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
       alVolver: _guardando ? null : () => Navigator.maybePop(context),
       etiquetaVolver: 'Volver a mis temporadas',
       lado: MediaQuery.sizeOf(context).width >= anchoAmplio
-          ? _TuCarta(perfil: _perfil, grande: true)
+          ? _carta(grande: true)
           : null,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -145,8 +281,48 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
           if (MediaQuery.sizeOf(context).width < anchoAmplio)
             Padding(
               padding: const EdgeInsets.only(bottom: 16),
-              child: _TuCarta(perfil: _perfil, grande: false),
+              child: _carta(grande: false),
             ),
+          const TituloHoja('Foto de la carta', tamano: 24),
+          const SizedBox(height: 4),
+          const Text('La verán quienes compartan temporada contigo.'),
+          const SizedBox(height: 12),
+          if (_leyendoFoto)
+            const LinearProgressIndicator(semanticsLabel: 'Cargando foto')
+          else
+            Wrap(
+              spacing: 8,
+              runSpacing: 6,
+              children: [
+                OutlinedButton.icon(
+                  onPressed: _guardando ? null : _cambiarFoto,
+                  icon: const Icon(Icons.add_a_photo_outlined),
+                  label: Text(
+                    _revisionFoto == null ? 'Elegir foto' : 'Cambiar foto',
+                  ),
+                ),
+                if (_fotoPendiente != null)
+                  TextButton(
+                    onPressed: _guardando
+                        ? null
+                        : () => _cambiarFoto(reintentar: true),
+                    child: const Text('Reintentar subida'),
+                  )
+                else if (_falloLecturaFoto)
+                  TextButton(
+                    onPressed: _guardando ? null : _cargarFoto,
+                    child: const Text('Recargar foto'),
+                  )
+                else if (_revisionFoto != null)
+                  TextButton(
+                    onPressed: _guardando ? null : _quitarFoto,
+                    child: const Text('Quitar foto'),
+                  ),
+              ],
+            ),
+          if (_mensajeFoto != null)
+            Semantics(liveRegion: true, child: Text(_mensajeFoto!)),
+          const SizedBox(height: 24),
           if (_cargando)
             const LinearProgressIndicator(semanticsLabel: 'Cargando')
           else if (_errorCarga != null) ...[
@@ -207,6 +383,16 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
       ),
     ),
   );
+
+  Widget _carta({required bool grande}) {
+    final bytes = _fotoPendiente ?? _fotoActual;
+    return _TuCarta(
+      perfil: _perfil,
+      grande: grande,
+      nombre: _nombreGuardado,
+      foto: bytes == null ? null : MemoryImage(bytes),
+    );
+  }
 }
 
 typedef _Perfil = ({
@@ -217,9 +403,16 @@ typedef _Perfil = ({
 
 /// Tu carta en la temporada activa.
 class _TuCarta extends StatelessWidget {
-  const _TuCarta({required this.perfil, required this.grande});
+  const _TuCarta({
+    required this.perfil,
+    required this.grande,
+    required this.nombre,
+    required this.foto,
+  });
   final Future<_Perfil> perfil;
   final bool grande;
+  final String nombre;
+  final ImageProvider? foto;
 
   @override
   Widget build(BuildContext context) => FutureBuilder<_Perfil>(
@@ -227,10 +420,12 @@ class _TuCarta extends StatelessWidget {
     builder: (context, respuesta) {
       final datos = respuesta.data;
       final carta = datos?.carta;
-      if (carta == null || datos?.en == null) return const SizedBox.shrink();
-      final nota =
-          '${nombrePosicion(carta.$2.posicion)} en '
-          '${datos!.en!.datos.nombre}.';
+      final modelo = DatosCarta(
+        nombre: nombre.isEmpty ? carta?.$2.nombre ?? 'Tu carta' : nombre,
+        posicion: carta?.$2.posicion ?? 'JUG',
+        dorsal: carta?.$2.dorsal,
+      );
+      final nota = datos?.en?.datos.nombre;
       const estilo = TextStyle(
         fontFamily: TemaSquadra.mano,
         fontSize: 17,
@@ -242,17 +437,26 @@ class _TuCarta extends StatelessWidget {
           spacing: 14,
           children: [
             const SizedBox(height: 20),
-            CartaJugador(carta.$2, ancho: 240),
+            CartaJugador(modelo, ancho: 240, foto: foto),
             const TituloHoja('Tu carta'),
-            Text(nota, textAlign: TextAlign.center, style: estilo),
+            if (nota != null)
+              Text(nota, textAlign: TextAlign.center, style: estilo),
           ],
         );
       }
       return Row(
         spacing: 14,
         children: [
-          CartaJugador(carta.$2, ancho: 110),
-          Expanded(child: Text(nota, style: estilo)),
+          CartaJugador(modelo, ancho: 110, foto: foto),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const TituloHoja('Tu carta', tamano: 24),
+                if (nota != null) Text(nota, style: estilo),
+              ],
+            ),
+          ),
         ],
       );
     },

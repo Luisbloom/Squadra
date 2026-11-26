@@ -1,17 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/plantilla/foto_carta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 /// Lo que enseña la carta. Nada de dinero: deber o tener a favor no dice nada
 /// de un jugador y la plantilla la ve todo el equipo.
 class DatosCarta {
-  const DatosCarta({required this.nombre, required this.posicion, this.dorsal});
+  const DatosCarta({
+    required this.nombre,
+    required this.posicion,
+    this.dorsal,
+    this.usuarioId,
+    this.fotoRevision,
+  });
 
   final String nombre;
 
   /// Abreviatura de tres letras: POR, CIE, ALA, PIV o el cargo (ENT, RES…).
   final String posicion;
   final int? dorsal;
+  final String? usuarioId, fotoRevision;
 }
 
 /// El nombre entero de una abreviatura de [abreviaturaPosicion].
@@ -30,10 +38,11 @@ String nombrePosicion(String abreviatura) => switch (abreviatura) {
 /// Carta de jugador al estilo de los cromos de fútbol. Se dibuja siempre a
 /// 150 × 212 y se escala entera, así ninguna pieza se descuadra.
 class CartaJugador extends StatelessWidget {
-  const CartaJugador(this.datos, {super.key, this.ancho = 150});
+  const CartaJugador(this.datos, {super.key, this.ancho = 150, this.foto});
 
   final DatosCarta datos;
   final double ancho;
+  final ImageProvider? foto;
 
   static const _base = Size(150, 212);
 
@@ -42,6 +51,10 @@ class CartaJugador extends StatelessWidget {
     // Todas iguales, en plata, hasta que haya estadísticas de juego.
     const claro = Color(0xFFFFFFFF), medio = Color(0xFFCFD5DD);
     const oscuro = Color(0xFF8F98A5), tinta = Color(0xFF22262C);
+    final imagen = foto ?? fotoDeCarta(datos.usuarioId, datos.fotoRevision);
+    final silueta = CustomPaint(
+      painter: _Silueta(camiseta: Color.lerp(oscuro, tinta, .45)!),
+    );
     return Semantics(
       label:
           '${datos.nombre}, ${nombrePosicion(datos.posicion)}'
@@ -84,9 +97,9 @@ class CartaJugador extends StatelessWidget {
                     child: Stack(
                       children: [
                         Positioned(
-                          left: 10,
-                          top: 16,
-                          width: 48,
+                          left: 7,
+                          top: 19,
+                          width: 35,
                           child: Column(
                             children: [
                               FittedBox(
@@ -95,6 +108,13 @@ class CartaJugador extends StatelessWidget {
                                   style: const TextStyle(fontSize: 28),
                                 ),
                               ),
+                              if (datos.dorsal case final numero?)
+                                FittedBox(
+                                  child: Text(
+                                    '$numero',
+                                    style: const TextStyle(fontSize: 34),
+                                  ),
+                                ),
                               const SizedBox(height: 5),
                               Container(
                                 width: 20,
@@ -113,21 +133,27 @@ class CartaJugador extends StatelessWidget {
                           ),
                         ),
                         Positioned(
-                          right: 10,
-                          top: 12,
-                          width: 82,
-                          height: 82,
-                          child: CustomPaint(
-                            painter: _Silueta(
-                              camiseta: Color.lerp(oscuro, tinta, .45)!,
-                              dorsal: datos.dorsal,
-                            ),
-                          ),
+                          right: 7,
+                          top: 17,
+                          width: 98,
+                          height: 98,
+                          child: imagen == null
+                              ? silueta
+                              : ClipRRect(
+                                  borderRadius: BorderRadius.circular(8),
+                                  child: Image(
+                                    image: imagen,
+                                    fit: BoxFit.cover,
+                                    frameBuilder: (_, child, frame, _) =>
+                                        frame == null ? silueta : child,
+                                    errorBuilder: (_, _, _) => silueta,
+                                  ),
+                                ),
                         ),
                         Positioned(
                           left: 14,
                           right: 14,
-                          top: 98,
+                          top: 124,
                           height: 27,
                           child: DecoratedBox(
                             decoration: BoxDecoration(
@@ -150,7 +176,7 @@ class CartaJugador extends StatelessWidget {
                         Positioned(
                           left: 14,
                           right: 14,
-                          top: 131,
+                          top: 159,
                           child: _Puesto(datos, tinta),
                         ),
                       ],
@@ -206,11 +232,10 @@ class _Escudo extends CustomClipper<Path> {
   bool shouldReclip(_Escudo anterior) => false;
 }
 
-/// Busto con camiseta y dorsal, mientras no haya fotos de perfil.
+/// Busto con camiseta mientras se carga el retrato o si el perfil no tiene foto.
 class _Silueta extends CustomPainter {
-  const _Silueta({required this.camiseta, required this.dorsal});
+  const _Silueta({required this.camiseta});
   final Color camiseta;
-  final int? dorsal;
 
   @override
   void paint(Canvas canvas, Size t) {
@@ -236,29 +261,10 @@ class _Silueta extends CustomPainter {
         ..style = PaintingStyle.stroke
         ..strokeWidth = 2.5,
     );
-    if (dorsal case final numero?) {
-      final texto = TextPainter(
-        text: TextSpan(
-          text: '$numero',
-          style: TextStyle(
-            fontFamily: TemaSquadra.marcador,
-            fontWeight: FontWeight.w600,
-            fontSize: w * .26,
-            color: const Color(0x73000000),
-          ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      texto.paint(
-        canvas,
-        Offset((w - texto.width) / 2, w - texto.height * .92),
-      );
-    }
   }
 
   @override
-  bool shouldRepaint(_Silueta anterior) =>
-      anterior.camiseta != camiseta || anterior.dorsal != dorsal;
+  bool shouldRepaint(_Silueta anterior) => anterior.camiseta != camiseta;
 }
 
 /// Tres letras para la carta: la posición en la pista o, si no la tiene, el cargo.
@@ -287,6 +293,8 @@ List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
         nombre: m.nombre,
         posicion: abreviaturaPosicion(m.posicion, m.cargo),
         dorsal: m.dorsal,
+        usuarioId: m.usuarioId,
+        fotoRevision: m.fotoRevision,
       ),
     ),
 ];

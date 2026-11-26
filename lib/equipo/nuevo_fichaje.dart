@@ -54,6 +54,8 @@ class _NuevoFichajeState extends State<NuevoFichaje> {
           yo?.cargo ?? temporada.cargo,
         ),
         dorsal: yo?.dorsal,
+        usuarioId: yo?.usuarioId,
+        fotoRevision: yo?.fotoRevision,
       ),
     );
   }

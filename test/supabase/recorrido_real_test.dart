@@ -10,10 +10,12 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/comun/identificador.dart';
+import 'package:squadra/cuenta/servicio_foto.dart';
 import 'package:squadra/documentos/documento.dart';
 import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
@@ -140,7 +142,50 @@ void main() {
         {idLucia: 'responsable', idAna: 'capitan', idMarcos: 'jugador'},
       );
 
-      // Ficha: el responsable edita a cualquiera y cada miembro la suya.
+      // Retrato personal compartido entre compañeros de temporada.
+      final fotosAna = FotosSupabase(cliente: ana);
+      final fotosMarcos = FotosSupabase(cliente: marcos);
+      final nora = await _entrar('ajena', demo: true);
+      addTearDown(nora.dispose);
+      // La cuenta de integración debe empezar sin foto. No sustituir un
+      // retrato que haya dejado alguien en esta cuenta compartida.
+      expect(await fotosAna.revision(idAna), isNull);
+      final muestra = img.Image(width: 12, height: 12);
+      final primera = img.encodeJpg(muestra);
+      final revisionUno = await fotosAna.guardar(idAna, primera);
+      addTearDown(() => fotosAna.quitar(idAna));
+      expect(await fotosMarcos.leer(idAna, revisionUno), primera);
+      await expectLater(
+        FotosSupabase(cliente: nora).leer(idAna, revisionUno),
+        throwsA(isA<StorageException>()),
+      );
+      await expectLater(
+        marcos.storage
+            .from('fotos-perfil')
+            .uploadBinary(
+              '$idAna.jpg',
+              primera,
+              fileOptions: const FileOptions(
+                contentType: 'image/jpeg',
+                upsert: true,
+              ),
+            ),
+        throwsA(isA<StorageException>()),
+      );
+      img.fill(muestra, color: img.ColorRgb8(200, 30, 0));
+      final segunda = img.encodeJpg(muestra);
+      final revisionDos = await fotosAna.guardar(idAna, segunda);
+      expect(revisionDos, isNot(revisionUno));
+      expect(await fotosMarcos.leer(idAna, revisionDos), segunda);
+      expect(await fotosAna.revision(idAna), revisionDos);
+      await fotosAna.quitar(idAna);
+      expect(await fotosAna.revision(idAna), isNull);
+      await expectLater(
+        fotosMarcos.leer(idAna, revisionDos),
+        throwsA(isA<StorageException>()),
+      );
+
+      // Ficha deportiva: el responsable edita a cualquiera y cada miembro la suya.
       await equipoLucia.cambiarFicha(
         idLucia,
         temporada,

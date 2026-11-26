@@ -314,6 +314,7 @@ class _Equipo implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          fotoRevision: null,
         ),
         (
           usuarioId: 'ana',
@@ -322,6 +323,7 @@ class _Equipo implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          fotoRevision: null,
         ),
         (
           usuarioId: 'marcos',
@@ -330,6 +332,7 @@ class _Equipo implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          fotoRevision: null,
         ),
       ];
   @override

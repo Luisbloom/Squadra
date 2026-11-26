@@ -92,6 +92,7 @@ class _Club extends Fake
           posicion: null,
           dorsal: null,
           puesto: null,
+          fotoRevision: null,
         ),
     ];
   }

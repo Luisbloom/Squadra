@@ -7,6 +7,41 @@ DatosCarta _datos(String nombre, {int? dorsal}) =>
     DatosCarta(nombre: nombre, posicion: 'PIV', dorsal: dorsal);
 
 void main() {
+  test('la plantilla transmite el propietario y la revisión de la foto', () {
+    final carta = cartasDelEquipo([
+      (
+        usuarioId: 'ana',
+        nombre: 'Ana',
+        posicion: 'pivot',
+        dorsal: 10,
+        puesto: null,
+        cargo: 'capitan',
+        fotoRevision: 'retrato-2',
+      ),
+    ]).single.$2;
+    expect((carta.usuarioId, carta.fotoRevision), ('ana', 'retrato-2'));
+  });
+
+  testWidgets('el retrato cuadrado deja sitio al dorsal y al nombre', (
+    tester,
+  ) async {
+    const foto = AssetImage('recursos/imagenes/pabellon.jpg');
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Center(
+          child: CartaJugador(_datos('Ana', dorsal: 10), foto: foto),
+        ),
+      ),
+    );
+    final retrato = find.byType(Image);
+    expect(tester.widget<Image>(retrato).fit, BoxFit.cover);
+    final limites = tester.getRect(retrato);
+    expect(limites.width, limites.height);
+    expect(limites.overlaps(tester.getRect(find.text('10'))), isFalse);
+    expect(limites.bottom, lessThan(tester.getRect(find.text('ANA')).top));
+    expect(tester.takeException(), isNull);
+  });
+
   test('el puesto se escribe entero', () {
     expect(nombrePosicion('PIV'), 'Pívot');
     expect(nombrePosicion('RES'), 'Responsable');

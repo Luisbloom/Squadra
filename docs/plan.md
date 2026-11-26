@@ -4,6 +4,10 @@ Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que ma
 
 El [plan de continuación del 26 de noviembre](superpowers/plans/2026-11-26-continuacion-squadra.md) recoge el orden de trabajo y las verificaciones de la entrega.
 
+## Mejora de Mi perfil · 26/11
+
+- [x] Foto privada en la carta de jugador, con vista previa incluso sin temporada. Se puede encuadrar, sustituir y quitar desde Mi perfil. Solo se guarda el retrato JPEG de 384 × 384 píxeles (hasta 96 KiB). Encuadre y guardado verificados en Chrome, y permisos de lectura y escritura comprobados con cuentas de prueba.
+
 ## Punto de partida (23/11/2026)
 
 - Hechos por Codex y con tests: arranque, cuenta, temporadas, invitaciones y equipo, agenda (con suscripción Realtime ya escrita).

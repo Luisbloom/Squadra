@@ -40,6 +40,7 @@ class _EquipoLectura implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          fotoRevision: null,
         ),
       ];
   @override

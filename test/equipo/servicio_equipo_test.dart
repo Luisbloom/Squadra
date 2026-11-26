@@ -39,7 +39,10 @@ void main() {
                       {
                         'usuario_id': 'nico',
                         'cargo': 'capitan',
-                        'perfiles': {'nombre_visible': 'Nico'},
+                        'perfiles': {
+                          'nombre_visible': 'Nico',
+                          'foto_revision': 'foto-1',
+                        },
                       },
                     ]
                   : [
@@ -121,6 +124,7 @@ void main() {
         posicion: null,
         dorsal: null,
         puesto: null,
+        fotoRevision: 'foto-1',
       ));
       await iniciar('hugo');
       final invitacion = (await equipo.invitaciones('hugo', 'liga')).single;

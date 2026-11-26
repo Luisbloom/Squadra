@@ -13,6 +13,7 @@ void main() {
       posicion: posicion,
       dorsal: null,
       puesto: posicion,
+      fotoRevision: null,
     );
     const carta = DatosCarta(nombre: 'x', posicion: 'JUG');
     final plantilla = [
@@ -48,6 +49,7 @@ void main() {
           posicion: posicion,
           dorsal: null,
           puesto: posicion,
+          fotoRevision: null,
         );
         const carta = DatosCarta(nombre: 'x', posicion: 'JUG');
         final (:pista, banquillo: _, libres: _) = alinear([
@@ -109,6 +111,7 @@ void main() {
       posicion: 'portero',
       dorsal: null,
       puesto: 'portero',
+      fotoRevision: null,
     );
     DatosCarta carta() => DatosCarta(nombre: 'x', posicion: 'POR');
     final veterana = m('veterana'), nuevo = m('nuevo');

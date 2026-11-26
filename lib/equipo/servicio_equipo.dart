@@ -10,6 +10,7 @@ export 'package:squadra/temporadas/modelo_temporada.dart'
 typedef MiembroEquipo = ({
   String usuarioId,
   String nombre,
+  String? fotoRevision,
   String cargo,
 
   /// portero, cierre, ala o pivot; `null` si aún no la ha elegido.
@@ -109,7 +110,7 @@ class EquipoSupabase implements ServicioEquipo {
           .from('miembros')
           .select(
             'usuario_id,cargo,posicion,dorsal,puesto,'
-            'perfiles!inner(nombre_visible)',
+            'perfiles!inner(nombre_visible,foto_revision)',
           )
           .eq('temporada_id', temporada)
           .order('incorporado_el', ascending: true)
@@ -120,6 +121,7 @@ class EquipoSupabase implements ServicioEquipo {
         (
           usuarioId: fila['usuario_id'] as String,
           nombre: fila['perfiles']['nombre_visible'] as String,
+          fotoRevision: fila['perfiles']['foto_revision'] as String?,
           cargo: fila['cargo'] as String,
           posicion: fila['posicion'] as String?,
           dorsal: fila['dorsal'] as int?,

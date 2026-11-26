@@ -28,6 +28,7 @@ class _Equipo extends Fake implements ServicioEquipo {
             posicion: m.posicion,
             dorsal: m.dorsal,
             puesto: puestos[m.usuarioId],
+            fotoRevision: m.fotoRevision,
           ),
       ];
 
@@ -65,6 +66,7 @@ MiembroEquipo _m(String id, String cargo, String? posicion, String? puesto) => (
   posicion: posicion,
   dorsal: null,
   puesto: puesto,
+  fotoRevision: null,
 );
 
 final _plantilla = [
