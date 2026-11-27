@@ -42,15 +42,19 @@ class TiraJornada extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (citas.isEmpty) return const SizedBox.shrink();
-    return SizedBox(
-      height: 112,
-      child: ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: citas.length,
-        separatorBuilder: (_, _) => const SizedBox(width: 10),
-        itemBuilder: (context, i) => _Cita(
-          cita: citas[i],
-          alPulsar: alPulsar == null ? null : () => alPulsar!(citas[i]),
+    return SingleChildScrollView(
+      scrollDirection: Axis.horizontal,
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 10,
+          children: [
+            for (final cita in citas)
+              _Cita(
+                cita: cita,
+                alPulsar: alPulsar == null ? null : () => alPulsar!(cita),
+              ),
+          ],
         ),
       ),
     );
@@ -87,18 +91,18 @@ class _Cita extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Row(
+                Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  spacing: 4,
                   children: [
-                    Expanded(
-                      child: Text(
-                        dia,
-                        style: const TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: TemaSquadra.tenue,
-                        ),
+                    Text(
+                      dia,
+                      style: const TextStyle(
+                        fontSize: 13,
+                        fontWeight: FontWeight.w600,
+                        color: TemaSquadra.tenue,
                       ),
                     ),
                     Text(
