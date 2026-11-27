@@ -2,7 +2,8 @@
 // y de hace menos de cinco minutos. Un cobro completado confirma el pago una
 // sola vez aunque el aviso llegue repetido; una sesión caducada lo cancela.
 // Por GET enseña la página de vuelta del móvil tras pagar.
-import { type Correo, enviarCorreos, rpc } from "../_compartido/servidor.ts";
+import { rpc } from "../_compartido/servidor.ts";
+import { enviarRecibos } from "../_compartido/recibos.ts";
 
 const codificador = new TextEncoder();
 
@@ -72,20 +73,14 @@ Deno.serve(async (peticion) => {
         evento.type === "checkout.session.async_payment_succeeded") &&
       sesion.payment_status === "paid"
     ) {
-      const nuevo = await rpc<boolean>("confirmar_pago_tarjeta", {
+      await rpc("confirmar_pago_tarjeta", {
         p_pago: pago,
         p_sesion: sesion.id,
         p_importe_centimos: sesion.amount_total,
       });
-      // El recibo solo la primera vez: un aviso repetido no manda otro.
-      if (nuevo) {
-        const correos = await rpc<Correo[]>("correos_aviso", {
-          p_actor: null,
-          p_tipo: "recibo",
-          p_id: pago,
-        });
-        await enviarCorreos(correos, `recibo-${pago}`);
-      }
+      // La confirmación y su recibo se guardan en una transacción.
+      // Si el envío falla, el cron retoma la reserva pendiente.
+      await enviarRecibos(pago);
     } else if (
       evento.type === "checkout.session.expired" ||
       evento.type === "checkout.session.async_payment_failed"

@@ -57,10 +57,10 @@ Cada actividad tiene una respuesta de asistencia por miembro y una selección de
 flutter analyze
 flutter test
 flutter build web --dart-define-from-file=configuracion/local.json
-node --experimental-transform-types --test test/correo/envio.test.mjs
+node --experimental-transform-types --test test/correo/*.test.mjs
 ```
 
-La última orden usa Node 24 para probar el correo con un proveedor simulado. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
+La última orden usa Node 24 para probar el correo y la entrega repetida de un evento firmado con proveedores simulados. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
 
 ```json
 {
@@ -95,6 +95,8 @@ where recordado_el is null and primer_intento_aviso <= now() - interval '23 hour
 ```
 
 Busca el mensaje en los registros de Resend por destinatario, asunto y hora. Si fue aceptado, registra la fecha de aceptación en `recordado_el`. Si el proveedor confirma que nunca lo aceptó, restablece `primer_intento_aviso`, `reserva_aviso` y `reservado_el` a NULL únicamente para esa pareja de cuota y usuario. Mantén pendiente cualquier caso que siga sin poder determinarse.
+
+El mismo cron reintenta los recibos de tarjeta que quedaron pendientes después de confirmar el pago. En `privado.recibos_tarjeta` hay un recibo por pago y se conserva su contenido original. Si `aceptado_el` está vacío y `primer_intento` tiene más de 23 horas, contrasta ese recibo con el registro de Resend antes de reanudar el envío. La aceptación del proveedor y la llegada a la bandeja de entrada se comprueban por separado.
 
 ### Ensayo de agenda en Chrome
 

@@ -1,6 +1,7 @@
 // Recordatorio diario de cuotas vencidas, una sola vez por cargo. Lo llama
 // pg_cron con un secreto que guarda la base de datos (Vault); nadie más puede.
 import { type Correo, enviarCorreo, rpc } from "../_compartido/servidor.ts";
+import { enviarRecibos } from "../_compartido/recibos.ts";
 
 type Reserva = Correo & { cuota: string; usuario: string; reserva: string };
 
@@ -19,7 +20,8 @@ Deno.serve(async (peticion) => {
     });
     if (estado === "aceptado") enviados++;
   }
-  const resultado = { enviados, fallidos: correos.length - enviados };
+  const recibos = await enviarRecibos();
+  const resultado = { enviados, fallidos: correos.length - enviados, recibos };
   return new Response(JSON.stringify(resultado), {
     headers: { "Content-Type": "application/json" },
   });
