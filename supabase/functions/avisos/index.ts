@@ -1,7 +1,5 @@
-// Avisos por correo que pide la app después de guardar algo: una invitación,
-// una cuota nueva, un pago que hay que confirmar o el recibo de un pago
-// confirmado. La base de datos decide a quién va y qué dice, y solo si quien
-// llama es quien hizo lo que se avisa.
+// La app solicita avisos de invitación o de cuota nueva. Los recibos de
+// cobros se generan al confirmar el evento firmado de Stripe.
 import {
   type Correo,
   cors,
@@ -12,7 +10,7 @@ import {
   rpc,
 } from "../_compartido/servidor.ts";
 
-const TIPOS = new Set(["invitacion", "cuota", "pago", "recibo"]);
+const TIPOS = new Set(["invitacion", "cuota"]);
 
 Deno.serve(async (peticion) => {
   if (peticion.method === "OPTIONS") return new Response("ok", { headers: cors });
@@ -28,7 +26,7 @@ Deno.serve(async (peticion) => {
       p_id: id,
       p_codigo: typeof codigo === "string" ? codigo : null,
     });
-    return json(await enviarCorreos(correos, `${tipo}-${id}`));
+    return json(await enviarCorreos(correos, `${tipo}-${id}`, tipo));
   } catch (error) {
     const estado = error instanceof ErrorBase ? error.estado : 500;
     if (estado === 500) console.error(error);

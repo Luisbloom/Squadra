@@ -10,7 +10,7 @@ export async function enviarRecibos(pago: string | null = null) {
     const clave = encodeURIComponent(
       `recibo-${recibo.pago}-${recibo.correo}-${recibo.asunto}`,
     ).slice(0, 256);
-    const estado = await enviarCorreo(recibo, clave);
+    const estado = await enviarCorreo(recibo, clave, "recibo");
     await rpc("finalizar_recibo_tarjeta", {
       p_pago: recibo.pago, p_reserva: recibo.reserva, p_estado: estado,
     });

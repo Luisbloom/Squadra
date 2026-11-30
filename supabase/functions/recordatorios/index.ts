@@ -14,7 +14,7 @@ Deno.serve(async (peticion) => {
   const correos = await rpc<Reserva[]>("reservar_recordatorios", {});
   let enviados = 0;
   for (const c of correos) {
-    const estado = await enviarCorreo(c, `vencida-${c.cuota}-${c.usuario}`);
+    const estado = await enviarCorreo(c, `vencida-${c.cuota}-${c.usuario}`, "recordatorio");
     await rpc("finalizar_recordatorio", {
       p_cuota: c.cuota, p_usuario: c.usuario, p_reserva: c.reserva, p_estado: estado,
     });

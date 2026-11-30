@@ -13,7 +13,7 @@ test('un fallo de red permite enviar el segundo correo con asunto en euros', asy
   };
   try {
     const mensajes = ['a','b'].map(id => ({correo: id+'@example.test', asunto:'Inscripción 20,00 €', texto:'Cuota'}));
-    assert.deepEqual(await enviarCorreos(mensajes, 'cuota-test'), {enviados:1, fallidos:1});
+    assert.deepEqual(await enviarCorreos(mensajes, 'cuota-test', 'cuota'), {enviados:1, fallidos:1});
     assert.equal(claves.length, 2);
     assert.notEqual(claves[0], claves[1]);
   } finally { globalThis.fetch = anterior; }

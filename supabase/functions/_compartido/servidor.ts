@@ -2,6 +2,8 @@
 // identificar a quien llama y enviar correos con Resend. Las claves secretas
 // solo se leen aquí, del entorno del servidor; nunca llegan a la app.
 
+import { plantillaCorreo, type TipoCorreo, webSquadra } from "./plantilla_correo.ts";
+
 const URL_SUPABASE = Deno.env.get("SUPABASE_URL")!;
 const CLAVE_SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
 const CLAVE_PUBLICA_ENTORNO = Deno.env.get("SUPABASE_ANON_KEY") ?? "";
@@ -71,17 +73,10 @@ export async function quienLlama(peticion: Request): Promise<Llamada> {
 
 export type Correo = { correo: string; asunto: string; texto: string };
 
-function escapar(texto: string) {
-  return texto.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(
-    />/g,
-    "&gt;",
-  );
-}
-
 /// Envía cada correo con Resend. [clave] evita duplicados si el mismo aviso se
 /// pide dos veces. Un correo que falla no para a los demás: los avisos
 /// acompañan, nunca deciden si algo se guardó.
-export async function enviarCorreo(c: Correo, clave: string): Promise<"aceptado" | "rechazado" | "incierto"> {
+export async function enviarCorreo(c: Correo, clave: string, tipo: TipoCorreo): Promise<"aceptado" | "rechazado" | "incierto"> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   // Sin dominio propio, Resend solo deja enviar desde su dirección de pruebas
   // y solo a la cuenta dueña de la clave.
@@ -102,10 +97,8 @@ export async function enviarCorreo(c: Correo, clave: string): Promise<"aceptado"
         from: remitente,
         to: [c.correo],
         subject: c.asunto,
-        text: c.texto,
-        html: `<div style="font-family:sans-serif;font-size:15px;line-height:1.5">${
-          escapar(c.texto).replace(/\n/g, "<br>")
-        }</div>`,
+        text: c.texto + "\n\nAbrir Squadra: " + webSquadra,
+        html: plantillaCorreo(c.asunto, c.texto, tipo),
       }),
     });
     if (respuesta.ok) {
@@ -122,11 +115,11 @@ export async function enviarCorreo(c: Correo, clave: string): Promise<"aceptado"
 
 }
 
-export async function enviarCorreos(correos: Correo[], clave: string) {
+export async function enviarCorreos(correos: Correo[], clave: string, tipo: TipoCorreo) {
   let enviados = 0;
   for (const c of correos) {
     const id = encodeURIComponent(`${clave}-${c.correo}-${c.asunto}`).slice(0, 256);
-    if (await enviarCorreo(c, id) === "aceptado") enviados++;
+    if (await enviarCorreo(c, id, tipo) === "aceptado") enviados++;
   }
   return { enviados, fallidos: correos.length - enviados };
 }
