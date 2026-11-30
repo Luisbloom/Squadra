@@ -115,6 +115,7 @@ Future<void> _montar(
 Future<void> _pulsar(WidgetTester tester, String texto) async {
   final control = find.text(texto);
   await tester.ensureVisible(control);
+  await tester.pumpAndSettle();
   await tester.tap(control);
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 250));
@@ -144,14 +145,14 @@ void main() {
     await _pulsar(tester, 'Crear una cuenta');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Entrar al club'), findsOneWidget);
+    expect(find.text('ENTRAR AL CLUB'), findsOneWidget);
     expect(
       tester.widget<TextField>(_campo('Correo electrónico')).controller!.text,
       _ana.correo,
     );
     await _pulsar(tester, '¿Olvidaste tu contraseña?');
     await _pulsar(tester, 'Volver al acceso');
-    expect(find.text('Entrar al club'), findsOneWidget);
+    expect(find.text('ENTRAR AL CLUB'), findsOneWidget);
   });
 
   testWidgets('un error de enlace muestra el motivo en acceso', (tester) async {
@@ -193,7 +194,7 @@ void main() {
         ('María', 'maria@example.test'),
       );
       expect(find.textContaining('confirmar la cuenta'), findsOneWidget);
-      expect(find.text('Entrar al club'), findsOneWidget);
+      expect(find.text('ENTRAR AL CLUB'), findsOneWidget);
       expect(tester.takeException(), isNull);
     },
   );
@@ -226,7 +227,7 @@ void main() {
       await _montar(tester, cuenta);
       cuenta.eventos.add(SesionCuenta(_ana.id, _ana.correo, recuperando: true));
       await tester.pumpAndSettle();
-      expect(find.text('Nueva contraseña'), findsOneWidget);
+      expect(find.text('NUEVA CONTRASEÑA'), findsOneWidget);
       expect(find.text('Mis temporadas'), findsNothing);
       await tester.enterText(_campo('Contraseña'), 'clave-nueva');
       await _pulsar(tester, 'Guardar contraseña');
@@ -282,7 +283,7 @@ void main() {
       await tester.enterText(_campo('Nombre visible'), 'Nuevo nombre');
       await _pulsar(tester, 'Guardar nombre');
       await tester.pumpAndSettle();
-      expect(find.text('Entrar al club'), findsOneWidget);
+      expect(find.text('ENTRAR AL CLUB'), findsOneWidget);
       expect(find.textContaining('sesión ha caducado'), findsOneWidget);
       expect(find.text('Nuevo nombre'), findsNothing);
     },

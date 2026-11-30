@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:squadra/cuenta/que_es_squadra.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
+import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
@@ -151,13 +153,6 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
         'Elige una contraseña para ${widget.recuperacion!.correo}.',
     };
     final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
-    final pestanas = _paso == _Paso.cambiarClave
-        ? null
-        : _Pestanas(
-            paso: _paso,
-            vertical: amplio,
-            alElegir: _enviando ? null : _ir,
-          );
     // Al inscribirte se ve la carta con la que empiezas.
     final carta = _paso != _Paso.alta
         ? null
@@ -170,216 +165,353 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                     : _nombre.text.trim(),
                 posicion: 'NUE',
               ),
-              ancho: 190,
+              ancho: 150,
             ),
           );
-    final cuerpo = MarcoClub(
-      foto: 'recursos/imagenes/acceso.jpg',
-      titulo: titulo,
-      descripcion: descripcion,
-      encima: amplio ? null : pestanas,
-      lado: !amplio || pestanas == null
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 28,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.only(top: 48),
-                  child: pestanas,
+    final cabecera = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 6,
+      children: [
+        Semantics(
+          header: true,
+          child: Text(
+            titulo.toUpperCase(),
+            style: TextStyle(
+              fontFamily: TemaSquadra.titular,
+              fontSize: amplio ? 34 : 30,
+              letterSpacing: .5,
+              color: TemaSquadra.tinta,
+            ),
+          ),
+        ),
+        Text(
+          descripcion,
+          style: const TextStyle(fontSize: 16, color: TemaSquadra.tenue),
+        ),
+      ],
+    );
+    final formulario = AutofillGroup(
+      onDisposeAction: AutofillContextAction.cancel,
+      child: Form(
+        key: _formulario,
+        autovalidateMode: AutovalidateMode.onUserInteraction,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (_paso == _Paso.alta) ...[
+              TextFormField(
+                controller: _nombre,
+                enabled: !_enviando,
+                decoration: const InputDecoration(
+                  labelText: 'Nombre visible',
+                  prefixIcon: Icon(Icons.badge_outlined),
                 ),
-                if (carta != null) ...[
-                  Center(child: carta),
-                  const Text(
-                    'Así empieza tu carta: plata, al día. Cambia con lo que '
-                    'pagues y te toque en cada temporada.',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontFamily: TemaSquadra.mano,
-                      fontSize: 17,
+                autofillHints: const [AutofillHints.nickname],
+                textCapitalization: TextCapitalization.words,
+                textInputAction: TextInputAction.next,
+                validator: validarNombre,
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_paso != _Paso.cambiarClave) ...[
+              TextFormField(
+                controller: _correo,
+                enabled: !_enviando,
+                autocorrect: false,
+                autofillHints: const [AutofillHints.email],
+                keyboardType: TextInputType.emailAddress,
+                textInputAction: _paso == _Paso.pedirEnlace
+                    ? TextInputAction.done
+                    : TextInputAction.next,
+                onFieldSubmitted: _paso == _Paso.pedirEnlace
+                    ? (_) => _enviar()
+                    : null,
+                decoration: const InputDecoration(
+                  labelText: 'Correo electrónico',
+                  prefixIcon: Icon(Icons.alternate_email),
+                ),
+                validator: (valor) =>
+                    RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
+                        .hasMatch(valor?.trim() ?? '')
+                    ? null
+                    : 'Escribe un correo válido.',
+              ),
+              const SizedBox(height: 16),
+            ],
+            if (_paso != _Paso.pedirEnlace)
+              TextFormField(
+                controller: _clave,
+                enabled: !_enviando,
+                autocorrect: false,
+                enableSuggestions: false,
+                obscureText: _oculta,
+                autofillHints: [
+                  _esClaveNueva
+                      ? AutofillHints.newPassword
+                      : AutofillHints.password,
+                ],
+                textInputAction: TextInputAction.done,
+                onFieldSubmitted: (_) => _enviar(),
+                decoration: InputDecoration(
+                  labelText: 'Contraseña',
+                  prefixIcon: const Icon(Icons.lock_outline),
+                  helperText: _esClaveNueva ? 'Al menos 6 caracteres' : null,
+                  suffixIcon: IconButton(
+                    tooltip: _oculta
+                        ? 'Mostrar contraseña'
+                        : 'Ocultar contraseña',
+                    onPressed: () => setState(() => _oculta = !_oculta),
+                    icon: Icon(
+                      _oculta
+                          ? Icons.visibility_outlined
+                          : Icons.visibility_off_outlined,
+                    ),
+                  ),
+                ),
+                validator: (valor) {
+                  if (valor == null || valor.isEmpty) {
+                    return 'Escribe tu contraseña.';
+                  }
+                  if (_esClaveNueva && valor.length < 6) {
+                    return 'Usa al menos 6 caracteres.';
+                  }
+                  return null;
+                },
+              ),
+            if (_paso == _Paso.entrar)
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: _enviando ? null : () => _ir(_Paso.pedirEnlace),
+                  child: const Text('¿Olvidaste tu contraseña?'),
+                ),
+              ),
+            if (_mensaje != null) ...[
+              const SizedBox(height: 10),
+              Semantics(
+                liveRegion: true,
+                child: Text(
+                  _mensaje!,
+                  style: TextStyle(
+                    color: _esError
+                        ? Theme.of(context).colorScheme.error
+                        : null,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 16),
+            FilledButton(
+              onPressed: _enviando ? null : _enviar,
+              child: _enviando
+                  ? const SizedBox.square(
+                      dimension: 20,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        semanticsLabel: 'Enviando',
+                      ),
+                    )
+                  : Text(accion),
+            ),
+            if (_paso == _Paso.entrar || _paso == _Paso.alta) ...[
+              const ExcludeSemantics(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: 14),
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(child: Divider(color: TemaSquadra.borde)),
+                      Text(
+                        'o',
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: TemaSquadra.icono,
+                        ),
+                      ),
+                      Expanded(child: Divider(color: TemaSquadra.borde)),
+                    ],
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                onPressed: _enviando ? null : () => _enviar(conGoogle: true),
+                style: OutlinedButton.styleFrom(
+                  // Botón de Google en su versión oscura neutra.
+                  backgroundColor: const Color(0xff131314),
+                  foregroundColor: const Color(0xffe3e3e3),
+                  side: const BorderSide(color: Color(0xff8e918f)),
+                  minimumSize: const Size(0, 50),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  textStyle: const TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                icon: Image.asset(
+                  'recursos/imagenes/google-g.png',
+                  width: 20,
+                  height: 20,
+                  fit: BoxFit.contain,
+                  excludeFromSemantics: true,
+                ),
+                label: const Text('Continuar con Google'),
+              ),
+            ],
+            if (_paso != _Paso.cambiarClave) ...[
+              const SizedBox(height: 8),
+              Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  Text(
+                    _paso == _Paso.entrar
+                        ? '¿No tienes cuenta?'
+                        : '¿Ya tienes cuenta?',
+                    style: const TextStyle(
+                      fontSize: 15,
                       color: TemaSquadra.tenue,
                     ),
                   ),
+                  TextButton(
+                    onPressed: _enviando
+                        ? null
+                        : () => _ir(
+                            _paso == _Paso.entrar ? _Paso.alta : _Paso.entrar,
+                          ),
+                    child: Text(
+                      _paso == _Paso.entrar
+                          ? 'Crear una cuenta'
+                          : 'Volver al acceso',
+                    ),
+                  ),
                 ],
-              ],
-            ),
-      child: AutofillGroup(
-        onDisposeAction: AutofillContextAction.cancel,
-        child: Form(
-          key: _formulario,
-          autovalidateMode: AutovalidateMode.onUserInteraction,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              if (_paso == _Paso.alta) ...[
-                TextFormField(
-                  controller: _nombre,
-                  enabled: !_enviando,
-                  decoration: const InputDecoration(
-                    labelText: 'Nombre visible',
-                    prefixIcon: Icon(Icons.badge_outlined),
-                  ),
-                  autofillHints: const [AutofillHints.nickname],
-                  textCapitalization: TextCapitalization.words,
-                  textInputAction: TextInputAction.next,
-                  validator: validarNombre,
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (_paso != _Paso.cambiarClave) ...[
-                TextFormField(
-                  controller: _correo,
-                  enabled: !_enviando,
-                  autocorrect: false,
-                  autofillHints: const [AutofillHints.email],
-                  keyboardType: TextInputType.emailAddress,
-                  textInputAction: _paso == _Paso.pedirEnlace
-                      ? TextInputAction.done
-                      : TextInputAction.next,
-                  onFieldSubmitted: _paso == _Paso.pedirEnlace
-                      ? (_) => _enviar()
-                      : null,
-                  decoration: const InputDecoration(
-                    labelText: 'Correo electrónico',
-                    prefixIcon: Icon(Icons.alternate_email),
-                  ),
-                  validator: (valor) =>
-                      RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$')
-                          .hasMatch(valor?.trim() ?? '')
-                      ? null
-                      : 'Escribe un correo válido.',
-                ),
-                const SizedBox(height: 16),
-              ],
-              if (_paso != _Paso.pedirEnlace)
-                TextFormField(
-                  controller: _clave,
-                  enabled: !_enviando,
-                  autocorrect: false,
-                  enableSuggestions: false,
-                  obscureText: _oculta,
-                  autofillHints: [
-                    _esClaveNueva
-                        ? AutofillHints.newPassword
-                        : AutofillHints.password,
-                  ],
-                  textInputAction: TextInputAction.done,
-                  onFieldSubmitted: (_) => _enviar(),
-                  decoration: InputDecoration(
-                    labelText: 'Contraseña',
-                    prefixIcon: const Icon(Icons.lock_outline),
-                    helperText: _esClaveNueva ? 'Al menos 6 caracteres' : null,
-                    suffixIcon: IconButton(
-                      tooltip: _oculta
-                          ? 'Mostrar contraseña'
-                          : 'Ocultar contraseña',
-                      onPressed: () => setState(() => _oculta = !_oculta),
-                      icon: Icon(
-                        _oculta
-                            ? Icons.visibility_outlined
-                            : Icons.visibility_off_outlined,
-                      ),
-                    ),
-                  ),
-                  validator: (valor) {
-                    if (valor == null || valor.isEmpty) {
-                      return 'Escribe tu contraseña.';
-                    }
-                    if (_esClaveNueva && valor.length < 6) {
-                      return 'Usa al menos 6 caracteres.';
-                    }
-                    return null;
-                  },
-                ),
-              if (_paso == _Paso.entrar)
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: TextButton(
-                    onPressed: _enviando ? null : () => _ir(_Paso.pedirEnlace),
-                    child: const Text('¿Olvidaste tu contraseña?'),
-                  ),
-                ),
-              if (_mensaje != null) ...[
-                const SizedBox(height: 10),
-                Semantics(
-                  liveRegion: true,
-                  child: Text(
-                    _mensaje!,
-                    style: TextStyle(
-                      color: _esError
-                          ? Theme.of(context).colorScheme.error
-                          : null,
-                    ),
-                  ),
-                ),
-              ],
-              const SizedBox(height: 16),
-              FilledButton(
-                onPressed: _enviando ? null : _enviar,
-                child: _enviando
-                    ? const SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(
-                          strokeWidth: 2,
-                          semanticsLabel: 'Enviando',
-                        ),
-                      )
-                    : Text(accion),
               ),
-              if (_paso == _Paso.entrar || _paso == _Paso.alta) ...[
-                const SizedBox(height: 8),
-                OutlinedButton.icon(
-                  onPressed: _enviando ? null : () => _enviar(conGoogle: true),
-                  style: OutlinedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xff1f1f1f),
-                    side: const BorderSide(color: Color(0xff747775)),
-                    minimumSize: const Size(0, 48),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    textStyle: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                  icon: Image.asset(
-                    'recursos/imagenes/google-g.png',
-                    width: 20,
-                    height: 20,
-                    fit: BoxFit.contain,
-                    excludeFromSemantics: true,
-                  ),
-                  label: const Text('Continuar con Google'),
-                ),
-              ],
-              if (_paso != _Paso.cambiarClave) ...[
-                const SizedBox(height: 8),
-                TextButton(
-                  onPressed: _enviando
-                      ? null
-                      : () => _ir(
-                          _paso == _Paso.entrar ? _Paso.alta : _Paso.entrar,
-                        ),
-                  child: Text(
-                    _paso == _Paso.entrar
-                        ? 'Crear una cuenta'
-                        : 'Volver al acceso',
-                  ),
-                ),
-              ],
             ],
-          ),
+          ],
         ),
       ),
     );
+    final hoja = ConstrainedBox(
+      constraints: const BoxConstraints(maxWidth: 380),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 18,
+        children: [
+          if (carta != null && amplio) Center(child: carta),
+          cabecera,
+          formulario,
+        ],
+      ),
+    );
+    // Quien llega sin conocer la app ve qué es antes de entrar o inscribirse:
+    // en portátil, un panel a la izquierda; en móvil, plegable encima.
+    final presenta = _paso == _Paso.entrar || _paso == _Paso.alta;
+    final marca = Row(
+      spacing: 12,
+      children: [
+        MarcaSquadra(tamano: amplio ? 40 : 34),
+        Text(
+          'SQUADRA',
+          style: TextStyle(
+            fontFamily: TemaSquadra.titular,
+            fontSize: amplio ? 26 : 22,
+            letterSpacing: 2,
+            color: TemaSquadra.tinta,
+          ),
+        ),
+      ],
+    );
+    final cuerpo = amplio
+        ? Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                flex: 3,
+                child: DecoratedBox(
+                  // Casi opaco: la foto del pabellón apenas asoma por detrás.
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                      colors: [Color(0xf222262d), Color(0xe614171c)],
+                      stops: [0, .7],
+                    ),
+                    border: Border(right: BorderSide(color: TemaSquadra.borde)),
+                  ),
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(64, 56, 64, 56),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      spacing: 36,
+                      children: [marca, if (presenta) const QueEsSquadra()],
+                    ),
+                  ),
+                ),
+              ),
+              Expanded(
+                flex: 2,
+                child: Center(
+                  child: SingleChildScrollView(
+                    keyboardDismissBehavior:
+                        ScrollViewKeyboardDismissBehavior.onDrag,
+                    padding: const EdgeInsets.all(48),
+                    child: hoja,
+                  ),
+                ),
+              ),
+            ],
+          )
+        : SingleChildScrollView(
+            keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+            padding: const EdgeInsets.fromLTRB(22, 28, 22, 36),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              spacing: 22,
+              children: [
+                marca,
+                if (presenta) const QueEsSquadra(plegable: true),
+                hoja,
+              ],
+            ),
+          );
     return PopScope(
       canPop:
           (_paso == _Paso.entrar || _paso == _Paso.cambiarClave) && !_enviando,
       onPopInvokedWithResult: (salio, _) {
         if (!salio) _volver();
       },
-      child: cuerpo,
+      child: ColorSeccion(
+        color: TemaSquadra.accion,
+        child: Scaffold(
+          backgroundColor: TemaSquadra.fondo,
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              Image.asset(
+                'recursos/imagenes/acceso.jpg',
+                fit: BoxFit.cover,
+                alignment: const Alignment(.4, 0),
+                excludeFromSemantics: true,
+              ),
+              // Velo oscuro para que el formulario se lea sobre la foto.
+              DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: amplio ? Alignment.centerLeft : Alignment.topCenter,
+                    end: amplio
+                        ? Alignment.centerRight
+                        : Alignment.bottomCenter,
+                    colors: const [Color(0xf014171c), Color(0xc414171c)],
+                  ),
+                ),
+              ),
+              SafeArea(child: cuerpo),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
@@ -389,89 +521,4 @@ String? validarNombre(String? valor) {
   if (nombre.isEmpty) return 'Escribe el nombre que verá tu equipo.';
   if (nombre.runes.length > 100) return 'Usa un máximo de 100 caracteres.';
   return null;
-}
-
-/// Pestañas de la carpeta de acceso: en portátil, en columna junto a la hoja;
-/// en móvil, en fila encima.
-class _Pestanas extends StatelessWidget {
-  const _Pestanas({
-    required this.paso,
-    required this.vertical,
-    required this.alElegir,
-  });
-
-  final _Paso paso;
-  final bool vertical;
-  final void Function(_Paso)? alElegir;
-
-  static const _pasos = [
-    (_Paso.entrar, 'Acceso'),
-    (_Paso.alta, 'Inscripción'),
-  ];
-
-  @override
-  Widget build(BuildContext context) {
-    if (!vertical) {
-      return Wrap(
-        spacing: 8,
-        runSpacing: 6,
-        children: [
-          for (final (p, etiqueta) in _pasos)
-            ChoiceChip(
-              label: Text(etiqueta),
-              selected: p == paso,
-              // Activo aunque sea el actual, para que no parezca desactivado.
-              onSelected: alElegir == null
-                  ? null
-                  : (_) => p == paso ? null : alElegir!(p),
-            ),
-        ],
-      );
-    }
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.end,
-      spacing: 8,
-      children: [
-        for (final (p, etiqueta) in _pasos)
-          Semantics(
-            selected: p == paso,
-            button: true,
-            child: Material(
-              color: p == paso ? TemaSquadra.pista : TemaSquadra.superficie,
-              shape: const RoundedRectangleBorder(
-                borderRadius: BorderRadius.horizontal(
-                  left: Radius.circular(10),
-                ),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: alElegir == null || p == paso
-                    ? null
-                    : () => alElegir!(p),
-                child: Container(
-                  width: p == paso ? 200 : 186,
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 13,
-                  ),
-                  decoration: const BoxDecoration(
-                    border: Border(
-                      left: BorderSide(color: TemaSquadra.accion, width: 4),
-                    ),
-                  ),
-                  child: Text(
-                    etiqueta,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: p == paso ? TemaSquadra.tinta : TemaSquadra.tenue,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
-    );
-  }
 }
