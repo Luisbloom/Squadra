@@ -20,9 +20,19 @@ function Comprobar-Salida($paso) {
 }
 
 function Ejecutar-Sql([string]$sql, [string]$paso) {
-    $OutputEncoding = $utf8
-    $sql | docker exec -i supabase_db_squadra-demo-local psql -Xq -U postgres -d postgres -v ON_ERROR_STOP=1
-    Comprobar-Salida $paso
+    # Por archivo y no por tubería: PowerShell 5.1 estropea los acentos al
+    # pasar texto a un ejecutable, y las pruebas comparan mensajes como «sesión».
+    $contenedor = 'supabase_db_squadra-demo-local'
+    $temporal = [IO.Path]::GetTempFileName()
+    try {
+        [IO.File]::WriteAllText($temporal, $sql, $utf8)
+        docker cp $temporal "${contenedor}:/tmp/paso.sql" | Out-Null
+        Comprobar-Salida "copia de $paso"
+        docker exec $contenedor psql -Xq -U postgres -d postgres -v ON_ERROR_STOP=1 -f /tmp/paso.sql
+        Comprobar-Salida $paso
+    } finally {
+        Remove-Item $temporal -ErrorAction SilentlyContinue
+    }
 }
 
 Push-Location $raiz
@@ -102,6 +112,10 @@ site_url = "http://localhost:5301/"
     }
     Write-Host 'Demo verificada. Configuracion local en .dart_tool/demo-local.'
     if ($Probar -or $Chrome) {
+        # Recién arrancado, Realtime pierde la primera suscripción: se calienta
+        # antes de las pruebas en directo.
+        & node (Join-Path $PSScriptRoot 'calentar-realtime.mjs') $app.SUPABASE_URL $publica
+        Comprobar-Salida 'arranque de Realtime'
         foreach ($archivo in Get-ChildItem 'test/supabase/*.sql' | Where-Object Name -ne 'demo.sql') {
             Ejecutar-Sql ([IO.File]::ReadAllText($archivo.FullName)) $archivo.Name
         }
