@@ -440,12 +440,35 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                     ),
                     border: Border(right: BorderSide(color: TemaSquadra.borde)),
                   ),
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(64, 56, 64, 56),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      spacing: 36,
-                      children: [marca, if (presenta) const QueEsSquadra()],
+                  // El texto crece con el panel y se centra en vertical; la
+                  // marca queda arriba. Si no cabe, se desplaza.
+                  child: LayoutBuilder(
+                    builder: (context, limites) => SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(64, 56, 64, 56),
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minHeight: limites.maxHeight - 112,
+                        ),
+                        child: IntrinsicHeight(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              marca,
+                              const SizedBox(height: 36),
+                              if (presenta)
+                                Expanded(
+                                  child: Align(
+                                    alignment: const Alignment(-1, -.2),
+                                    child: QueEsSquadra(
+                                      escala: ((limites.maxWidth - 128) / 640)
+                                          .clamp(.8, 1.45),
+                                    ),
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
                     ),
                   ),
                 ),
