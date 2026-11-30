@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
@@ -427,8 +429,10 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Expanded(
-                flex: 3,
+              // El panel mide lo que su contenido (640 + márgenes); el resto
+              // es foto y formulario, así no queda un hueco oscuro vacío.
+              SizedBox(
+                width: min(768, MediaQuery.sizeOf(context).width * .6),
                 child: DecoratedBox(
                   // Casi opaco: la foto del pabellón apenas asoma por detrás.
                   decoration: const BoxDecoration(
@@ -440,8 +444,8 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                     ),
                     border: Border(right: BorderSide(color: TemaSquadra.borde)),
                   ),
-                  // El texto crece con el panel y se centra en vertical; la
-                  // marca queda arriba. Si no cabe, se desplaza.
+                  // La marca arriba y el texto centrado en el alto que sobra
+                  // (una Column con alto mínimo reparte el espacio libre).
                   child: LayoutBuilder(
                     builder: (context, limites) => SingleChildScrollView(
                       padding: const EdgeInsets.fromLTRB(64, 56, 64, 56),
@@ -449,24 +453,16 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                         constraints: BoxConstraints(
                           minHeight: limites.maxHeight - 112,
                         ),
-                        child: IntrinsicHeight(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              marca,
-                              const SizedBox(height: 36),
-                              if (presenta)
-                                Expanded(
-                                  child: Align(
-                                    alignment: const Alignment(-1, -.2),
-                                    child: QueEsSquadra(
-                                      escala: ((limites.maxWidth - 128) / 640)
-                                          .clamp(.8, 1.45),
-                                    ),
-                                  ),
-                                ),
-                            ],
-                          ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          spacing: 36,
+                          children: [
+                            marca,
+                            if (presenta) const QueEsSquadra(),
+                            // Contrapeso de la marca para centrar el texto.
+                            const SizedBox(height: 40),
+                          ],
                         ),
                       ),
                     ),
@@ -474,7 +470,6 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                 ),
               ),
               Expanded(
-                flex: 2,
                 child: Center(
                   child: SingleChildScrollView(
                     keyboardDismissBehavior:
