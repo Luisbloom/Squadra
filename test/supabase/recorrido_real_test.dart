@@ -1,5 +1,5 @@
 // Recorrido contra el proyecto Supabase real con las cuentas de prueba.
-// Necesita configuracion/local.json y configuracion/cuentas_prueba.json (fuera del repositorio).
+// Necesita configuracion/.env y configuracion/cuentas_prueba.json (fuera del repositorio).
 // Ejecutar (PowerShell): $env:SQUADRA_SUPABASE='1'; flutter test test/supabase
 @TestOn('vm')
 library;
@@ -30,14 +30,30 @@ Map<String, dynamic>? _leer(String ruta) {
   return archivo.existsSync() ? jsonDecode(archivo.readAsStringSync()) : null;
 }
 
-final _config = Platform.environment['SQUADRA_CONFIG_PRUEBAS'] ?? 'configuracion';
-final _proyecto = _leer('$_config/local.json');
+/// `CLAVE=valor` por línea; se saltan los comentarios y las líneas vacías.
+Map<String, String>? _leerEnv(String ruta) {
+  final archivo = File(ruta);
+  if (!archivo.existsSync()) return null;
+  return {
+    for (final linea in archivo.readAsLinesSync())
+      if (linea.trim().isNotEmpty &&
+          !linea.trimLeft().startsWith('#') &&
+          linea.contains('='))
+        linea.substring(0, linea.indexOf('=')).trim(): linea
+            .substring(linea.indexOf('=') + 1)
+            .trim(),
+  };
+}
+
+final _config =
+    Platform.environment['SQUADRA_CONFIG_PRUEBAS'] ?? 'configuracion';
+final _proyecto = _leerEnv('$_config/.env');
 final _cuentas = _leer('$_config/cuentas_prueba.json');
 
 Future<SupabaseClient> _entrar(String clave, {bool demo = false}) async {
   final cliente = SupabaseClient(
-    _proyecto!['SUPABASE_URL'] as String,
-    _proyecto!['SUPABASE_PUBLISHABLE_KEY'] as String,
+    _proyecto!['SUPABASE_URL']!,
+    _proyecto!['SUPABASE_PUBLISHABLE_KEY']!,
   );
   await cliente.auth.signInWithPassword(
     // Cuentas solo para pruebas, para no llenar de temporadas las de la demo.
@@ -56,7 +72,7 @@ void main() {
   final omitir = Platform.environment['SQUADRA_SUPABASE'] != '1'
       ? 'Prueba contra Supabase real: define SQUADRA_SUPABASE=1'
       : _proyecto == null || _cuentas == null
-      ? 'Faltan $_config/local.json o $_config/cuentas_prueba.json'
+      ? 'Faltan $_config/.env o $_config/cuentas_prueba.json'
       : false;
 
   test(
@@ -576,8 +592,12 @@ void main() {
       final enDirecto = Completer<void>();
       final conexion = Completer<void>();
       final suscripcion = gastosAna.cambios(idAna, temporada).listen((evento) {
-        if (evento == EventoTesoreria.conectada && !conexion.isCompleted) conexion.complete();
-        if (evento == EventoTesoreria.revision && !enDirecto.isCompleted) enDirecto.complete();
+        if (evento == EventoTesoreria.conectada && !conexion.isCompleted) {
+          conexion.complete();
+        }
+        if (evento == EventoTesoreria.revision && !enDirecto.isCompleted) {
+          enDirecto.complete();
+        }
       });
       try {
         await conexion.future.timeout(const Duration(seconds: 15));

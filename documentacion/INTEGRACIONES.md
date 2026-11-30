@@ -37,7 +37,12 @@ La regla de todo el proyecto: **la app nunca decide nada que importe**. Lee lo q
 
 ### 1.1 Proyecto y claves
 
-Squadra usa un proyecto alojado de Supabase. La app solo conoce dos datos públicos, la URL y la clave publicable, que se pasan al compilar con `--dart-define-from-file=configuracion/local.json` (fuera del repositorio). Las claves secretas (Stripe, Resend, secreto del cron) viven solo en los secretos de las Edge Functions y en Vault.
+Squadra usa un proyecto alojado de Supabase. Las claves se reparten en dos archivos `.env`, los dos fuera de Git y con su plantilla `.env.example` en el repositorio:
+
+- **`configuracion/.env`**: lo único que conoce la app, la URL y la clave **publicable** de Supabase. Se pasa al compilar con `--dart-define-from-file=configuracion/.env`.
+- **`supabase/functions/.env`**: los secretos de las Edge Functions (`STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM`). Se suben a producción con `supabase secrets set --env-file supabase/functions/.env`. Nunca llegan a la app.
+
+El secreto del cron vive en Vault, dentro de la base de datos. Supabase no deja volver a leer un secreto: solo muestra su huella SHA-256, y comparándola con `sha256` del valor local se comprueba que el `.env` coincide con producción sin tocarla.
 
 ![Secretos de las Edge Functions: solo se ven el nombre y una huella, nunca el valor](capturas/supabase-secretos.jpg)
 

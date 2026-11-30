@@ -5,21 +5,30 @@ Aplicación Flutter para coordinar una temporada de fútbol sala en Android y we
 ## Arrancar la aplicación
 
 1. Instala Flutter con Dart compatible con `^3.13.7` y comprueba el entorno con `flutter doctor`. Para web necesitas Chrome. Para Android, un emulador o dispositivo reconocido por `flutter devices`.
-2. En la raíz del repositorio ejecuta `flutter pub get`. Crea la carpeta `configuracion` y, dentro, `local.json` con los datos públicos de tu proyecto Supabase.
+2. En la raíz del repositorio ejecuta `flutter pub get`. Copia [`configuracion/.env.example`](configuracion/.env.example) como `configuracion/.env` y rellénalo con los datos públicos de tu proyecto Supabase.
 
-```json
-{
-  "SUPABASE_URL": "https://TU_REFERENCIA.supabase.co",
-  "SUPABASE_PUBLISHABLE_KEY": "TU_CLAVE_PUBLICABLE"
-}
+```dotenv
+SUPABASE_URL=https://TU_REFERENCIA.supabase.co
+SUPABASE_PUBLISHABLE_KEY=TU_CLAVE_PUBLICABLE
 ```
 
 3. Arranca la web o elige el identificador del dispositivo Android.
 
 ```powershell
-flutter run -d chrome --web-port=5301 --dart-define-from-file=configuracion/local.json
-flutter run -d ID_ANDROID --dart-define-from-file=configuracion/local.json
+flutter run -d chrome --web-port=5301 --dart-define-from-file=configuracion/.env
+flutter run -d ID_ANDROID --dart-define-from-file=configuracion/.env
 ```
+
+### Dónde van las claves
+
+| Archivo | Qué guarda | ¿En Git? |
+|---|---|---|
+| `configuracion/.env` | URL y clave **publicable** de Supabase para compilar la app | No (plantilla: `configuracion/.env.example`) |
+| `supabase/functions/.env` | Secretos de las Edge Functions: `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM` | No (plantilla: `supabase/functions/.env.example`) |
+| `configuracion/cuentas_prueba.json` | Contraseña de las cuentas de prueba para los recorridos contra Supabase | No |
+| `android/key.properties` y `android/*.jks` | Firma de publicación de Android | No |
+
+Los secretos llegan a producción con `supabase secrets set --env-file supabase/functions/.env`. Supabase no deja volver a leerlos: en Edge Functions → Secrets solo muestra su huella SHA-256, que sirve para comprobar que el `.env` local coincide.
 
 ## Demo reproducible en este ordenador
 
@@ -28,7 +37,7 @@ Arranca Docker Desktop, instala la CLI de Supabase 3 y ejecuta estos comandos en
 ```powershell
 flutter pub get
 ./scripts/demo-local.ps1 -Probar
-flutter run -d chrome --web-port=5301 --dart-define-from-file=.dart_tool/demo-local/local.json
+flutter run -d chrome --web-port=5301 --dart-define-from-file=.dart_tool/demo-local/.env
 ```
 
 El script crea un Supabase independiente llamado `squadra-demo-local`, aplica las migraciones, carga los tres equipos de muestra y comprueba el acceso de siete cuentas. La API está en el puerto 55321 y PostgreSQL en el 55322. El script regenera los datos de las **tres temporadas locales de demo** cada vez que se ejecuta. Guarda la contraseña de esas cuentas en `.dart_tool/demo-local/cuentas_prueba.json`. Para preparar solo los datos, ejecuta el script sin opciones.
@@ -41,7 +50,7 @@ En un proyecto nuevo, habilita Auth por correo y su confirmación. Añade `http:
 
 Antes de aplicar las migraciones a un proyecto nuevo, sustituye la referencia del proyecto **en la URL del cron** de `20261125081938_recordatorios_diarios.sql` en esa copia de instalación. El cron usa Vault, pg_net y pg_cron. Comprueba en Database → Publications que `public.temporadas` está en `supabase_realtime`.
 
-Para pagos y avisos configura los secretos de [la plantilla de Edge Functions](supabase/functions/.env.example) en el panel de Supabase. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe o el secreto del cron en su propio código.
+Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.env.example) como `supabase/functions/.env`, rellénala y súbela con `supabase secrets set --env-file supabase/functions/.env`. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe o el secreto del cron en su propio código.
 
 ```powershell
 foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios') {
@@ -86,7 +95,7 @@ En Plantilla, «Equipo completo» muestra la lista de integrantes. En «Próximo
 ```powershell
 flutter analyze
 flutter test
-flutter build web --dart-define-from-file=configuracion/local.json
+flutter build web --dart-define-from-file=configuracion/.env
 node --experimental-transform-types --test test/correo/*.test.mjs
 ```
 
@@ -130,7 +139,7 @@ El mismo cron reintenta los recibos de tarjeta que quedaron pendientes después 
 
 ### Ensayo de agenda en Chrome
 
-`integration_test/agenda_test.dart` abre la ficha del jugador mientras la capitana crea, modifica y elimina un entrenamiento. Usa ChromeDriver de la misma versión que Chrome. Arráncalo en una terminal con `chromedriver --port=4444`. En una copia temporal de pruebas, prepara un JSON local con las claves públicas de `local.json` y los campos `AGENDA_TEMPORADA_ID`, `AGENDA_CORREO_CAPITANA`, `AGENDA_CLAVE_CAPITANA`, `AGENDA_CORREO_JUGADOR` y `AGENDA_CLAVE_JUGADOR`. Para la Liga de invierno el identificador es `d0000000-0000-4000-8000-000000000001`.
+`integration_test/agenda_test.dart` abre la ficha del jugador mientras la capitana crea, modifica y elimina un entrenamiento. Usa ChromeDriver de la misma versión que Chrome. Arráncalo en una terminal con `chromedriver --port=4444`. En una copia temporal de pruebas, prepara un JSON local con las claves públicas de `configuracion/.env` y los campos `AGENDA_TEMPORADA_ID`, `AGENDA_CORREO_CAPITANA`, `AGENDA_CLAVE_CAPITANA`, `AGENDA_CORREO_JUGADOR` y `AGENDA_CLAVE_JUGADOR`. Para la Liga de invierno el identificador es `d0000000-0000-4000-8000-000000000001`.
 
 ```powershell
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/agenda_test.dart -d web-server --browser-name=chrome --driver-port=4444 --headless --dart-define-from-file=RUTA_JSON_DE_PRUEBA

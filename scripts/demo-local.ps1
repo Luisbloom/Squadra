@@ -71,7 +71,8 @@ site_url = "http://localhost:5301/"
     if (!$publica) { $publica = $estado.ANON_KEY }
     if (!$publica) { throw 'Falta la clave publica del Supabase local.' }
     $app = @{ SUPABASE_URL = $url.GetLeftPart('Authority'); SUPABASE_PUBLISHABLE_KEY = $publica }
-    Guardar-Json (Join-Path $demo 'local.json') $app
+    $envApp = "SUPABASE_URL=$($app.SUPABASE_URL)`nSUPABASE_PUBLISHABLE_KEY=$publica`n"
+    [IO.File]::WriteAllText((Join-Path $demo '.env'), $envApp, $utf8)
 
     $rutaCuentas = Join-Path $demo 'cuentas_prueba.json'
     if (Test-Path $rutaCuentas) {
