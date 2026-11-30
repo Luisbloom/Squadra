@@ -73,6 +73,8 @@ Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recib
 
 ## Datos, permisos y sincronización
 
+Cómo se montaron Supabase, el inicio de sesión con Google, Stripe y Resend, con capturas: [documentacion/INTEGRACIONES.md](documentacion/INTEGRACIONES.md).
+
 Una temporada tiene miembros, actividades, gastos, cuotas y documentos. La membresía vincula cada perfil con un cargo. El responsable administra el equipo, el entrenador y el capitán editan contenido y el jugador consulta y responde a sus propias convocatorias de asistencia. Archivar conserva las lecturas y bloquea las escrituras.
 
 Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. El responsable marca la cuota de cada miembro. El jugador autoriza el importe exacto en Stripe Checkout. Cuando llega el evento firmado de pago completado, Squadra confirma la cuota, actualiza la caja y programa el recibo. La caja y los movimientos anteriores son de consulta. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados.
