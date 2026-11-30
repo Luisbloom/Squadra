@@ -15,7 +15,8 @@ class _Gastos implements ServicioGastos {
   final eventos = StreamController<EventoTesoreria>.broadcast();
   bool fallaCorreo = false;
   @override
-  Stream<EventoTesoreria> cambios(String cuenta, String temporada) => eventos.stream;
+  Stream<EventoTesoreria> cambios(String cuenta, String temporada) =>
+      eventos.stream;
   final listaPagos = <Pago>[];
   final avisos = <(String, String)>[];
   final listaCuotas = <Cuota>[];
@@ -357,13 +358,17 @@ Cuota _cuota(String id, String concepto, List<CargoCuota> cargos) => (
 );
 
 void main() {
-  testWidgets('advierte del corte del directo y actualiza al reconectar', (tester) async {
+  testWidgets('advierte del corte del directo y actualiza al reconectar', (
+    tester,
+  ) async {
     final gastos = _Gastos();
     await _ver(tester, _panel('marcos', gastos));
     gastos.eventos.add(EventoTesoreria.desconectada);
     await tester.pumpAndSettle();
     expect(find.textContaining('Sin conexión en directo'), findsOneWidget);
-    gastos.listaCuotas.add(_cuota('c1', 'Pista', const [(usuarioId: 'marcos', importe: 750)]));
+    gastos.listaCuotas.add(
+      _cuota('c1', 'Pista', const [(usuarioId: 'marcos', importe: 750)]),
+    );
     gastos.eventos.add(EventoTesoreria.conectada);
     await tester.pumpAndSettle();
     expect(find.textContaining('Sin conexión en directo'), findsNothing);
@@ -409,7 +414,10 @@ void main() {
       );
       await tester.tap(find.text('Crear cobro'));
       await tester.pumpAndSettle();
-      expect(find.textContaining('Envío de los avisos por correo sin confirmar'), findsOneWidget);
+      expect(
+        find.textContaining('Envío de los avisos por correo sin confirmar'),
+        findsOneWidget,
+      );
       expect(
         gastos.listaCuotas.single.cargos.map((c) => (c.usuarioId, c.importe)),
         [('ana', 1000), ('marcos', 1500)],
@@ -466,6 +474,48 @@ void main() {
       expect(find.text('Pagado el 2 dic 2026 · Tarjeta'), findsOneWidget);
       expect(find.byTooltip('Cambiar el importe de Marcos'), findsNothing);
       expect(find.text('Eliminar «Cuota de diciembre»'), findsNothing);
+    },
+  );
+
+  testWidgets(
+    'un pago cancelado también impide eliminar la cuota, como en el servidor',
+    (tester) async {
+      final gastos = _Gastos();
+      gastos.listaCuotas.add((
+        id: 'q-prueba',
+        concepto: 'Cuota de prueba',
+        creada: DateTime(2026, 12, 1),
+        fechaLimite: null,
+        deSaldo: false,
+        cargos: [(usuarioId: 'marcos', importe: 500)],
+      ));
+      await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+      await tester.tap(find.text('Cuota de prueba'));
+      await tester.pumpAndSettle();
+      expect(find.text('Eliminar «Cuota de prueba»'), findsOneWidget);
+
+      // Checkout caducado: el pago queda cancelado y sin cobrar nada.
+      gastos.listaPagos.add(
+        gastos._nuevo(
+          'marcos',
+          'p-caducado',
+          'marcos',
+          null,
+          'q-prueba',
+          500,
+          MetodoPago.tarjeta,
+          EstadoPago.cancelado,
+        ),
+      );
+      // Cambiar de cuenta y volver obliga al panel a leer otra vez.
+      await _ver(tester, _panel('marcos', gastos));
+      await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+      if (find.text('Marcos · 5,00 €').evaluate().isEmpty) {
+        await tester.tap(find.text('Cuota de prueba'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Marcos · 5,00 €'), findsOneWidget);
+      expect(find.text('Eliminar «Cuota de prueba»'), findsNothing);
     },
   );
 

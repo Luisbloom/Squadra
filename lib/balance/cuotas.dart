@@ -117,9 +117,9 @@ class BloqueCuotas extends StatelessWidget {
     ];
     final cobrado = pagados.fold(0, (s, c) => s + c.importe);
     final total = cuota.cargos.fold(0, (s, c) => s + c.importe);
-    final sinPagos = cuota.cargos.every(
-      (c) => pagoDelCargo(pagos, cuota.id, c.usuarioId) == null,
-    );
+    // Como `eliminar_cuota`: cualquier pago, también uno cancelado o
+    // rechazado, impide borrarla para conservar el historial.
+    final sinPagos = !pagos.any((p) => p.cuota == cuota.id);
     return Container(
       decoration: const BoxDecoration(
         border: Border(bottom: BorderSide(color: TemaSquadra.borde)),
