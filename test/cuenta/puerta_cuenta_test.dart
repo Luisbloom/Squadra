@@ -53,6 +53,9 @@ class _CuentaMemoria extends Fake
   }
 
   @override
+  Future<void> entrarConGoogle() async => eventos.add(_ana);
+
+  @override
   Future<bool> registrar(String nombre, String correo, String clave) async {
     nombreRegistrado = nombre;
     correoRecibido = correo;
@@ -122,6 +125,18 @@ Finder _campo(String etiqueta) => find.byWidgetPredicate(
 );
 
 void main() {
+  for (final alta in [false, true]) {
+    testWidgets(
+      'Google abre la sesión sin rellenar el formulario (alta: $alta)',
+      (tester) async {
+        await _montar(tester, _CuentaMemoria());
+        if (alta) await _pulsar(tester, 'Crear una cuenta');
+        await _pulsar(tester, 'Continuar con Google');
+        await tester.pumpAndSettle();
+        expect(find.text('Liga de otoño'), findsWidgets);
+      },
+    );
+  }
   testWidgets('abre el acceso y Atrás vuelve un paso cada vez', (tester) async {
     await _montar(tester, _CuentaMemoria());
     expect(_campo('Correo electrónico'), findsOneWidget);

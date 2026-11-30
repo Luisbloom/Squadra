@@ -60,8 +60,10 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
     super.dispose();
   }
 
-  Future<void> _enviar() async {
-    if (_enviando || !_formulario.currentState!.validate()) return;
+  Future<void> _enviar({bool conGoogle = false}) async {
+    if (_enviando || (!conGoogle && !_formulario.currentState!.validate())) {
+      return;
+    }
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _enviando = true;
@@ -69,6 +71,10 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
     });
     final correo = _correo.text.trim();
     try {
+      if (conGoogle) {
+        await widget.servicio.entrarConGoogle();
+        return;
+      }
       switch (_paso) {
         case _Paso.entrar:
           await widget.servicio.entrar(correo, _clave.text);
@@ -320,6 +326,33 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                       )
                     : Text(accion),
               ),
+              if (_paso == _Paso.entrar || _paso == _Paso.alta) ...[
+                const SizedBox(height: 8),
+                OutlinedButton.icon(
+                  onPressed: _enviando ? null : () => _enviar(conGoogle: true),
+                  style: OutlinedButton.styleFrom(
+                    backgroundColor: Colors.white,
+                    foregroundColor: const Color(0xff1f1f1f),
+                    side: const BorderSide(color: Color(0xff747775)),
+                    minimumSize: const Size(0, 48),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
+                    textStyle: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  icon: Image.asset(
+                    'recursos/imagenes/google-g.png',
+                    width: 20,
+                    height: 20,
+                    fit: BoxFit.contain,
+                    excludeFromSemantics: true,
+                  ),
+                  label: const Text('Continuar con Google'),
+                ),
+              ],
               if (_paso != _Paso.cambiarClave) ...[
                 const SizedBox(height: 8),
                 TextButton(
@@ -374,7 +407,6 @@ class _Pestanas extends StatelessWidget {
   static const _pasos = [
     (_Paso.entrar, 'Acceso'),
     (_Paso.alta, 'Inscripción'),
-    (_Paso.pedirEnlace, 'Recuperar'),
   ];
 
   @override

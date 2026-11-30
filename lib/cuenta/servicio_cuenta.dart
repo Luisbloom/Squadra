@@ -23,6 +23,7 @@ abstract interface class ServicioCuenta {
   /// La primera emisión incluye la sesión restaurada.
   Stream<SesionCuenta?> observarSesion();
   Future<void> entrar(String correo, String clave);
+  Future<void> entrarConGoogle();
   Future<bool> registrar(String nombre, String correo, String clave);
   Future<void> pedirEnlace(String correo);
   Future<void> cambiarClave(String id, String clave);
@@ -88,6 +89,17 @@ class CuentaSupabase implements ServicioCuenta {
   @override
   Future<void> entrar(String correo, String clave) async {
     await _cliente.auth.signInWithPassword(email: correo, password: clave);
+  }
+
+  @override
+  Future<void> entrarConGoogle() async {
+    final abierto = await _cliente.auth.signInWithOAuth(
+      OAuthProvider.google,
+      redirectTo: destinoCorreo,
+    );
+    if (!abierto) {
+      throw const ErrorCuenta('No se pudo abrir Google. Vuelve a intentarlo.');
+    }
   }
 
   @override

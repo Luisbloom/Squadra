@@ -69,6 +69,17 @@ class FotosSupabase implements ServicioFoto {
   Future<Uint8List> leer(String usuarioId, String revision) async {
     final cuenta = _cliente.auth.currentUser?.id;
     if (cuenta == null) throw const SesionCaducada();
+    // Storage puede conservar una respuesta anterior tras sustituir o quitar
+    // el archivo. La ficha del equipo determina la revisión visible ahora.
+    final perfil = await _cliente
+        .from('perfiles')
+        .select('foto_revision')
+        .eq('id', usuarioId)
+        .maybeSingle();
+    _comprobarCuenta(cuenta);
+    if (perfil?['foto_revision'] != revision) {
+      throw const StorageException('Esta foto ya no está disponible.');
+    }
     final bytes = await _archivos.download(
       '$usuarioId.jpg',
       cacheNonce: revision,
