@@ -1,0 +1,470 @@
+# Squadra · Documentación de la aplicación
+
+Squadra coordina la temporada de un equipo de fútbol sala: quién forma parte del equipo y con qué cargo, la agenda de partidos y entrenamientos con asistencia y convocatoria, la alineación de cada partido, los gastos que se reparten entre compañeros, las cuotas que se pagan con tarjeta, la caja del equipo y los documentos privados. Funciona en web y Android con **Flutter** y usa **Supabase** (Auth, PostgreSQL, Realtime, Storage y Edge Functions), **Stripe** para los cobros, **Resend** para los correos y **Google** para iniciar sesión.
+
+- Web publicada: <https://squadra.lmpablos.com>
+- Instalación, demo local y pruebas paso a paso: [README](../README.md)
+- Enunciado y criterios de aceptación: [docs/requisitos.md](../docs/requisitos.md) · Estado del plan: [docs/plan.md](../docs/plan.md)
+- Cómo se ha usado la IA en el proyecto: [Bitácora de IA](BITACORA_IA.md)
+
+## Índice
+
+1. [Qué es Squadra](#1-qué-es-squadra)
+2. [Recorrido por la aplicación](#2-recorrido-por-la-aplicación)
+3. [Usuarios, cargos y permisos](#3-usuarios-cargos-y-permisos)
+4. [Arquitectura](#4-arquitectura)
+5. [Modelo de datos](#5-modelo-de-datos)
+6. [Seguridad en la base de datos](#6-seguridad-en-la-base-de-datos)
+7. [Tiempo real](#7-tiempo-real)
+8. [El dinero: reparto, saldos, cuotas y caja](#8-el-dinero-reparto-saldos-cuotas-y-caja)
+9. [Documentos y fotos](#9-documentos-y-fotos)
+10. [Inicio de sesión con Google](#10-inicio-de-sesión-con-google)
+11. [Pagos con Stripe](#11-pagos-con-stripe)
+12. [Correos con Resend](#12-correos-con-resend)
+13. [Configuración y claves](#13-configuración-y-claves)
+14. [Despliegue](#14-despliegue)
+15. [Pruebas y calidad](#15-pruebas-y-calidad)
+16. [Guion de demostración](#16-guion-de-demostración)
+17. [Decisiones de diseño y limitaciones](#17-decisiones-de-diseño-y-limitaciones)
+
+---
+
+## 1. Qué es Squadra
+
+El enunciado de la asignatura es «Viaje en Común»: una app para organizar un viaje en grupo con itinerario compartido, gastos repartidos y documentos. Squadra es su **variante 4, «Temporada de Club»**, con el mismo modelo llevado a un equipo de fútbol sala:
+
+| Enunciado (viaje) | Squadra (temporada) |
+|---|---|
+| Viaje | Temporada (liga, copa o torneo) |
+| Itinerario | Agenda: partidos, entrenamientos, reuniones y desplazamientos |
+| Propietario / editor / lector | Responsable / entrenador o capitán / jugador |
+| Gastos y reparto | Gastos compartidos con reparto al céntimo |
+| Liquidación de saldos (ampliación) | Tesorería: cuotas, caja del equipo, cobro de saldos y reembolsos |
+| Documentos del viaje | Documentos del equipo (reglamentos, reservas, recibos) |
+
+Además de lo que pide el enunciado, Squadra añade asistencia y convocatoria por partido, alineación en una pista dibujada, cartas de jugador con foto, cobros reales en modo prueba de Stripe, avisos por correo y recordatorios automáticos.
+
+---
+
+## 2. Recorrido por la aplicación
+
+Las capturas de la app están hechas con la demo local (`scripts/demo-local.ps1`): la temporada «Liga de invierno 2026-27» con 14 miembros, cuotas, gastos y la convocatoria de la jornada 8.
+
+### 2.1 Acceso
+
+Quien entra sin conocer la app ve qué es antes de iniciar sesión. Se puede entrar con correo y contraseña (con confirmación por correo y recuperación de contraseña) o con Google. En móvil, la explicación es un bloque plegable encima del formulario.
+
+![Pantalla de acceso con la explicación de la app y Continuar con Google](capturas/app-acceso.jpg)
+
+### 2.2 Mis temporadas
+
+Cada cuenta ve solo las temporadas de las que es miembro, cada una con su cargo. La temporada principal muestra el próximo partido; «Lo que viene» junta las próximas citas de todas las temporadas. Desde aquí se crea una temporada nueva (quien la crea queda como responsable), se une uno con un código de invitación o se consultan las archivadas.
+
+![Mis temporadas: temporadas activas con su cargo, Nueva temporada, Unirse con código y Archivadas](capturas/app-temporadas.jpg)
+
+### 2.3 Portada de la temporada
+
+Cada sección tiene su color y su bloque: la Agenda con el próximo partido, la Plantilla con la alineación, los Gastos, la Tesorería con tu saldo y los Documentos. Arriba, una barra de pestañas; en móvil, una barra inferior.
+
+![Portada de la temporada con los bloques de cada sección](capturas/app-inicio.jpg)
+
+![La misma portada en móvil, con la barra inferior de secciones](capturas/app-movil.jpg)
+
+### 2.4 Agenda, asistencia y convocatoria
+
+Responsable, entrenador y capitán crean y editan actividades: fecha, hora, pabellón, dirección («Cómo llegar» abre el mapa), hora de convocatoria y equipamiento. Cada miembro responde «Voy» o «No voy» a partidos y entrenamientos; quien edita ve el recuento y, en los partidos, convoca hasta 14 jugadores de entre los que han dicho que van. Los cambios llegan en directo a quien tenga la agenda abierta.
+
+![Agenda con el próximo partido y un entrenamiento con su respuesta de asistencia](capturas/app-agenda.jpg)
+
+### 2.5 Plantilla y alineación
+
+«Equipo completo» lista a los miembros con su cargo y permiso; el responsable invita (el código se ve en grande para compartirlo), cambia cargos y revoca invitaciones pendientes. En «Próximo partido», los convocados se colocan en la pista por posición (portero, cierre, alas y pívot) y el resto va al banquillo; cada partido conserva su alineación.
+
+![Alineación del próximo partido: 5 en pista y 7 de 14 convocados](capturas/app-alineacion.jpg)
+
+![Equipo completo con el cargo y el permiso de cada miembro](capturas/app-equipo.jpg)
+
+### 2.6 Gastos compartidos
+
+Cualquier miembro con permiso de edición registra quién pagó, cuánto y entre quiénes se reparte, a partes iguales o con importes propios. Se filtran por categoría (pista, inscripción, arbitraje, equipaciones, balones, transporte, otros) y por quién pagó. Un gasto mal registrado no se edita en silencio: se **rectifica** y queda el historial de versiones.
+
+![Gastos compartidos con su total y sus categorías](capturas/app-gastos.jpg)
+
+### 2.7 Tesorería
+
+Todo el dinero va a la caja del equipo, nunca entre compañeros. Tres pestañas:
+
+- **Cobros**: el responsable crea cuotas (inscripción, equipación, mensualidad…) con un importe por persona y una fecha límite, y ve cuánto se ha cobrado de cada una.
+- **Gastos y saldos**: lo que cada uno pagó frente a lo que le corresponde, cuadrado al céntimo. «Cobrar saldos» convierte lo que cada uno debe en un cobro.
+- **Caja**: ingresos (cuotas pagadas) y salidas (reembolsos a quien adelantó dinero).
+
+![Cobros del equipo vistos por el responsable](capturas/app-cobros.jpg)
+
+![Saldos de los gastos: quién debe recibir y quién está al día](capturas/app-saldos.jpg)
+
+![Caja del equipo](capturas/app-caja.jpg)
+
+El jugador ve solo lo suyo: lo que tiene que pagar, cada cuota con su fecha límite y el botón «Pagar con tarjeta».
+
+![Tesorería vista por un jugador, con sus tres cuotas pendientes](capturas/app-tesoreria.jpg)
+
+### 2.8 Documentos
+
+Reglamentos, reservas de pista o recibos en PDF, JPEG o PNG de hasta 10 MB. Los ven todos los miembros; los suben quienes pueden editar. Cada documento muestra quién lo subió y cuándo.
+
+![Documentos del equipo](capturas/app-documentos.jpg)
+
+### 2.9 Mi perfil
+
+La carta del jugador con su posición y dorsal, la foto (se encuadra y se comprime en el propio dispositivo), el nombre visible y las temporadas de la cuenta con su cargo.
+
+![Mi perfil con la carta de jugador y las temporadas de la cuenta](capturas/app-perfil.jpg)
+
+---
+
+## 3. Usuarios, cargos y permisos
+
+Una cuenta puede estar en varias temporadas con un cargo distinto en cada una. El cargo deportivo determina el permiso:
+
+| Cargo | Permiso | Qué puede hacer |
+|---|---|---|
+| Responsable | Propietario | Todo: datos de la temporada, invitaciones, cargos, cuotas, caja, archivar y reactivar |
+| Entrenador, capitán | Editor | Crear actividades, gastos y documentos; editar o borrar lo suyo; convocar y alinear |
+| Jugador | Lector | Consultar todo, responder a su asistencia, pagar sus cuotas y confirmar sus reembolsos |
+
+| Acción | Responsable | Entrenador / capitán | Jugador |
+|---|---|---|---|
+| Consultar la temporada, sus miembros y su contenido | Sí | Sí | Sí |
+| Crear actividades, gastos y documentos | Sí | Sí | |
+| Editar o borrar actividades, gastos y documentos | Cualquiera | Los suyos | |
+| Responder «Voy» / «No voy» | Sí | Sí | Sí |
+| Convocar y alinear | Sí | Sí | |
+| Invitar, revocar invitaciones y cambiar cargos | Sí | | |
+| Crear cuotas, cobrar saldos y registrar reembolsos | Sí | | |
+| Pagar sus propias cuotas | Sí | Sí | Sí |
+| Archivar o reactivar la temporada | Sí | | |
+
+La app solo muestra los botones que corresponden a cada cargo, pero **quien decide es la base de datos**: una petición directa a Supabase, saltándose la app, se rechaza igual (lo comprueban las pruebas reales con una cuenta lectora y con una cuenta ajena). Una temporada archivada se puede consultar pero no modificar.
+
+---
+
+## 4. Arquitectura
+
+```mermaid
+flowchart LR
+    App["App Flutter<br/>(web y Android)"]
+    subgraph Supabase
+        Auth["Auth<br/>correo + Google"]
+        DB["PostgreSQL<br/>RLS + funciones"]
+        RT["Realtime"]
+        ST["Storage<br/>buckets privados"]
+        EF["Edge Functions"]
+        CR["pg_cron"]
+    end
+    Google["Google OAuth"]
+    Stripe["Stripe Checkout<br/>(modo prueba)"]
+    Resend["Resend"]
+
+    App -- "inicio de sesión" --> Auth
+    Auth <--> Google
+    App -- "lecturas (RLS) y RPC" --> DB
+    DB -- "revisión de la temporada" --> RT --> App
+    App -- "archivos con enlace firmado" --> ST
+    App -- "pagar / avisar" --> EF
+    EF --> Stripe
+    Stripe -- "webhook firmado" --> EF
+    EF --> Resend
+    CR -- "recordatorios" --> EF
+```
+
+**La regla de todo el proyecto: la app nunca decide nada que importe.** Lee lo que RLS le deja ver y escribe siempre a través de funciones de la base de datos o de Edge Functions, que comprueban permisos, importes y estados en el servidor.
+
+### Código de la app (`lib/`)
+
+| Carpeta | Contenido |
+|---|---|
+| `configuracion/` | Arranque, lectura y validación de la configuración de Supabase |
+| `cuenta/` | Acceso, registro, Google, recuperación, Mi perfil y la foto de la carta |
+| `temporadas/` | Mis temporadas, la ficha y la portada de cada temporada, formularios |
+| `equipo/` | Plantilla, invitaciones, cargos, alineación y la animación de «¡Nuevo fichaje!» |
+| `agenda/` | Actividades, asistencia, convocatoria y suscripción en directo |
+| `gastos/` | Gastos compartidos, reparto en céntimos, rectificación y su servicio |
+| `balance/` | Tesorería: cobros, saldos, caja, pagos con tarjeta y reembolsos |
+| `documentos/` | Subida con progreso, apertura con enlace firmado y retirada |
+| `plantilla/` | La carta de jugador y su foto |
+| `tema/` | Colores, tipografías y componentes comunes (carpeta, mosaicos, barras) |
+| `comun/` | Avisos por correo, fechas, identificadores y estados de lectura |
+
+Cada módulo separa la **pantalla** (widgets), el **servicio** (las llamadas a Supabase detrás de una interfaz, que en las pruebas se sustituye por un doble) y la **lógica pura** (reparto, saldos, alineación), que se prueba sin red.
+
+---
+
+## 5. Modelo de datos
+
+```mermaid
+erDiagram
+    temporadas ||--o{ miembros : tiene
+    temporadas ||--o{ invitaciones : emite
+    temporadas ||--o{ actividades : programa
+    actividades ||--o{ asistencias : recoge
+    temporadas ||--o{ gastos : registra
+    gastos ||--o{ repartos : "se reparte en"
+    gastos ||--o{ rectificaciones_gasto : "conserva versiones"
+    temporadas ||--o{ cuotas : cobra
+    cuotas ||--o{ cargos_cuota : "un cargo por persona"
+    cuotas ||--o{ pagos : recibe
+    temporadas ||--o{ salidas_caja : "reembolsos"
+    temporadas ||--o{ fichas_documentos : guarda
+    perfiles ||--o{ miembros : "es miembro"
+```
+
+| Bloque | Tablas |
+|---|---|
+| Equipo | `temporadas`, `miembros` (cargo, posición, dorsal, puesto en pista), `perfiles`, `invitaciones` |
+| Agenda | `actividades`, `asistencias` (respuesta, convocado y puesto en ese partido) |
+| Gastos | `gastos`, `repartos`, `rectificaciones_gasto` y la vista `saldos` |
+| Tesorería | `cuotas`, `cargos_cuota`, `pagos`, `salidas_caja`, `transferencias` (históricas) |
+| Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
+| Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta` |
+
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **36 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+
+![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
+
+![Historial de migraciones aplicadas en el proyecto](capturas/supabase-migraciones.jpg)
+
+---
+
+## 6. Seguridad en la base de datos
+
+- **Lectura con RLS.** Todas las tablas tienen Row Level Security. Un miembro solo ve las filas de sus temporadas; una cuenta ajena no ve nada, ni siquiera conociendo los identificadores.
+- **Escritura solo por funciones.** El cliente no tiene permisos de `insert`, `update` ni `delete`. Cada acción es una función `public.*` que llama a otra `privado.*` con `security definer`, que:
+  1. bloquea la temporada (`for update`) para que dos acciones a la vez no se pisen;
+  2. comprueba el cargo y si la temporada está archivada;
+  3. valida importes, fechas y estados;
+  4. escribe todo en una sola transacción: o se guarda todo o nada.
+- **Operaciones idempotentes.** Las acciones llevan un identificador generado en el cliente; repetirla (doble clic, reintento tras un corte) no duplica nada. Aceptar la misma invitación desde dos dispositivos a la vez deja una sola membresía.
+- **Funciones privadas.** Las del esquema `privado` no se pueden llamar desde fuera; los permisos de ejecución se revocan y se conceden explícitamente en cada migración.
+
+![Políticas RLS en el panel de Supabase](capturas/supabase-rls.jpg)
+
+---
+
+## 7. Tiempo real
+
+Las pantallas no se suscriben a cada tabla. Cuando algo cambia, la función que escribe sube un contador en la fila de la temporada (`revision_agenda`, `revision_tesoreria`). La app escucha esa fila por Realtime y vuelve a pedir los datos, que siguen pasando por RLS: nadie recibe por el canal datos que no podría leer.
+
+Si se corta la conexión, la Agenda y la Tesorería lo avisan y recargan al volver, para que nadie vea cifras viejas como si fueran actuales. La prueba real lo comprueba con dos cuentas: la capitana cambia el pabellón y la otra sesión lo recibe sin recargar.
+
+---
+
+## 8. El dinero: reparto, saldos, cuotas y caja
+
+### Reparto al céntimo
+
+Un gasto de 10,00 € entre tres personas se guarda como **3,34 + 3,33 + 3,33**: el céntimo que sobra va al primero según el orden de selección. Un reparto personalizado tiene que sumar exactamente el total (19,99 € de un gasto de 20,00 € se rechaza sin dejar nada a medias). La regla está en la base de datos y en Dart, y una prueba compara las dos.
+
+### Saldos
+
+Para cada miembro: lo que pagó menos lo que le corresponde. La suma de todos los saldos es siempre cero, «cuadra al céntimo».
+
+### Cuotas y caja
+
+El dinero va siempre a la caja del equipo:
+
+1. El responsable crea una cuota con un importe por persona y, si quiere, una fecha límite. A cada miembro elegido le llega un aviso por correo.
+2. Cada jugador paga su parte con tarjeta (Stripe). El pago solo cuenta cuando Stripe lo confirma.
+3. Lo cobrado entra en la caja.
+4. «Cobrar saldos» convierte lo que cada uno debe por los gastos en un cobro.
+5. Quien adelantó dinero recibe un **reembolso** desde la caja: el responsable lo registra y el beneficiario confirma que lo ha recibido. Nunca se devuelve más de lo que se le debe ni más de lo que hay en caja.
+
+Una cuota con pagos, aunque estén cancelados, no se puede borrar, para que el historial cuadre. Una cuota vencida sin pagar genera recordatorios automáticos.
+
+### Rectificar un gasto
+
+Un gasto no se edita en silencio: se **rectifica**. La versión anterior queda en `rectificaciones_gasto` con quién y cuándo la cambió. Si el gasto ya se convirtió en cobros o reembolsos, la rectificación se rechaza para no descuadrar lo que ya se pagó.
+
+---
+
+## 9. Documentos y fotos
+
+- **Documentos** (bucket `documentos-temporada`, privado, 10 MB, PDF/JPEG/PNG). La subida va en tres pasos: reservar la ficha, subir el archivo con progreso y confirmarla; hasta entonces no aparece en la lista. Si falla, la ficha ofrece «Reintentar» (con el mismo identificador, sin duplicar) o «Descartar». Para abrirlo se pide un **enlace firmado de 60 segundos**; una cuenta ajena no puede firmarlo aunque conozca la ruta.
+- **Fotos de perfil** (bucket `fotos-perfil`, 96 KB, solo JPEG). Se encuadran y se reducen en el propio dispositivo a 384 × 384 px antes de subirlas, y solo las ven quienes comparten temporada.
+
+![Buckets privados de Storage con sus límites](capturas/supabase-storage.jpg)
+
+---
+
+## 10. Inicio de sesión con Google
+
+```mermaid
+sequenceDiagram
+    participant U as Usuario
+    participant A as App
+    participant S as Supabase Auth
+    participant G as Google
+    U->>A: «Continuar con Google»
+    A->>S: signInWithOAuth(google, redirectTo)
+    S->>G: pantalla de consentimiento
+    G->>S: código de autorización
+    S->>A: vuelve a la web o a squadra://auth/callback con la sesión
+    A->>U: Mis temporadas
+```
+
+1. **Google Cloud:** un cliente OAuth «Aplicación web» cuya URI de redirección es la de Supabase (`https://<proyecto>.supabase.co/auth/v1/callback`).
+2. **Supabase:** el proveedor Google activado con ese cliente y, en URL Configuration, las direcciones a las que puede volver: la web publicada, `localhost` para desarrollo y `squadra://auth/callback` para Android.
+3. **App:** `lib/cuenta/servicio_cuenta.dart` llama a `signInWithOAuth`. En web vuelve a la misma página; en Android, el `intent-filter` del manifiesto recoge `squadra://auth/callback`.
+4. **Perfil:** el perfil se crea con el nombre que trae Google, para que la carta no salga vacía.
+
+![Cliente OAuth en Google Cloud](capturas/google-cliente-oauth.jpg)
+
+![Proveedor Google activado en Supabase](capturas/supabase-google.jpg)
+
+![Redirecciones permitidas en Supabase](capturas/supabase-redirecciones.jpg)
+
+---
+
+## 11. Pagos con Stripe
+
+Stripe funciona en **modo prueba** (sandbox): se paga con las tarjetas de prueba de Stripe y no se mueve dinero real.
+
+```mermaid
+sequenceDiagram
+    participant J as Jugador
+    participant A as App
+    participant F as pagar-con-tarjeta
+    participant DB as Base de datos
+    participant S as Stripe
+    participant W as stripe-webhook
+    J->>A: «Pagar con tarjeta» (importe que ve)
+    A->>F: cuota + importe esperado
+    F->>DB: reserva el pago si el importe coincide
+    F->>S: crea la sesión de Checkout (Idempotency-Key)
+    S-->>J: página de pago de Stripe
+    J->>S: paga
+    S->>W: checkout.session.completed (firmado)
+    W->>W: comprueba firma HMAC y antigüedad < 5 min
+    W->>DB: confirma el pago una sola vez y lo suma a la caja
+    W->>W: guarda y envía el recibo (Resend)
+```
+
+- **La app no crea cobros ni marca pagos:** solo pide una sesión de Checkout. El pago se confirma únicamente con el evento firmado de Stripe.
+- **Importe comprobado en el servidor:** si la cuota cambió desde que el jugador la vio, se rechaza.
+- **Sin cobros dobles:** clave de idempotencia por pago; un evento repetido no vuelve a sumar a la caja ni a enviar el recibo.
+- **Caducidad:** si la sesión caduca, el webhook libera la reserva y se puede volver a pagar.
+- El endpoint `…/functions/v1/stripe-webhook` escucha `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`.
+
+![Página de pago de Stripe Checkout en modo prueba](capturas/stripe-checkout.jpg)
+
+![Endpoint del webhook en Stripe con sus cuatro eventos](capturas/stripe-webhook.jpg)
+
+![Pagos de prueba completados en Stripe](capturas/stripe-pagos.jpg)
+
+![Edge Functions desplegadas en Supabase](capturas/supabase-funciones.jpg)
+
+---
+
+## 12. Correos con Resend
+
+| Correo | Lo envía | Cuándo |
+|---|---|---|
+| Invitación | `avisos` | El responsable invita a alguien |
+| Cuota nueva | `avisos` | Se crea una cuota (no se avisa a quien la crea) |
+| Recordatorio | `recordatorios` (pg_cron, cada 15 min de 08:00 a 22:45 UTC) | Una cuota vencida sigue sin pagar |
+| Recibo | `stripe-webhook` | Stripe confirma un pago |
+
+- La base de datos decide a quién va cada correo y qué dice; la app solo pide «avisa de esta invitación».
+- Todos usan la misma plantilla y salen de `recibos@avisos.lmpablos.com`, un dominio verificado con SPF, DKIM y DMARC.
+- Cada envío lleva una `Idempotency-Key`: un reintento no duplica el correo. Si Resend falla, el envío queda pendiente y el cron lo reintenta; la app avisa al responsable si una invitación no se pudo entregar.
+
+![Registro de envíos en Resend](capturas/resend-correos.jpg)
+
+![Recibo de pago con la plantilla de Squadra](capturas/correo-recibo.jpg)
+
+![Trabajo de pg_cron de los recordatorios](capturas/supabase-cron.jpg)
+
+En las capturas de Stripe, Resend y Google se han ocultado los correos personales y los secretos.
+
+---
+
+## 13. Configuración y claves
+
+Las claves se reparten en dos archivos `.env`, los dos **fuera de Git**, cada uno con su plantilla `.env.example` en el repositorio:
+
+| Archivo | Qué guarda | Cómo se usa |
+|---|---|---|
+| `configuracion/.env` | URL y clave **publicable** de Supabase | `--dart-define-from-file=configuracion/.env` al compilar |
+| `supabase/functions/.env` | `STRIPE_SECRET_KEY`, `STRIPE_WEBHOOK_SECRET`, `RESEND_API_KEY`, `RESEND_FROM` | `supabase secrets set --env-file supabase/functions/.env` |
+| `configuracion/cuentas_prueba.json` | Contraseña de las cuentas de prueba | Pruebas contra Supabase |
+| `android/key.properties` y `*.jks` | Firma de publicación de Android | `flutter build apk --release` |
+
+Las claves secretas nunca llegan a la app. El secreto del cron vive en Vault, dentro de la base de datos. Supabase no permite volver a leer un secreto, solo su huella SHA-256: comparándola con la del `.env` local se comprueba que coinciden sin tocar producción.
+
+![Secretos de las Edge Functions: solo nombre y huella](capturas/supabase-secretos.jpg)
+
+---
+
+## 14. Despliegue
+
+| Pieza | Dónde | Cómo |
+|---|---|---|
+| Base de datos, Auth, Storage, Realtime | Supabase alojado | `supabase db push` aplica las migraciones pendientes |
+| Edge Functions | Supabase | `supabase functions deploy <nombre> --no-verify-jwt` (cada función comprueba su propia autorización) |
+| Web | Cloudflare Pages, dominio `squadra.lmpablos.com` | `flutter build web --dart-define-from-file=configuracion/.env` y subida de `build/web` |
+| Android | APK firmado | `flutter build apk --release`, con el identificador `com.lmpablos.squadra` y la firma de `key.properties` |
+
+Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la conciliación de recordatorios o recibos dudosos, están en el [README](../README.md).
+
+---
+
+## 15. Pruebas y calidad
+
+| Tipo | Qué cubre | Cómo se lanza |
+|---|---|---|
+| Análisis estático | Sin avisos | `flutter analyze` |
+| Widget y unidad (114) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Correo y pagos (5) | Checkout, webhook, eventos repetidos y recibos con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
+| SQL (5 archivos) | Cuotas, recibos, rectificaciones, convocatoria y la demo; terminan en `rollback` | `test/supabase/*.sql` |
+| Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
+| Interfaz en Chrome (2) | Agenda en dos sesiones a la vez y foto de perfil | `flutter drive` con ChromeDriver |
+
+Todo se puede ejecutar de una vez contra un Supabase local en Docker:
+
+```powershell
+./scripts/demo-local.ps1 -Probar                          # datos de demo, SQL y recorridos reales
+./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
+```
+
+El script crea un Supabase independiente, aplica las 36 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+
+---
+
+## 16. Guion de demostración
+
+Con dos sesiones abiertas a la vez (dos perfiles de navegador):
+
+1. Lucía crea una temporada e invita a Ana como capitana; Ana acepta el código en la segunda sesión y ve la animación de «¡Nuevo fichaje!».
+2. Un jugador deja abierta la Agenda; la capitana crea un entrenamiento y cambia el pabellón. El jugador ve el cambio sin recargar.
+3. Se registra un gasto de 10,00 € entre tres personas (3,34 / 3,33 / 3,33) y se consultan los saldos, que cuadran a cero.
+4. El responsable crea una cuota; un jugador la paga en Stripe con una tarjeta de prueba, el pago entra en la caja y llega el recibo.
+5. Un miembro abre un documento; Nora, ajena a la temporada, no la ve ni puede descargar sus archivos.
+6. Se archiva la temporada: la agenda y el balance siguen consultables, pero ya no se pueden modificar.
+
+---
+
+## 17. Decisiones de diseño y limitaciones
+
+**Decisiones:**
+
+- **Todo al equipo.** En lugar de pagos cruzados entre compañeros, el dinero pasa siempre por la caja; así cada uno hace un solo pago y Stripe tiene un único destinatario.
+- **El servidor manda.** Permisos, importes, estados y reparto se deciden en PostgreSQL; la app muestra solo lo que el cargo permite, pero no es la barrera.
+- **Céntimos enteros** en toda la cadena, de la base de datos a Stripe.
+- **Rectificar en vez de editar** el dinero, para conservar el historial.
+- **Estética propia**, la carpeta del entrenador, cartas de jugador y mosaicos de colores por sección, con tipografías Anton, Barlow, Teko y Kalam.
+
+**Limitaciones conocidas:**
+
+- Stripe en **modo prueba**: no se cobra dinero real.
+- En web, la barra de progreso de una subida salta al final, porque el navegador envía el archivo de una vez; en Android avanza por trozos.
+- Una subida que se abandona a medias deja una reserva invisible que no se limpia sola.
+- El APK firmado no se ha probado todavía en un dispositivo físico.

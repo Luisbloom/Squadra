@@ -82,7 +82,7 @@ Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recib
 
 ## Datos, permisos y sincronización
 
-Cómo se montaron Supabase, el inicio de sesión con Google, Stripe y Resend, con capturas: [documentacion/INTEGRACIONES.md](documentacion/INTEGRACIONES.md).
+Documentación completa de la app, con capturas (pantallas, permisos, modelo de datos, Supabase, Google, Stripe y Resend): [documentacion/DOCUMENTACION.md](documentacion/DOCUMENTACION.md). Cómo se ha usado la IA en el proyecto: [documentacion/BITACORA_IA.md](documentacion/BITACORA_IA.md).
 
 Una temporada tiene miembros, actividades, gastos, cuotas y documentos. La membresía vincula cada perfil con un cargo. El responsable administra el equipo, el entrenador y el capitán editan contenido y el jugador consulta y responde a sus propias convocatorias de asistencia. Archivar conserva las lecturas y bloquea las escrituras.
 
