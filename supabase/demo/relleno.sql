@@ -43,9 +43,7 @@ select 'd0000000-0000-4000-8000-000000000001'::uuid, u.id, r.cargo, r.posicion, 
 from relleno r join auth.users u on u.email = r.correo
 on conflict do nothing;
 
--- Orden de alta, que decide quién sale de titular: Lucía, Ana y Marcos primero,
--- Dani y Sergio completan el quinteto con Javi en el banquillo técnico, y el resto
--- son suplentes (8 de 9: queda un hueco libre).
+-- Orden de incorporación de los integrantes a la temporada.
 update public.miembros m set incorporado_el = case
         when u.email in ('lucia@squadra.test', 'ana@squadra.test', 'marcos@squadra.test')
             then '2026-09-01 18:00+02'::timestamptz
@@ -56,5 +54,20 @@ from auth.users u
 where u.id = m.usuario_id and m.temporada_id = 'd0000000-0000-4000-8000-000000000001'
     and (u.email in (select correo from relleno)
          or u.email in ('lucia@squadra.test', 'ana@squadra.test', 'marcos@squadra.test'));
+
+-- Primer partido con lista parcial. El segundo queda abierto, sin respuestas.
+insert into public.asistencias (temporada_id, actividad_id, usuario_id, asiste, convocado, puesto)
+select a.temporada_id, a.id, m.usuario_id, r.asiste, r.convocado, r.puesto
+from (values
+    ('ana@squadra.test', true, true, 'pivot'), ('marcos@squadra.test', true, true, null),
+    ('dani@squadra.test', true, true, 'cierre'), ('ruben@squadra.test', false, false, null),
+    ('pablo@squadra.test', true, true, 'portero'), ('sergio@squadra.test', true, false, null)
+) r(correo,asiste,convocado,puesto)
+join auth.users u on u.email=r.correo
+join public.miembros m on m.usuario_id=u.id
+join public.actividades a on a.temporada_id=m.temporada_id
+where a.temporada_id='d0000000-0000-4000-8000-000000000001'
+  and a.titulo='Partido contra AD Los Rosales' and a.fecha=date '2026-11-28'
+on conflict (actividad_id,usuario_id) do nothing;
 
 commit;

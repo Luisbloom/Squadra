@@ -1,0 +1,16 @@
+project_id = "squadra"
+
+[auth]
+site_url = "https://squadra.lmpablos.com/"
+additional_redirect_urls = ["http://localhost:8080/", "http://localhost:5301/", "squadra://auth/callback", "http://192.168.1.133:5302/", "https://squadra-club.pages.dev/", "https://squadra.lmpablos.com/"]
+
+[auth.email]
+enable_confirmations = true
+
+[auth.email.template.confirmation]
+subject = "Confirma tu cuenta de Squadra"
+content_path = "./supabase/templates/confirmacion.html"
+
+[auth.email.template.recovery]
+subject = "Restablece tu contraseña de Squadra"
+content_path = "./supabase/templates/recuperacion.html"

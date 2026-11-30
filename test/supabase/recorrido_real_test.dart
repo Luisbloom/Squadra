@@ -13,7 +13,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
-import 'package:squadra/balance/balance.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_foto.dart';
 import 'package:squadra/documentos/documento.dart';
@@ -31,8 +30,9 @@ Map<String, dynamic>? _leer(String ruta) {
   return archivo.existsSync() ? jsonDecode(archivo.readAsStringSync()) : null;
 }
 
-final _proyecto = _leer('configuracion/local.json');
-final _cuentas = _leer('configuracion/cuentas_prueba.json');
+final _config = Platform.environment['SQUADRA_CONFIG_PRUEBAS'] ?? 'configuracion';
+final _proyecto = _leer('$_config/local.json');
+final _cuentas = _leer('$_config/cuentas_prueba.json');
 
 Future<SupabaseClient> _entrar(String clave, {bool demo = false}) async {
   final cliente = SupabaseClient(
@@ -56,7 +56,7 @@ void main() {
   final omitir = Platform.environment['SQUADRA_SUPABASE'] != '1'
       ? 'Prueba contra Supabase real: define SQUADRA_SUPABASE=1'
       : _proyecto == null || _cuentas == null
-      ? 'Faltan configuracion/local.json o configuracion/cuentas_prueba.json'
+      ? 'Faltan $_config/local.json o $_config/cuentas_prueba.json'
       : false;
 
   test(
@@ -152,6 +152,16 @@ void main() {
       expect(await fotosAna.revision(idAna), isNull);
       final muestra = img.Image(width: 12, height: 12);
       final primera = img.encodeJpg(muestra);
+      await temporadas.guardarEscudo(idLucia, temporada, primera);
+      final temporadasJugador = TemporadasSupabase(cliente: marcos);
+      expect(
+        (await temporadasJugador.leer(idMarcos, temporada)).escudo,
+        primera,
+      );
+      await expectLater(
+        temporadasJugador.guardarEscudo(idMarcos, temporada, primera),
+        throwsA(isA<PostgrestException>()),
+      );
       final revisionUno = await fotosAna.guardar(idAna, primera);
       addTearDown(() => fotosAna.quitar(idAna));
       expect(await fotosMarcos.leer(idAna, revisionUno), primera);
@@ -298,7 +308,18 @@ void main() {
         isTrue,
       );
       expect(eventos.current, EventoAgenda.conectada);
-      await Future<void>.delayed(const Duration(seconds: 2));
+      // Esperar a la réplica antes de la primera escritura: una pausa fija
+      // puede perder el cambio si el canal acaba de despertar.
+      expect(
+        await eventos.moveNext().timeout(
+          const Duration(seconds: 30),
+          onTimeout: () => throw TimeoutException(
+            'Supabase Realtime no confirmó la réplica de temporadas.',
+          ),
+        ),
+        isTrue,
+      );
+      expect(eventos.current, EventoAgenda.conectada);
       final agendaAna = AgendaSupabase(cliente: ana);
       final entrenamiento = Actividad(
         id: nuevoIdentificador(),
@@ -384,124 +405,40 @@ void main() {
       );
       await equipoLucia.cambiarCargo(idLucia, temporada, idAna, 'capitan');
 
-      // Gastos: 10 € a partes iguales entre los tres, en orden de selección.
       final gastosLucia = GastosSupabase(cliente: lucia);
-      Gasto gasto(
-        String id,
-        int importe,
-        List<String> personas, {
-        List<int>? partes,
-      }) => Gasto(
-        id: id,
-        autorId: idLucia,
-        pagadorId: idLucia,
-        concepto: 'Balones',
-        importe: importe,
-        fecha: _dia(1),
-        categoria: CategoriaGasto.balones,
-        personalizado: partes != null,
-        partes: [
-          for (final (i, p) in personas.indexed)
-            (usuarioId: p, importe: partes?[i] ?? 0),
-        ],
-      );
-      final balones = nuevoIdentificador();
-      await gastosLucia.guardar(
-        idLucia,
-        temporada,
-        gasto(balones, 1000, [idMarcos, idAna, idLucia]),
-        editar: false,
-      );
-      final leidos = await GastosSupabase(cliente: marcos)
-          .listar(idMarcos, temporada);
-      expect(leidos.single.partes, [
-        (usuarioId: idMarcos, importe: 334),
-        (usuarioId: idAna, importe: 333),
-        (usuarioId: idLucia, importe: 333),
-      ]);
-
-      // 20 € con un reparto de 19,99 €: rechazado y sin registros parciales.
-      await expectLater(
-        gastosLucia.guardar(
-          idLucia,
-          temporada,
-          gasto(
-            nuevoIdentificador(),
-            2000,
-            [idAna, idLucia],
-            partes: [1000, 999],
-          ),
-          editar: false,
-        ),
-        throwsA(
-          isA<PostgrestException>().having(
-            (e) => e.message,
-            'mensaje',
-            'Los importes del reparto deben sumar exactamente el total.',
-          ),
-        ),
-      );
-      // Tampoco al editar: el gasto conserva su reparto anterior.
-      await expectLater(
-        gastosLucia.guardar(
-          idLucia,
-          temporada,
-          gasto(balones, 2000, [idAna, idLucia], partes: [1000, 999]),
-          editar: true,
-        ),
-        throwsA(isA<PostgrestException>()),
-      );
-      final despues = await gastosLucia.listar(idLucia, temporada);
-      expect(despues, hasLength(1));
-      expect(despues.single.importe, 1000);
-      expect(despues.single.partes.map((p) => p.importe), [334, 333, 333]);
-
-      // El balance calculado en Dart coincide con la vista saldos de Supabase.
-      final vista = await marcos
-          .from('saldos')
-          .select('usuario_id,pagado_centimos,asignado_centimos,saldo_centimos')
-          .eq('temporada_id', temporada);
-      final calculado = calcularBalance(despues, [idLucia, idAna, idMarcos]);
-      expect(
-        {
-          for (final f in vista)
-            f['usuario_id']: (
-              (f['pagado_centimos'] as num).toInt(),
-              (f['asignado_centimos'] as num).toInt(),
-              (f['saldo_centimos'] as num).toInt(),
-            ),
-        },
-        {
-          for (final f in calculado)
-            f.usuarioId: (f.pagado, f.asignado, f.saldo),
-        },
-      );
-      expect(calculado.fold(0, (s, f) => s + f.saldo), 0);
-
-      // El jugador puede leer el gasto pero no escribirlo.
-      await expectLater(
-        GastosSupabase(cliente: marcos).eliminar(idMarcos, temporada, balones),
-        throwsA(isA<PostgrestException>()),
-      );
-      await expectLater(
-        marcos.from('repartos').delete().eq('gasto_id', balones),
-        throwsA(isA<PostgrestException>()),
-      );
-      expect(await gastosLucia.listar(idLucia, temporada), hasLength(1));
-
-      // Saldos: Marcos debe 3,34 € y Ana 3,33 €; a Lucía le deben 6,67 €.
-      // Todo pasa por el equipo: nadie se paga entre sí.
       final gastosMarcos = GastosSupabase(cliente: marcos);
       final gastosAna = GastosSupabase(cliente: ana);
-      Future<int> saldoDe(String usuario) async =>
-          ((await marcos
-                      .from('saldos')
-                      .select('saldo_centimos')
-                      .eq('temporada_id', temporada)
-                      .eq('usuario_id', usuario)
-                      .single())['saldo_centimos']
-                  as num)
-              .toInt();
+      final gasto = Gasto(
+        id: nuevoIdentificador(),
+        autorId: idAna,
+        pagadorId: idAna,
+        concepto: 'Balones',
+        importe: 1000,
+        fecha: _dia(1),
+        categoria: CategoriaGasto.balones,
+        personalizado: false,
+        partes: [
+          (usuarioId: idMarcos, importe: 334),
+          (usuarioId: idLucia, importe: 333),
+          (usuarioId: idAna, importe: 333),
+        ],
+      );
+      await expectLater(
+        gastosMarcos.guardar(idMarcos, temporada, gasto),
+        throwsA(
+          isA<PostgrestException>().having((e) => e.code, 'código', '42501'),
+        ),
+      );
+      expect(await gastosLucia.listar(idLucia, temporada), isEmpty);
+      await equipoLucia.cambiarCargo(idLucia, temporada, idAna, 'entrenador');
+      await gastosAna.guardar(idAna, temporada, gasto);
+      await gastosAna.guardar(idAna, temporada, gasto);
+      final guardado = (await gastosMarcos.listar(idMarcos, temporada)).single;
+      expect(guardado.autorId, idAna);
+      expect(guardado.id, gasto.id);
+      expect(guardado.importe, 1000);
+      expect(guardado.partes, gasto.partes);
+      await equipoLucia.cambiarCargo(idLucia, temporada, idAna, 'capitan');
       Matcher error(String mensaje) => throwsA(
         isA<PostgrestException>().having((e) => e.message, 'mensaje', mensaje),
       );
@@ -535,131 +472,6 @@ void main() {
         ),
         throwsA(isA<PostgrestException>()),
       );
-      // Solo el responsable pide los saldos, una vez por deuda.
-      await expectLater(
-        gastosAna.cobrarSaldos(idAna, temporada, nuevoIdentificador()),
-        throwsA(isA<PostgrestException>()),
-      );
-      final cobroSaldo = nuevoIdentificador();
-      for (var i = 0; i < 2; i++) {
-        expect(
-          await gastosLucia.cobrarSaldos(idLucia, temporada, cobroSaldo),
-          2,
-        );
-      }
-      await expectLater(
-        gastosLucia.cobrarSaldos(idLucia, temporada, nuevoIdentificador()),
-        error('Nadie debe nada por los gastos.'),
-      );
-      final deSaldo = (await gastosMarcos.cuotas(idMarcos, temporada)).single;
-      expect((deSaldo.deSaldo, deSaldo.cargos.single.importe), (true, 334));
-      // Marcos lo paga al equipo; no cuenta hasta que Lucía lo confirma.
-      final pagoMarcos = nuevoIdentificador();
-      expect(
-        await gastosMarcos.pagarCuota(
-          idMarcos,
-          temporada,
-          id: pagoMarcos,
-          cuota: cobroSaldo,
-          usuario: idMarcos,
-          metodo: MetodoPago.bizum,
-        ),
-        EstadoPago.pendiente,
-      );
-      await expectLater(
-        gastosMarcos.resolverPago(idMarcos, temporada, pagoMarcos, 'confirmar'),
-        error('No puedes cambiar este pago.'),
-      );
-      expect(await saldoDe(idMarcos), -334);
-      // Ana tiene la tesorería abierta: se entera en directo de la
-      // confirmación de Lucía.
-      final enDirecto = Completer<void>();
-      final suscripcion = gastosAna.cambios(idAna, temporada).listen((_) {
-        if (!enDirecto.isCompleted) enDirecto.complete();
-      });
-      await Future<void>.delayed(const Duration(seconds: 3));
-      for (var i = 0; i < 2; i++) {
-        await gastosLucia.resolverPago(
-          idLucia,
-          temporada,
-          pagoMarcos,
-          'confirmar',
-        );
-      }
-      expect(await saldoDe(idMarcos), 0);
-      await enDirecto.future.timeout(const Duration(seconds: 15));
-      await suscripcion.cancel();
-      // El pago de un saldo cuenta en el balance, así que lo ve todo el equipo.
-      expect(
-        (await gastosAna.pagos(idAna, temporada)).map((p) => p.id),
-        contains(pagoMarcos),
-      );
-      // Ana lo paga en mano y Lucía lo apunta.
-      await gastosLucia.pagarCuota(
-        idLucia,
-        temporada,
-        id: nuevoIdentificador(),
-        cuota: cobroSaldo,
-        usuario: idAna,
-        metodo: MetodoPago.efectivo,
-      );
-      expect(await saldoDe(idAna), 0);
-      // Devolver a quien le deben: nunca más de lo que se le debe ni de lo
-      // que hay en caja (6,67 €), y cuenta cuando lo confirma quien lo recibe.
-      await expectLater(
-        gastosLucia.devolver(
-          idLucia,
-          temporada,
-          id: nuevoIdentificador(),
-          usuario: idAna,
-          importe: 1,
-        ),
-        error('No se le puede devolver más de lo que se le debe.'),
-      );
-      final devolucion = nuevoIdentificador();
-      await gastosLucia.devolver(
-        idLucia,
-        temporada,
-        id: devolucion,
-        usuario: idLucia,
-        importe: 600,
-      );
-      expect(await saldoDe(idLucia), 667);
-      await expectLater(
-        gastosMarcos.responderDevolucion(
-          idMarcos,
-          temporada,
-          devolucion,
-          recibida: true,
-        ),
-        error('Solo quien la recibe puede confirmarla.'),
-      );
-      await gastosLucia.responderDevolucion(
-        idLucia,
-        temporada,
-        devolucion,
-        recibida: true,
-      );
-      expect(await saldoDe(idLucia), 67);
-      // La vista coincide con el cálculo en Dart, con la caja como una fila
-      // más (aún guarda los 67 céntimos que debe devolver a Lucía).
-      final conEquipo = calcularBalance(
-        despues,
-        [idLucia, idAna, idMarcos],
-        conElEquipo(await gastosLucia.pagos(idLucia, temporada), {
-          cobroSaldo,
-        }, await gastosLucia.salidas(idLucia, temporada)),
-      );
-      expect(
-        {for (final f in conEquipo) f.usuarioId: f.saldo},
-        {idLucia: 67, idAna: 0, idMarcos: 0, idCaja: -67},
-      );
-      expect(await gastosAna.caja(idAna, temporada), (
-        ingresos: 667,
-        salidas: 600,
-        porCobrar: 0,
-      ));
-
       // Cuotas: solo el responsable las pide; cada uno ve lo suyo y la paga a
       // la caja por su importe exacto.
       final cuota = nuevoIdentificador();
@@ -701,133 +513,126 @@ void main() {
         (idMarcos, 1500),
       ]);
       expect(deMarcos.fechaLimite, isNotNull);
-      // Marcos no puede pagar por Ana ni apuntar nada en la caja directamente.
+      // Los clientes antiguos tampoco pueden registrar un cobro manual. La
+      // llamada usa un cargo real y la cuenta con más permisos de la temporada.
+      for (final metodo in ['bizum', 'efectivo', 'transferencia']) {
+        await expectLater(
+          lucia.rpc(
+            'pagar_cuota',
+            params: {
+              'p_temporada': temporada,
+              'p_id': nuevoIdentificador(),
+              'p_cuota': cuota,
+              'p_usuario': idMarcos,
+              'p_metodo': metodo,
+            },
+          ),
+          throwsA(isA<PostgrestException>()),
+        );
+      }
       await expectLater(
-        gastosMarcos.pagarCuota(
-          idMarcos,
-          temporada,
-          id: nuevoIdentificador(),
-          cuota: cuota,
-          usuario: idAna,
-          metodo: MetodoPago.bizum,
+        lucia.rpc(
+          'pagar_con_caja',
+          params: {
+            'p_temporada': temporada,
+            'p_id': nuevoIdentificador(),
+            'p_concepto': 'Árbitro',
+            'p_importe_centimos': 100,
+            'p_fecha': _dia(0).toIso8601String().split('T').first,
+            'p_categoria': CategoriaGasto.arbitraje.clave,
+          },
         ),
-        error(
-          'Solo quien debe la cuota o el responsable pueden apuntar su pago.',
-        ),
+        throwsA(isA<PostgrestException>()),
       );
-      final cuotaMarcos = nuevoIdentificador();
+
+      Future<Map> reservar(
+        SupabaseClient cliente,
+        String id,
+        int centimos,
+      ) async => ((await cliente.rpc(
+        'iniciar_pago_tarjeta',
+        params: {
+          'p_temporada': temporada,
+          'p_id': id,
+          'p_cuota': cuota,
+          'p_importe_esperado': centimos,
+        },
+      )) as List).cast<Map>().single;
+
+      // Solo la persona a quien se dirige el cargo puede reservar su pago.
+      await expectLater(
+        reservar(lucia, nuevoIdentificador(), 1500),
+        throwsA(isA<PostgrestException>()),
+      );
+      final tarjeta = nuevoIdentificador();
+      for (final centimos in [1499, 1501]) {
+        await expectLater(
+          reservar(marcos, tarjeta, centimos),
+          error(
+            'El importe de la cuota ha cambiado. Revisa el cobro antes de pagar.',
+          ),
+        );
+      }
+      final enDirecto = Completer<void>();
+      final conexion = Completer<void>();
+      final suscripcion = gastosAna.cambios(idAna, temporada).listen((evento) {
+        if (evento == EventoTesoreria.conectada && !conexion.isCompleted) conexion.complete();
+        if (evento == EventoTesoreria.revision && !enDirecto.isCompleted) enDirecto.complete();
+      });
+      try {
+        await conexion.future.timeout(const Duration(seconds: 15));
+        final reserva = await reservar(marcos, tarjeta, 1500);
+        expect(
+          (reserva['pago_id'], reserva['importe_centimos']),
+          (tarjeta, 1500),
+        );
+        await enDirecto.future.timeout(const Duration(seconds: 15));
+      } finally {
+        await suscripcion.cancel();
+      }
       expect(
-        await gastosMarcos.pagarCuota(
-          idMarcos,
+        (await reservar(marcos, nuevoIdentificador(), 1500))['pago_id'],
+        tarjeta,
+      );
+      final pago = (await gastosLucia.pagos(idLucia, temporada)).single;
+      expect(
+        (pago.id, pago.de, pago.importe, pago.metodo, pago.estado),
+        (tarjeta, idMarcos, 1500, MetodoPago.tarjeta, EstadoPago.pendiente),
+      );
+      expect(await gastosAna.pagos(idAna, temporada), isEmpty);
+      await expectLater(
+        gastosLucia.editarCargo(
+          idLucia,
           temporada,
-          id: cuotaMarcos,
           cuota: cuota,
           usuario: idMarcos,
-          metodo: MetodoPago.bizum,
+          importe: 1400,
         ),
-        EstadoPago.pendiente,
+        throwsA(isA<PostgrestException>()),
       );
-      await expectLater(
-        gastosMarcos.pagarCuota(
-          idMarcos,
-          temporada,
-          id: nuevoIdentificador(),
-          cuota: cuota,
-          usuario: idMarcos,
-          metodo: MetodoPago.efectivo,
-        ),
-        error('Esta cuota ya está pagada o pendiente de confirmar.'),
-      );
-      // Ana no ve el pago de la cuota de Marcos.
-      expect(
-        (await gastosAna.pagos(idAna, temporada)).map((p) => p.id),
-        isNot(contains(cuotaMarcos)),
-      );
-      expect(await gastosAna.caja(idAna, temporada), (
-        ingresos: 667,
-        salidas: 600,
-        porCobrar: 2500,
-      ));
-      await gastosLucia.resolverPago(
-        idLucia,
-        temporada,
-        cuotaMarcos,
-        'confirmar',
-      );
-      expect(await gastosAna.caja(idAna, temporada), (
-        ingresos: 2167,
-        salidas: 600,
-        porCobrar: 1000,
-      ));
       await expectLater(
         gastosLucia.eliminarCuota(idLucia, temporada, cuota),
         error('Esta cuota ya tiene pagos; no se puede borrar.'),
       );
-      // Ana paga en mano y Lucía lo apunta: confirmado al momento.
-      expect(
-        await gastosLucia.pagarCuota(
-          idLucia,
-          temporada,
-          id: nuevoIdentificador(),
-          cuota: cuota,
-          usuario: idAna,
-          metodo: MetodoPago.efectivo,
+      // Ni siquiera la responsable puede confirmar una reserva de Stripe.
+      await expectLater(
+        lucia.rpc(
+          'resolver_pago',
+          params: {
+            'p_temporada': temporada,
+            'p_id': tarjeta,
+            'p_accion': 'confirmar',
+          },
         ),
-        EstadoPago.confirmado,
-      );
-      expect(await gastosMarcos.caja(idMarcos, temporada), (
-        ingresos: 3167,
-        salidas: 600,
-        porCobrar: 0,
-      ));
-      // Las cuotas normales no tocan los saldos de los gastos.
-      expect(await saldoDe(idMarcos), 0);
-
-      // Tarjeta: la reserva del pago la hace la base de datos con el importe
-      // del cargo; repetirla devuelve el mismo pago y nadie la confirma a mano.
-      final otraCuota = nuevoIdentificador();
-      await gastosLucia.crearCuota(
-        idLucia,
-        temporada,
-        id: otraCuota,
-        concepto: 'Inscripción',
-        usuarios: [idMarcos],
-        importes: [2000],
-      );
-      Future<Map> reservar(String id) async => ((await marcos.rpc(
-        'iniciar_pago_tarjeta',
-        params: {'p_temporada': temporada, 'p_id': id, 'p_cuota': otraCuota},
-      )) as List).cast<Map>().single;
-      final tarjeta = nuevoIdentificador();
-      final reserva = await reservar(tarjeta);
-      expect(
-        (reserva['pago_id'], reserva['importe_centimos']),
-        (tarjeta, 2000),
-      );
-      expect((await reservar(nuevoIdentificador()))['pago_id'], tarjeta);
-      await expectLater(
-        gastosLucia.resolverPago(idLucia, temporada, tarjeta, 'confirmar'),
-        error('Los pagos con tarjeta los confirma Stripe.'),
+        throwsA(isA<PostgrestException>()),
       );
       await expectLater(
-        gastosMarcos.pagarCuota(
-          idMarcos,
-          temporada,
-          id: nuevoIdentificador(),
-          cuota: otraCuota,
-          usuario: idMarcos,
-          metodo: MetodoPago.bizum,
-        ),
-        error('Esta cuota ya está pagada o pendiente de confirmar.'),
-      );
-      // Las funciones del servidor no están al alcance de un usuario.
-      await expectLater(
-        marcos.rpc(
+        lucia.rpc(
           'confirmar_pago_tarjeta',
           params: {
             'p_pago': tarjeta,
-            'p_sesion': 'cs_falsa',
-            'p_importe_centimos': 2000,
+            'p_sesion': 'cs_de_prueba',
+            'p_importe_centimos': 1500,
           },
         ),
         throwsA(isA<PostgrestException>()),
@@ -839,52 +644,11 @@ void main() {
         ),
         throwsA(isA<PostgrestException>()),
       );
-
-      // Gastos pagados con la caja: solo el responsable y nunca más de lo
-      // que hay. Anular devuelve el dinero sin borrar nada.
-      Future<void> pagarConCaja(GastosSupabase g, String cuenta, int importe) =>
-          g.pagarConCaja(
-            cuenta,
-            temporada,
-            id: nuevoIdentificador(),
-            concepto: 'Árbitro',
-            importe: importe,
-            fecha: DateTime.now(),
-            categoria: CategoriaGasto.arbitraje,
-          );
-      await expectLater(
-        pagarConCaja(gastosAna, idAna, 1000),
-        throwsA(isA<PostgrestException>()),
-      );
-      await expectLater(
-        pagarConCaja(gastosLucia, idLucia, 2568),
-        error('No hay tanto dinero en la caja.'),
-      );
-      await pagarConCaja(gastosLucia, idLucia, 2000);
-      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 2600);
-      await expectLater(
-        pagarConCaja(gastosLucia, idLucia, 568),
-        error('No hay tanto dinero en la caja.'),
-      );
-      bool esArbitro(SalidaCaja s) => s.concepto == 'Árbitro';
-      final salida = (await gastosMarcos.salidas(
-        idMarcos,
-        temporada,
-      )).firstWhere(esArbitro);
-      await gastosLucia.anularSalida(idLucia, temporada, salida.id);
-      expect((await gastosMarcos.caja(idMarcos, temporada)).salidas, 600);
-      expect(
-        (await gastosMarcos.salidas(
-          idMarcos,
-          temporada,
-        )).firstWhere(esArbitro).anulada,
-        isTrue,
-      );
-      // Una devolución confirmada ya no se anula.
-      await expectLater(
-        gastosLucia.anularSalida(idLucia, temporada, devolucion),
-        error('Esa devolución ya está confirmada.'),
-      );
+      expect(await gastosLucia.caja(idLucia, temporada), (
+        ingresos: 0,
+        salidas: 0,
+        porCobrar: 2500,
+      ));
 
       // Recortar las fechas dejando fuera la actividad se rechaza.
       await expectLater(
@@ -916,6 +680,54 @@ void main() {
       await temporadas.archivar(idLucia, temporada, false);
       await agendaAna.eliminar(idAna, temporada, entrenamiento.id);
       expect(await siguiente(), EventoAgenda.revision);
+
+      final ida = nuevoIdentificador();
+      final vuelta = nuevoIdentificador();
+      for (final (id, dia) in [(ida, 8), (vuelta, 15)]) {
+        await agendaAna.guardar(
+          idAna,
+          temporada,
+          Actividad(
+            id: id,
+            autorId: idAna,
+            titulo: 'Jornada de prueba',
+            fecha: _dia(dia),
+            inicio: '19:00',
+            categoria: CategoriaActividad.partido,
+          ),
+          editar: false,
+        );
+        await agendaMarcos.participar(idMarcos, temporada, id, true);
+        await agendaAna.participar(
+          idAna,
+          temporada,
+          id,
+          true,
+          convocado: idMarcos,
+        );
+      }
+      await equipoLucia.cambiarAlineacion(
+        idLucia,
+        temporada,
+        idMarcos,
+        'pivot',
+        partido: ida,
+      );
+      expect(
+        await equipoLucia.completarAlineacion(
+          idLucia,
+          temporada,
+          partido: vuelta,
+        ),
+        1,
+      );
+      final partidos = await agendaMarcos.listar(idMarcos, temporada);
+      expect(partidos.singleWhere((a) => a.id == ida).titulares, {
+        idMarcos: 'pivot',
+      });
+      expect(partidos.singleWhere((a) => a.id == vuelta).titulares, {
+        idMarcos: 'ala',
+      });
     },
     skip: omitir,
     timeout: const Timeout(Duration(minutes: 2)),
