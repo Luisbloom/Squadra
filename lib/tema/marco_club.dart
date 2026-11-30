@@ -13,51 +13,17 @@ Duration duracionClub(BuildContext context) =>
 /// A partir de este ancho la app se organiza como en un portátil.
 const anchoAmplio = 900.0;
 
-/// Marca de Squadra: el pentágono central de un balón dentro de su contorno.
 class MarcaSquadra extends StatelessWidget {
-  const MarcaSquadra({
-    super.key,
-    this.tamano = 30,
-    this.color = TemaSquadra.acento,
-  });
+  const MarcaSquadra({super.key, this.tamano = 36});
   final double tamano;
-  final Color color;
 
   @override
-  Widget build(BuildContext context) => ExcludeSemantics(
-    child: CustomPaint(size: Size.square(tamano), painter: _PintorMarca(color)),
+  Widget build(BuildContext context) => Image.asset(
+    'recursos/imagenes/marca-squadra.png',
+    width: tamano,
+    height: tamano,
+    semanticLabel: 'Squadra',
   );
-}
-
-class _PintorMarca extends CustomPainter {
-  const _PintorMarca(this.color);
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final escala = size.width / 28;
-    final centro = Offset(size.width / 2, size.height / 2);
-    canvas.drawCircle(
-      centro,
-      12.5 * escala,
-      Paint()
-        ..color = color
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = 2.2 * escala,
-    );
-    final pentagono = Path();
-    for (var i = 0; i < 5; i++) {
-      final angulo = -pi / 2 + i * 2 * pi / 5;
-      final punto = centro + Offset(cos(angulo), sin(angulo)) * 5.8 * escala;
-      i == 0
-          ? pentagono.moveTo(punto.dx, punto.dy)
-          : pentagono.lineTo(punto.dx, punto.dy);
-    }
-    canvas.drawPath(pentagono..close(), Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(_PintorMarca anterior) => anterior.color != color;
 }
 
 /// Barra superior común: volver si hace falta, la marca, el nombre del club o
@@ -71,13 +37,14 @@ class BarraSquadra extends StatelessWidget {
     this.etiquetaVolver = 'Volver',
     this.accion,
     this.pestanas,
+    this.escudo,
   });
 
   final String nombre;
 
   /// En pantallas anchas, las secciones en la misma barra (estilo FIFA): el
   /// detalle deja su sitio y la barra se oscurece.
-  final Widget? pestanas;
+  final Widget? pestanas, escudo;
 
   /// Texto tenue junto al nombre en pantallas anchas: temporada y cargo.
   final String? detalle;
@@ -119,7 +86,7 @@ class BarraSquadra extends StatelessWidget {
                 onPressed: alVolver,
                 icon: const Icon(Icons.arrow_back),
               ),
-            const MarcaSquadra(color: TemaSquadra.linea),
+            escudo ?? const MarcaSquadra(),
             // Con poco ancho, el escudo basta y las pestañas ganan el sitio.
             if (ancho >= 1280)
               ConstrainedBox(
@@ -153,7 +120,7 @@ class BarraSquadra extends StatelessWidget {
               onPressed: alVolver,
               icon: const Icon(Icons.arrow_back),
             ),
-          const MarcaSquadra(color: TemaSquadra.linea),
+          escudo ?? const MarcaSquadra(),
           // Nombre y detalle ocupan el hueco; la acción queda pegada a la derecha.
           Expanded(
             child: Row(

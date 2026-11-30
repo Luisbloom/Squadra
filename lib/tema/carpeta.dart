@@ -39,7 +39,20 @@ class ColorSeccion extends StatelessWidget {
           color: color,
         ),
         chipTheme: tema.chipTheme.copyWith(
-          selectedColor: color.withValues(alpha: .22),
+          selectedColor: Color.alphaBlend(
+            color.withValues(alpha: .12),
+            TemaSquadra.superficie,
+          ),
+          side: WidgetStateBorderSide.resolveWith(
+            (estados) => BorderSide(
+              color: estados.contains(WidgetState.selected)
+                  ? color
+                  : TemaSquadra.control,
+            ),
+          ),
+          labelStyle: tema.chipTheme.labelStyle?.copyWith(
+            color: TemaSquadra.tinta,
+          ),
         ),
       ),
       child: child,
@@ -223,6 +236,7 @@ class MosaicoPortada extends StatelessWidget {
             child: InkWell(
               onTap: alPulsar,
               child: Stack(
+                fit: StackFit.passthrough,
                 children: [
                   if (foto case final ruta?)
                     Positioned.fill(
@@ -256,60 +270,38 @@ class MosaicoPortada extends StatelessWidget {
                   if (fondo != null) Positioned.fill(child: fondo!),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                    // Cabecera y acción a su tamaño; el contenido ocupa el
-                    // resto. Con letra muy grande todo se recorta dentro.
-                    child: ClipRect(
-                      child: CustomMultiChildLayout(
-                        delegate: _RepartoMosaico(),
+                    child: LayoutBuilder(builder: (context, limites) {
+                      final natural = !limites.hasBoundedHeight;
+                      final cabecera = Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          LayoutId(
-                            id: _Pieza.cabecera,
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  mayusculas ? titulo.toUpperCase() : titulo,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontFamily: TemaSquadra.marcador,
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 32,
-                                    height: 1.05,
-                                    color: tinta,
-                                  ),
-                                ),
-                                if (subtitulo != null)
-                                  Text(
-                                    subtitulo!,
-                                    maxLines: 2,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      color: tinta.withValues(alpha: .85),
-                                    ),
-                                  ),
-                              ],
-                            ),
+                          Text(
+                            mayusculas ? titulo.toUpperCase() : titulo,
+                            maxLines: natural ? null : 1,
+                            overflow: natural ? TextOverflow.visible : TextOverflow.ellipsis,
+                            style: TextStyle(fontFamily: TemaSquadra.marcador,
+                                fontWeight: FontWeight.w600, fontSize: 32, height: 1.05, color: tinta),
                           ),
-                          LayoutId(id: _Pieza.contenido, child: child),
-                          if (accion != null)
-                            LayoutId(
-                              id: _Pieza.accion,
-                              child: Text(
-                                '$accion ›',
-                                maxLines: 1,
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w700,
-                                  fontSize: 14,
-                                  color: tinta,
-                                ),
-                              ),
-                            ),
+                          if (subtitulo != null)
+                            Text(subtitulo!, maxLines: natural ? null : 2,
+                              overflow: natural ? TextOverflow.visible : TextOverflow.ellipsis,
+                              style: TextStyle(fontSize: 14, color: tinta.withValues(alpha: .85))),
                         ],
-                      ),
-                    ),
+                      );
+                      final abrir = accion == null ? null : Text('$accion ›', style: TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 14, color: tinta));
+                      if (natural) {
+                        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween, spacing: 8,
+                          children: [cabecera, child, if (abrir != null) Align(alignment: Alignment.centerRight, child: abrir)]);
+                      }
+                      return ClipRect(child: CustomMultiChildLayout(delegate: _RepartoMosaico(), children: [
+                        LayoutId(id: _Pieza.cabecera, child: cabecera),
+                        LayoutId(id: _Pieza.contenido, child: child),
+                        if (abrir != null) LayoutId(id: _Pieza.accion, child: abrir),
+                      ]));
+                    }),
                   ),
                 ],
               ),

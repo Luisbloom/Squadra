@@ -10,11 +10,14 @@ import 'package:squadra/balance/balance.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/mis_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
+import 'package:squadra/temporadas/portada_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:squadra/temporadas/secciones_temporada.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -53,6 +56,8 @@ class _EquipoLectura implements ServicioEquipo {
 }
 
 class _GastosLectura implements ServicioGastos {
+  @override
+  Stream<EventoTesoreria> cambios(String cuenta, String temporada) => const Stream.empty();
   @override
   Future<List<Cuota>> cuotas(String cuenta, String temporada) async => const [];
 
@@ -108,6 +113,12 @@ class _DocumentosLectura implements ServicioDocumentos {
 }
 
 class _Temporadas implements ServicioTemporadas, ServicioSecciones {
+  @override
+  Future<void> guardarEscudo(
+    String usuarioId,
+    String id,
+    Object imagen,
+  ) async {}
   Temporada? actual;
   bool recorte = false, sinLectura = false;
   int creaciones = 0, archivos = 0;
@@ -268,6 +279,88 @@ void main() {
       'Anton',
     )..addFont(rootBundle.load('recursos/fuentes/Anton-Regular.ttf'))).load();
   });
+  testWidgets(
+    'Inicio usa los titulares del próximo partido y recupera el anterior',
+    (tester) async {
+      final hoy = DateTime.now();
+      Actividad partido(String id, int dias, {bool titular = false}) =>
+          Actividad(
+            id: id,
+            autorId: 'ana',
+            titulo: id,
+            fecha: hoy.add(Duration(days: dias)),
+            inicio: '19:00',
+            categoria: CategoriaActividad.partido,
+            convocados: {'otro'},
+            titulares: titular ? {'otro': 'portero'} : {},
+          );
+      final agenda = AgendaDePrueba([
+        partido('Semifinal', -2),
+        partido('Cuartos', -7, titular: true),
+        partido('Final', 3, titular: true),
+        Actividad(
+          id: 'entreno',
+          autorId: 'ana',
+          titulo: 'Entrenamiento',
+          fecha: hoy.add(const Duration(days: 1)),
+          inicio: '10:00',
+          categoria: CategoriaActividad.entrenamiento,
+        ),
+      ]);
+      addTearDown(agenda.eventos.close);
+      SeccionTemporada? destino;
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: PortadaTemporada(
+                cuenta: 'ana',
+                temporada: Temporada(
+                  id: 'copa',
+                  datos: _datos,
+                  cargo: 'jugador',
+                  archivada: false,
+                ),
+                alIr: (seccion) => destino = seccion,
+                servicioAgenda: agenda,
+                servicioEquipo: _EquipoLectura(),
+                servicioGastos: _GastosLectura(),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Próximo partido · Final'), findsOneWidget);
+      expect(find.byType(HuecoVacio), findsNWidgets(4));
+      expect(find.text('BANQUILLO'), findsNothing);
+      agenda.filas['Final'] = Actividad(
+        id: 'Final',
+        autorId: 'ana',
+        titulo: 'Final',
+        fecha: hoy.add(const Duration(days: 3)),
+        inicio: '19:00',
+        categoria: CategoriaActividad.partido,
+      );
+      agenda.eventos.add(EventoAgenda.revision);
+      await tester.pumpAndSettle();
+      expect(find.text('Último partido · Semifinal'), findsOneWidget);
+      expect(find.byType(HuecoVacio), findsNWidgets(5));
+      expect(find.text('BANQUILLO'), findsOneWidget);
+      agenda.filas.remove('Semifinal');
+      agenda.filas.remove('Cuartos');
+      agenda.eventos.add(EventoAgenda.revision);
+      await tester.pumpAndSettle();
+      expect(find.textContaining(' · 1 integrante'), findsOneWidget);
+      expect(find.byType(HuecoVacio), findsNothing);
+      await tester.tap(find.text('Equipo completo'));
+      expect(destino, SeccionTemporada.miembros);
+      agenda.filas.remove('Final');
+      agenda.eventos.add(EventoAgenda.revision);
+      await tester.pumpAndSettle();
+      expect(find.text('Equipo completo'), findsOneWidget);
+    },
+  );
   testWidgets(
     'crea desde vacío con teclado, valida ambos días y evita dos envíos',
     (tester) async {

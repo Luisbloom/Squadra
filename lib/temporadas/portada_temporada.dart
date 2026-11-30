@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:math';
+import 'dart:typed_data';
 
 import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:squadra/comun/lectura.dart';
@@ -60,6 +62,21 @@ class PortadaTemporada extends StatefulWidget {
 
 class _PortadaTemporadaState extends State<PortadaTemporada> {
   late Future<_Datos> _datos = _leer();
+  StreamSubscription<EventoAgenda>? _cambiosAgenda;
+
+  void _recargar() {
+    if (mounted) {
+      setState(() {
+        _datos = _leer();
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _cambiosAgenda?.cancel();
+    super.dispose();
+  }
 
   Future<_Datos> _leer() async {
     final id = widget.temporada.id;
@@ -70,10 +87,15 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       widget.cuenta,
       id,
     )..ignore();
-    final agenda = await (widget.servicioAgenda ?? AgendaSupabase()).listar(
-      widget.cuenta,
-      id,
-    );
+    final servicioAgenda = widget.servicioAgenda ?? AgendaSupabase();
+    if (!widget.temporada.archivada) {
+      _cambiosAgenda ??= servicioAgenda.vigilar(widget.cuenta, id).listen((
+        evento,
+      ) {
+        if (evento != EventoAgenda.desconectada) _recargar();
+      }, onError: (Object _) => _recargar());
+    }
+    final agenda = await servicioAgenda.listar(widget.cuenta, id);
     return (agenda, await gastos, await miembros, await saldos);
   }
 
@@ -86,26 +108,118 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     ),
     error: (_) => ErrorLecturaTemporada(
       'No se pudo cargar la portada de la temporada.',
-      reintentar: () => setState(() => _datos = _leer()),
+      reintentar: _recargar,
     ),
     datos: (datos) {
       final (agenda, gastos, miembros, saldos) = datos;
+      final ahora = DateTime.now();
+      final cita = proximaActividad(agenda, ahora);
+      final encuentro = partidoParaAlineacion(
+        agenda,
+        ahora,
+        incluirAnterior: true,
+      );
+      final referencia = cita == encuentro
+          ? 'Próximo partido'
+          : 'Último partido';
       return LayoutBuilder(
         builder: (context, limites) {
           final amplio = limites.maxWidth >= 720;
           final partido = SizedBox(
             height: amplio ? 300 : 260,
             child: PartidoDeLaSemana(
-              cita: proximaActividad(agenda, DateTime.now()),
+              cita: cita,
               equipo: widget.temporada.datos.equipo,
+              escudo: widget.temporada.escudo,
               alPulsar: () => widget.alIr(SeccionTemporada.agenda),
             ),
           );
-          final plantilla = _Plantilla(
-            cartas: porOrdenDeAlta(cartasDelEquipo(miembros), miembros),
-            cuenta: widget.cuenta,
-            alPulsar: () => widget.alIr(SeccionTemporada.miembros),
-          );
+          void abrirPlantilla() => widget.alIr(SeccionTemporada.miembros);
+          final plantilla = encuentro == null
+              ? Material(
+                  color: TemaSquadra.pistaNoche,
+                  borderRadius: BorderRadius.circular(8),
+                  clipBehavior: Clip.antiAlias,
+                  child: Stack(
+                    children: [
+                      Positioned.fill(
+                        child: Align(
+                          alignment: Alignment.centerRight,
+                          child: SizedBox(
+                            width: min(limites.maxWidth * .72, 420.0),
+                            height: double.infinity,
+                            child: Image.asset(
+                              'recursos/imagenes/temporada.jpg',
+                              fit: BoxFit.cover,
+                              alignment: const Alignment(.7, -.55),
+                              cacheWidth: 840,
+                              excludeFromSemantics: true,
+                            ),
+                          ),
+                        ),
+                      ),
+                      const Positioned.fill(
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                TemaSquadra.pistaNoche,
+                                Color(0xEF231B39),
+                                Color(0x44231B39),
+                              ],
+                              stops: [0, .45, 1],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Material(
+                        color: Colors.transparent,
+                        child: ListTile(
+                          tileColor: Colors.transparent,
+                          contentPadding: const EdgeInsets.symmetric(
+                            horizontal: 18,
+                            vertical: 14,
+                          ),
+                          leading: EscudoEquipo(
+                            imagen: widget.temporada.escudo,
+                            texto: iniciales(
+                              widget.temporada.datos.equipo.toUpperCase(),
+                            ),
+                            fondo: TemaSquadra.colorPlantilla,
+                            tinta: TemaSquadra.pistaNoche,
+                            tamano: 40,
+                          ),
+                          title: const Text(
+                            'Equipo completo',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontFamily: TemaSquadra.marcador,
+                              fontSize: 24,
+                            ),
+                          ),
+                          subtitle: Text(
+                            '${widget.temporada.datos.equipo} · ${miembros.length} ${miembros.length == 1 ? 'integrante' : 'integrantes'}',
+                            style: const TextStyle(color: Colors.white),
+                          ),
+                          trailing: const Icon(
+                            Icons.chevron_right,
+                            color: Colors.white,
+                          ),
+                          onTap: abrirPlantilla,
+                        ),
+                      ),
+                    ],
+                  ),
+                )
+              : _Plantilla(
+                  cartas: cartasDelPartido(
+                    cartasDelEquipo(miembros, escudo: widget.temporada.escudo),
+                    encuentro,
+                  ),
+                  encuentro: '$referencia · ${encuentro.titulo}',
+                  cuenta: widget.cuenta,
+                  alPulsar: abrirPlantilla,
+                );
           final mercado = _Mercado(
             gastos: gastos,
             alPulsar: () => widget.alIr(SeccionTemporada.gastos),
@@ -129,7 +243,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
               child: const SizedBox.shrink(),
             ),
           );
-          if (amplio) {
+          if (amplio && encuentro != null) {
             const alto = 300.0, hueco = 16.0;
             return Column(
               spacing: hueco,
@@ -171,9 +285,25 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
             spacing: 12,
             children: [
               partido,
-              SizedBox(height: 380, child: plantilla),
-              SizedBox(height: 210, child: mercado),
-              SizedBox(height: 210, child: objetivos),
+              if (encuentro == null)
+                plantilla
+              else
+                SizedBox(height: 380, child: plantilla),
+              if (amplio)
+                SizedBox(
+                  height: 210,
+                  child: Row(
+                    spacing: 12,
+                    children: [
+                      Expanded(child: mercado),
+                      Expanded(child: objetivos),
+                    ],
+                  ),
+                )
+              else ...[
+                SizedBox(height: 210, child: mercado),
+                SizedBox(height: 210, child: objetivos),
+              ],
               documentos,
             ],
           );
@@ -189,6 +319,7 @@ class PartidoDeLaSemana extends StatelessWidget {
     super.key,
     required this.cita,
     required this.equipo,
+    this.escudo,
     required this.alPulsar,
     this.titulo,
     this.subtitulo,
@@ -197,6 +328,7 @@ class PartidoDeLaSemana extends StatelessWidget {
   });
   final Actividad? cita;
   final String equipo;
+  final Uint8List? escudo;
   final VoidCallback? alPulsar;
 
   /// Para usar el bloque como portada de una temporada: su nombre, sus datos
@@ -256,6 +388,7 @@ class PartidoDeLaSemana extends StatelessWidget {
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
         mainAxisAlignment: pie == null
             ? MainAxisAlignment.center
             : MainAxisAlignment.end,
@@ -284,7 +417,8 @@ class PartidoDeLaSemana extends StatelessWidget {
             child: Row(
               spacing: 16,
               children: [
-                const EscudoEquipo(
+                EscudoEquipo(
+                  imagen: escudo,
                   texto: 'SQ',
                   fondo: TemaSquadra.colorAgenda,
                   tinta: TemaSquadra.linea,
@@ -396,32 +530,41 @@ class EscudoEquipo extends StatelessWidget {
     required this.fondo,
     required this.tinta,
     this.tamano = 64,
+    this.imagen,
   });
 
   final String texto;
+  final Uint8List? imagen;
   final Color fondo, tinta;
   final double tamano;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
-    child: ClipPath(
-      clipper: const _Blason(),
-      child: Container(
-        width: tamano,
-        height: tamano * 1.12,
-        color: fondo,
-        alignment: Alignment.center,
-        child: Text(
-          texto,
-          style: TextStyle(
-            fontFamily: TemaSquadra.marcador,
-            fontWeight: FontWeight.w600,
-            fontSize: tamano * .42,
-            color: tinta,
+    child: imagen != null
+        ? Image.memory(
+            imagen!,
+            width: tamano,
+            height: tamano * 1.12,
+            fit: BoxFit.contain,
+          )
+        : ClipPath(
+            clipper: const _Blason(),
+            child: Container(
+              width: tamano,
+              height: tamano * 1.12,
+              color: fondo,
+              alignment: Alignment.center,
+              child: Text(
+                texto,
+                style: TextStyle(
+                  fontFamily: TemaSquadra.marcador,
+                  fontWeight: FontWeight.w600,
+                  fontSize: tamano * .42,
+                  color: tinta,
+                ),
+              ),
+            ),
           ),
-        ),
-      ),
-    ),
   );
 }
 
@@ -445,12 +588,14 @@ class _Blason extends CustomClipper<Path> {
 class _Plantilla extends StatelessWidget {
   const _Plantilla({
     required this.cartas,
+    required this.encuentro,
     required this.cuenta,
     required this.alPulsar,
   });
 
   /// Por orden de alta, como en la sección: así sale la misma alineación.
   final List<(MiembroEquipo, DatosCarta)> cartas;
+  final String encuentro;
   final String cuenta;
   final VoidCallback alPulsar;
 
@@ -464,14 +609,15 @@ class _Plantilla extends StatelessWidget {
     return MosaicoPortada(
       color: TemaSquadra.colorPlantilla,
       titulo: 'Plantilla',
-      subtitulo:
-          '${cartas.length == 1 ? '1 miembro' : '${cartas.length} miembros'}'
-          ' · ${pista.length} de $jugadoresEnPista en pista',
+      subtitulo: encuentro,
       accion: 'Ver plantilla',
       alPulsar: alPulsar,
-      // El quinteto en su sitio sobre un campo a tiza y el banquillo debajo;
-      // el resumen accesible ya lo dan el título y el subtítulo.
-      child: ExcludeSemantics(
+      child: Semantics(
+        label: [
+          'Titulares: ${pista.isEmpty ? 'ninguno' : pista.map((c) => c.$1.nombre).join(', ')}',
+          'Banquillo: ${suplentes.isEmpty ? 'vacío' : suplentes.map((c) => c.$1.nombre).join(', ')}',
+        ].join('. '),
+        excludeSemantics: true,
         child: LayoutBuilder(
           builder: (context, limites) {
             final conBanquillo =
@@ -685,14 +831,14 @@ class _Mercado extends StatelessWidget {
       color: TemaSquadra.colorGastos,
       foto: 'recursos/imagenes/gastos.jpg',
       encuadre: const Alignment(.3, -.2),
-      titulo: 'Gastos',
+      titulo: 'Gastos compartidos',
       subtitulo:
-          'Gastos de la temporada: ${euros(gastos.fold(0, (s, g) => s + g.importe))}',
-      accion: 'Ver gastos',
+          'Gastos de miembros: ${euros(gastos.fold(0, (s, g) => s + g.importe))}',
+      accion: 'Abrir gastos',
       alPulsar: alPulsar,
       child: recientes.isEmpty
           ? const Text(
-              'Aún no hay gastos.',
+              'Todavía no hay gastos compartidos.',
               style: TextStyle(color: TemaSquadra.linea),
             )
           : SingleChildScrollView(

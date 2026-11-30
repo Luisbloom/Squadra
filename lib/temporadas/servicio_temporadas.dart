@@ -1,8 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 abstract interface class ServicioTemporadas {
+  Future<void> guardarEscudo(String usuarioId, String id, Uint8List imagen);
   Future<List<Temporada>> listar(String usuarioId);
   Future<Temporada> leer(String usuarioId, String id);
   Future<String> crear(String usuarioId, DatosTemporada datos);
@@ -28,7 +32,7 @@ class TemporadasSupabase implements ServicioTemporadas {
         .from('temporadas')
         .select(
           'id,nombre,nombre_equipo,sede,fecha_inicio,fecha_fin,descripcion,'
-          'archivada_el,miembros!inner(cargo)',
+          'archivada_el,escudo,miembros!inner(cargo)',
         )
         .eq('miembros.usuario_id', usuarioId);
   }
@@ -43,6 +47,9 @@ class TemporadasSupabase implements ServicioTemporadas {
       fin: DateTime.parse(fila['fecha_fin'] as String),
       descripcion: fila['descripcion'] as String?,
     ),
+    escudo: fila['escudo'] == null
+        ? null
+        : base64Decode(fila['escudo'] as String),
     cargo: (fila['miembros'] as List).single['cargo'] as String,
     archivada: fila['archivada_el'] != null,
   );
@@ -72,6 +79,19 @@ class TemporadasSupabase implements ServicioTemporadas {
       );
     }
     return _deFila(fila);
+  }
+
+  @override
+  Future<void> guardarEscudo(
+    String usuarioId,
+    String id,
+    Uint8List imagen,
+  ) async {
+    _comprobarCuenta(usuarioId);
+    await _cliente.rpc(
+      'guardar_escudo',
+      params: {'p_temporada': id, 'p_imagen': base64Encode(imagen)},
+    );
   }
 
   Map<String, dynamic> _parametros(DatosTemporada datos) => {

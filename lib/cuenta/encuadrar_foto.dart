@@ -11,10 +11,16 @@ const _maximoEntrada = 16 * 1024 * 1024;
 const _ladoSalida = 384;
 const _maximoSalida = 96 * 1024;
 
-Future<Uint8List?> elegirFotoDePerfil(BuildContext context) async {
+Future<Uint8List?> elegirFotoDePerfil(BuildContext context) =>
+    elegirImagenEquipo(context, titulo: 'Elegir foto para la carta');
+
+Future<Uint8List?> elegirImagenEquipo(
+  BuildContext context, {
+  required String titulo,
+}) async {
   try {
     final archivo = await FilePicker.pickFile(
-      dialogTitle: 'Elegir foto para la carta',
+      dialogTitle: titulo,
       type: FileType.custom,
       allowedExtensions: ['jpg', 'jpeg', 'png', 'webp'],
     );
@@ -250,7 +256,7 @@ class _EditorEncuadreState extends State<_EditorEncuadre> {
             ),
           ),
           const SizedBox(height: 12),
-          const Text('Arrastra la foto para centrar tu cara.'),
+          const Text('Arrastra la imagen para ajustar el encuadre.'),
           Row(
             children: [
               const Icon(Icons.zoom_out),

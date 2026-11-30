@@ -48,6 +48,7 @@ class _NuevoFichajeState extends State<NuevoFichaje> {
     return (
       temporada: temporada.datos.nombre,
       carta: DatosCarta(
+        escudo: temporada.escudo,
         nombre: yo?.nombre ?? 'Tú',
         posicion: abreviaturaPosicion(
           yo?.posicion,

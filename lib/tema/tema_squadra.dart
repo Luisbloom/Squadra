@@ -255,11 +255,11 @@ abstract final class TemaSquadra {
     ),
     chipTheme: ChipThemeData(
       backgroundColor: superficie,
-      selectedColor: acentoSuave,
+      selectedColor: pista,
       disabledColor: elevada,
       side: WidgetStateBorderSide.resolveWith(
         (estados) => estados.contains(WidgetState.selected)
-            ? const BorderSide(color: acentoSuave)
+            ? const BorderSide(color: accion)
             : const BorderSide(color: borde),
       ),
       // El chip fusiona este estilo con el suyo y pierde un
@@ -275,8 +275,8 @@ abstract final class TemaSquadra {
       ),
       iconTheme: const IconThemeData(color: icono, size: 18),
       showCheckmark: false,
-      shape: const StadiumBorder(),
-      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 6),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(5)),
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 3),
     ),
     segmentedButtonTheme: SegmentedButtonThemeData(
       style: SegmentedButton.styleFrom(

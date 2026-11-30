@@ -421,6 +421,7 @@ class _TuCarta extends StatelessWidget {
       final datos = respuesta.data;
       final carta = datos?.carta;
       final modelo = DatosCarta(
+        escudo: datos?.en?.escudo,
         nombre: nombre.isEmpty ? carta?.$2.nombre ?? 'Tu carta' : nombre,
         posicion: carta?.$2.posicion ?? 'JUG',
         dorsal: carta?.$2.dorsal,

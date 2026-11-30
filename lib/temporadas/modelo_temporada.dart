@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 class DatosTemporada {
   const DatosTemporada({
     required this.nombre,
@@ -22,12 +24,14 @@ class Temporada {
     required this.datos,
     required this.cargo,
     required this.archivada,
+    this.escudo,
   });
 
   final String id;
   final DatosTemporada datos;
   final String cargo;
   final bool archivada;
+  final Uint8List? escudo;
 
   bool get esResponsable => cargo == 'responsable';
 
