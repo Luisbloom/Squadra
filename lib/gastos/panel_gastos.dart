@@ -9,9 +9,8 @@ import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/reparto.dart';
 import 'package:squadra/gastos/servicio_gastos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
-import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
-import 'package:squadra/temporadas/servicio_temporadas.dart';
+import 'package:squadra/temporadas/marco_temporadas.dart';
 
 class PanelGastos extends StatefulWidget {
   const PanelGastos({
@@ -19,6 +18,7 @@ class PanelGastos extends StatefulWidget {
     required this.cuenta,
     required this.temporada,
     required this.alCaducar,
+    required this.alAbrirTesoreria,
     required this.alActualizarFicha,
     this.servicio,
     this.servicioEquipo,
@@ -28,7 +28,7 @@ class PanelGastos extends StatefulWidget {
   final Temporada temporada;
   final ServicioGastos? servicio;
   final ServicioEquipo? servicioEquipo;
-  final VoidCallback alCaducar, alActualizarFicha;
+  final VoidCallback alCaducar, alAbrirTesoreria, alActualizarFicha;
 
   @override
   State<PanelGastos> createState() => _PanelGastosState();
@@ -40,8 +40,6 @@ class _PanelGastosState extends State<PanelGastos> {
   Future<(List<Gasto>, List<MiembroEquipo>)>? _consulta;
   CategoriaGasto? _categoria;
   String? _pagador;
-  bool _ocupado = false;
-  String? _aviso;
 
   Future<(List<Gasto>, List<MiembroEquipo>)> _leer() async {
     // Las dos lecturas van en paralelo; ignore() evita un error sin atender
@@ -64,19 +62,17 @@ class _PanelGastosState extends State<PanelGastos> {
 
   void _recargar() => setState(() => _consulta = null);
 
-  Future<void> _abrir(List<MiembroEquipo> miembros, [Gasto? gasto]) async {
-    if (_ocupado) return;
-    setState(() {
-      _ocupado = true;
-      _aviso = null;
-    });
+  Future<void> _formulario(
+    List<MiembroEquipo> miembros, [
+    Gasto? original,
+  ]) async {
     final guardado = await abrirPanel<Gasto>(
       context,
       FormularioGasto(
         cuenta: widget.cuenta,
         temporada: widget.temporada,
         miembros: miembros,
-        gasto: gasto,
+        original: original,
         servicio: _servicio,
         alCaducar: widget.alCaducar,
         alCambiarPermiso: widget.alActualizarFicha,
@@ -84,80 +80,48 @@ class _PanelGastosState extends State<PanelGastos> {
       lateral: true,
     );
     if (!mounted) return;
+    if (guardado == null) {
+      // Otra sesión pudo rectificarlo mientras este formulario estaba abierto.
+      if (original != null) _recargar();
+      return;
+    }
     setState(() {
-      _ocupado = false;
-      if (guardado != null) {
-        _aviso = gasto == null ? 'Gasto guardado.' : 'Cambios guardados.';
-        _consulta = null;
-      }
+      _categoria = null;
+      _pagador = null;
+      _consulta = null;
     });
-  }
-
-  Future<void> _eliminar(Gasto gasto) async {
-    if (_ocupado) return;
-    final confirmado = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      builder: (context) => AlertDialog(
-        title: const Text('¿Eliminar gasto?'),
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
         content: Text(
-          'Se borrará «${gasto.concepto}» y su reparto. El balance se '
-          'recalculará sin él.',
+          original == null ? 'Gasto guardado.' : 'Rectificación guardada.',
         ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancelar'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(context, true),
-            child: const Text('Eliminar'),
-          ),
-        ],
       ),
     );
-    if (!mounted || confirmado != true) return;
-    setState(() => _ocupado = true);
-    try {
-      await _servicio.eliminar(widget.cuenta, widget.temporada.id, gasto.id);
-      if (!mounted) return;
-      setState(() {
-        _aviso = 'Gasto eliminado.';
-        _consulta = null;
-      });
-    } catch (causa) {
-      if (!mounted) return;
-      final error = _interpretar(causa);
-      if (error is TemporadaSoloLectura) widget.alActualizarFicha();
-      setState(() => _aviso = error.mensaje);
-    } finally {
-      if (mounted) setState(() => _ocupado = false);
-    }
   }
 
-  Future<void> _detalle(Gasto gasto, Map<String, String> nombres) =>
-      showModalBottomSheet<void>(
-        context: context,
-        useRootNavigator: false,
-        isScrollControlled: true,
-        showDragHandle: true,
-        builder: (contexto) => _DetalleGasto(
-          gasto: gasto,
-          nombres: nombres,
-          puedeModificar: widget.temporada.puedeModificar(
-            widget.cuenta,
-            gasto.autorId,
-          ),
-          editar: () {
-            Navigator.pop(contexto);
-            _consulta?.then((datos) => _abrir(datos.$2, gasto));
-          },
-          eliminar: () {
-            Navigator.pop(contexto);
-            _eliminar(gasto);
-          },
+  Future<void> _detalle(
+    Gasto gasto,
+    List<MiembroEquipo> miembros,
+    Map<String, String> nombres,
+  ) async {
+    final rectificar = await showModalBottomSheet<bool>(
+      context: context,
+      useRootNavigator: false,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => _DetalleGasto(
+        gasto: gasto,
+        nombres: nombres,
+        puedeRectificar: widget.temporada.puedeModificar(
+          widget.cuenta,
+          gasto.autorId,
         ),
-      );
+        historial: () =>
+            _servicio.historial(widget.cuenta, widget.temporada.id, gasto.id),
+      ),
+    );
+    if (mounted && rectificar == true) await _formulario(miembros, gasto);
+  }
 
   @override
   Widget build(BuildContext context) =>
@@ -192,38 +156,34 @@ class _PanelGastosState extends State<PanelGastos> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.end,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  const TituloHoja(
-                    'Gastos de la temporada',
-                    nota: 'Total registrado',
-                  ),
-                  Text(
-                    euros(total),
-                    style: TextStyle(
-                      fontFamily: TemaSquadra.marcador,
-                      fontWeight: FontWeight.w600,
-                      fontSize: 48,
-                      height: 1.05,
-                      color: Theme.of(context).colorScheme.primary,
-                      fontFeatures: TemaSquadra.cifras,
-                    ),
-                  ),
-                ],
-              ),
+        const TituloHoja('Gastos compartidos', nota: 'Total registrado'),
+        Text(
+          euros(total),
+          style: TextStyle(
+            fontFamily: TemaSquadra.marcador,
+            fontWeight: FontWeight.w600,
+            fontSize: 48,
+            height: 1.05,
+            color: Theme.of(context).colorScheme.primary,
+            fontFeatures: TemaSquadra.cifras,
+          ),
+        ),
+        if (widget.temporada.puedeEscribir)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: FilledButton.icon(
+              onPressed: () => _formulario(miembros),
+              icon: const Icon(Icons.add),
+              label: const Text('Nuevo gasto'),
             ),
-            if (widget.temporada.puedeEscribir)
-              FilledButton.icon(
-                onPressed: _ocupado ? null : () => _abrir(miembros),
-                icon: const Icon(Icons.add),
-                label: const Text('Nuevo gasto'),
-              ),
-          ],
+          ),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton.icon(
+            onPressed: widget.alAbrirTesoreria,
+            icon: const Icon(Icons.account_balance_wallet_outlined),
+            label: const Text('Ver cobros y caja en Tesorería'),
+          ),
         ),
         const SizedBox(height: 12),
         SingleChildScrollView(
@@ -277,20 +237,11 @@ class _PanelGastosState extends State<PanelGastos> {
               ),
             ),
           ),
-        if (_aviso != null)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Semantics(liveRegion: true, child: Text(_aviso!)),
-          ),
         const SizedBox(height: 8),
         if (gastos.isEmpty)
-          Padding(
-            padding: const EdgeInsets.symmetric(vertical: 16),
-            child: Text(
-              widget.temporada.puedeEscribir
-                  ? 'Aún no hay gastos. Registra el primero con «Nuevo gasto».'
-                  : 'Aún no hay gastos registrados.',
-            ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 16),
+            child: Text('Todavía no hay gastos compartidos.'),
           )
         else if (visibles.isEmpty)
           Padding(
@@ -318,7 +269,7 @@ class _PanelGastosState extends State<PanelGastos> {
                 for (final (i, gasto) in visibles.indexed) ...[
                   if (i > 0) const Divider(),
                   ListTile(
-                    onTap: () => _detalle(gasto, nombres),
+                    onTap: () => _detalle(gasto, miembros, nombres),
                     contentPadding: const EdgeInsets.symmetric(horizontal: 16),
                     title: Text(gasto.concepto),
                     subtitle: Text(
@@ -346,24 +297,31 @@ class _PanelGastosState extends State<PanelGastos> {
   }
 }
 
-class _DetalleGasto extends StatelessWidget {
+class _DetalleGasto extends StatefulWidget {
   const _DetalleGasto({
     required this.gasto,
     required this.nombres,
-    required this.puedeModificar,
-    required this.editar,
-    required this.eliminar,
+    required this.puedeRectificar,
+    required this.historial,
   });
 
   final Gasto gasto;
   final Map<String, String> nombres;
-  final bool puedeModificar;
-  final VoidCallback editar, eliminar;
+  final bool puedeRectificar;
+  final Future<List<RectificacionGasto>> Function() historial;
+
+  @override
+  State<_DetalleGasto> createState() => _DetalleGastoState();
+}
+
+class _DetalleGastoState extends State<_DetalleGasto> {
+  Future<List<RectificacionGasto>>? _historial;
 
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
-    String nombre(String id) => nombres[id] ?? 'Antiguo miembro';
+    final gasto = widget.gasto;
+    String nombre(String id) => widget.nombres[id] ?? 'Antiguo miembro';
     return SafeArea(
       child: SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
@@ -418,26 +376,67 @@ class _DetalleGasto extends StatelessWidget {
                 ],
               ),
             ),
-            if (puedeModificar) ...[
-              const SizedBox(height: 12),
-              Row(
-                spacing: 8,
-                children: [
-                  Expanded(
-                    child: FilledButton(
-                      onPressed: editar,
-                      child: const Text('Editar'),
-                    ),
-                  ),
-                  Expanded(
-                    child: OutlinedButton(
-                      onPressed: eliminar,
-                      child: const Text('Eliminar'),
-                    ),
-                  ),
-                ],
+            if (widget.puedeRectificar)
+              OutlinedButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Rectificar gasto'),
               ),
-            ],
+            if (gasto.revision > 0 && _historial == null)
+              TextButton(
+                onPressed: () =>
+                    setState(() => _historial = widget.historial()),
+                child: const Text('Ver historial'),
+              ),
+            if (_historial case final historial?)
+              FutureBuilder<List<RectificacionGasto>>(
+                future: historial,
+                builder: (context, estado) {
+                  if (estado.hasError) {
+                    return ErrorLecturaTemporada(
+                      interpretarErrorGasto(estado.error!).mensaje,
+                      reintentar: () =>
+                          setState(() => _historial = widget.historial()),
+                    );
+                  }
+                  final versiones = estado.data;
+                  if (versiones == null) {
+                    return const LinearProgressIndicator(
+                      semanticsLabel: 'Cargando historial',
+                    );
+                  }
+                  return Column(
+                    children: [
+                      for (final v in versiones)
+                        ExpansionTile(
+                          title: Text(
+                            'Versión ${v.anterior.revision + 1} · ${euros(v.anterior.importe)}',
+                          ),
+                          subtitle: Text(
+                            'Rectificada por ${nombre(v.actor)} el ${fechaCorta(v.fecha)}',
+                          ),
+                          children: [
+                            ListTile(
+                              title: Text(v.anterior.concepto),
+                              subtitle: Text(
+                                '${v.anterior.categoria.etiqueta} · ${fechaCorta(v.anterior.fecha)} · pagó ${nombre(v.anterior.pagadorId)}',
+                              ),
+                            ),
+                            Text(
+                              v.anterior.personalizado
+                                  ? 'Reparto personalizado'
+                                  : 'Reparto a partes iguales',
+                            ),
+                            for (final p in v.anterior.partes)
+                              ListTile(
+                                title: Text(nombre(p.usuarioId)),
+                                trailing: Text(euros(p.importe)),
+                              ),
+                          ],
+                        ),
+                    ],
+                  );
+                },
+              ),
           ],
         ),
       ),

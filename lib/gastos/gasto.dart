@@ -28,6 +28,7 @@ class Gasto {
     required this.categoria,
     required this.personalizado,
     required this.partes,
+    this.revision = 0,
   });
 
   final String id, autorId, pagadorId, concepto;
@@ -38,7 +39,10 @@ class Gasto {
   final CategoriaGasto categoria;
   final bool personalizado;
   final List<Parte> partes;
+  final int revision;
 }
+
+typedef RectificacionGasto = ({String actor, DateTime fecha, Gasto anterior});
 
 enum MetodoPago {
   bizum('Bizum'),

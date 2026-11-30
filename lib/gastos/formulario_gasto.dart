@@ -19,15 +19,15 @@ class FormularioGasto extends StatefulWidget {
     required this.miembros,
     required this.alCaducar,
     required this.alCambiarPermiso,
-    this.gasto,
     this.servicio,
+    this.original,
   });
 
   final String cuenta;
   final Temporada temporada;
   final List<MiembroEquipo> miembros;
-  final Gasto? gasto;
   final ServicioGastos? servicio;
+  final Gasto? original;
   final VoidCallback alCaducar, alCambiarPermiso;
 
   @override
@@ -37,40 +37,38 @@ class FormularioGasto extends StatefulWidget {
 class _FormularioGastoState extends State<FormularioGasto> {
   final _formulario = GlobalKey<FormState>();
   late final _servicio = widget.servicio ?? GastosSupabase();
-  late final _anterior = widget.gasto;
-  // El mismo id en cada reintento: un segundo envío no duplica el gasto.
-  late final _id = _anterior?.id ?? nuevoIdentificador();
-  late final _concepto = TextEditingController(text: _anterior?.concepto);
-  late final _importe = TextEditingController(
-    text: _anterior == null ? null : eurosEditables(_anterior.importe),
-  );
-  late final _fecha = TextEditingController(
-    text: mostrarFecha(_anterior?.fecha ?? DateTime.now()),
-  );
-  late var _categoria = _anterior?.categoria;
-  late var _pagador = _anterior?.pagadorId ?? widget.cuenta;
-  late var _personalizado = _anterior?.personalizado ?? false;
-
-  /// Participantes en el orden en que se marcaron.
-  late final List<String> _orden = [
-    for (final parte in _anterior?.partes ?? const <Parte>[]) parte.usuarioId,
-  ];
-  late final Map<String, TextEditingController> _partes = {
-    for (final m in widget.miembros)
-      m.usuarioId: TextEditingController(
-        text: switch (_anterior?.partes.where(
-          (p) => p.usuarioId == m.usuarioId,
-        )) {
-          final encontradas? when encontradas.isNotEmpty => eurosEditables(
-            encontradas.first.importe,
-          ),
-          _ => null,
-        },
-      ),
+  // Un reintento conserva el identificador del gasto.
+  late final _id = nuevoIdentificador();
+  final _concepto = TextEditingController();
+  final _importe = TextEditingController();
+  final _fecha = TextEditingController(text: mostrarFecha(DateTime.now()));
+  CategoriaGasto? _categoria;
+  late var _pagador = widget.cuenta;
+  var _personalizado = false;
+  final _orden = <String>[];
+  late final _partes = {
+    for (final m in widget.miembros) m.usuarioId: TextEditingController(),
   };
   bool _guardando = false, _intentado = false;
   ErrorCuenta? _error;
   bool get _editable => !_guardando && _error is! TemporadaSoloLectura;
+
+  @override
+  void initState() {
+    super.initState();
+    final original = widget.original;
+    if (original == null) return;
+    _concepto.text = original.concepto;
+    _importe.text = eurosEditables(original.importe);
+    _fecha.text = mostrarFecha(original.fecha);
+    _categoria = original.categoria;
+    _pagador = original.pagadorId;
+    _personalizado = original.personalizado;
+    for (final parte in original.partes) {
+      _orden.add(parte.usuarioId);
+      _partes[parte.usuarioId]!.text = eurosEditables(parte.importe);
+    }
+  }
 
   @override
   void dispose() {
@@ -108,8 +106,9 @@ class _FormularioGastoState extends State<FormularioGasto> {
     });
     final importes = _importes;
     final gasto = Gasto(
-      id: _id,
-      autorId: _anterior?.autorId ?? widget.cuenta,
+      id: widget.original?.id ?? _id,
+      autorId: widget.original?.autorId ?? widget.cuenta,
+      revision: widget.original?.revision ?? 0,
       pagadorId: _pagador,
       concepto: _concepto.text.trim(),
       importe: _total!,
@@ -122,12 +121,16 @@ class _FormularioGastoState extends State<FormularioGasto> {
       ],
     );
     try {
-      await _servicio.guardar(
-        widget.cuenta,
-        widget.temporada.id,
-        gasto,
-        editar: _anterior != null,
-      );
+      if (widget.original == null) {
+        await _servicio.guardar(widget.cuenta, widget.temporada.id, gasto);
+      } else {
+        await _servicio.rectificar(
+          widget.cuenta,
+          widget.temporada.id,
+          gasto,
+          _id,
+        );
+      }
       if (mounted) Navigator.pop(context, gasto);
     } catch (causa) {
       if (!mounted) return;
@@ -167,10 +170,10 @@ class _FormularioGastoState extends State<FormularioGasto> {
         color: TemaSquadra.colorGastos,
         panel: true,
         lateral: true,
-        titulo: _anterior == null ? 'Nuevo gasto' : 'Editar gasto',
-        descripcion:
-            'Importes en euros. Quien registra el gasto puede ser '
-            'distinto de quien lo pagó.',
+        titulo: widget.original == null ? 'Nuevo gasto' : 'Rectificar gasto',
+        descripcion: widget.original == null
+            ? 'Importes en euros. Quien registra el gasto puede ser distinto de quien lo pagó.'
+            : 'La versión anterior quedará en el historial del gasto.',
         etiquetaVolver: 'Volver a los gastos',
         alVolver: _guardando ? null : () => Navigator.pop(context),
         child: Form(
@@ -339,8 +342,8 @@ class _FormularioGastoState extends State<FormularioGasto> {
                 liveRegion: true,
                 child: Text(
                   _orden.isEmpty
-                      ? 'Marca quién comparte el gasto. El céntimo que sobre '
-                            'irá al primero que elijas.'
+                      ? 'Marca quién comparte el gasto. Los céntimos sobrantes '
+                            'se asignan en el orden de selección.'
                       : 'Suma ${euros(suma)} de ${euros(_total ?? 0)}.'
                             '${errorReparto == null ? '' : ' $errorReparto'}',
                   style: textos.bodySmall?.copyWith(
@@ -373,7 +376,9 @@ class _FormularioGastoState extends State<FormularioGasto> {
                 FilledButton(
                   onPressed: _editable ? _guardar : null,
                   child: Text(
-                    _anterior == null ? 'Guardar gasto' : 'Guardar cambios',
+                    widget.original == null
+                        ? 'Guardar gasto'
+                        : 'Guardar rectificación',
                   ),
                 ),
             ],

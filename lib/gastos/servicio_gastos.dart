@@ -8,30 +8,29 @@ import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
+enum EventoTesoreria { conectada, desconectada, revision }
+
 abstract interface class ServicioGastos {
   Future<List<Gasto>> listar(String cuenta, String temporada);
 
-  /// Crea o edita el gasto con su reparto en una sola operación.
-  Future<void> guardar(
+  Future<void> guardar(String cuenta, String temporada, Gasto gasto);
+
+  Future<void> rectificar(
     String cuenta,
     String temporada,
-    Gasto gasto, {
-    required bool editar,
-  });
-  Future<void> eliminar(String cuenta, String temporada, String id);
+    Gasto gasto,
+    String operacion,
+  );
+  Future<List<RectificacionGasto>> historial(
+    String cuenta,
+    String temporada,
+    String gasto,
+  );
 
   /// Los pagos que [cuenta] puede ver, del más antiguo al más reciente: todos
   /// los de entre compañeros y, de los pagos a la caja, los suyos (el
   /// responsable, todos).
   Future<List<Pago>> pagos(String cuenta, String temporada);
-
-  /// [accion]: confirmar, rechazar, cancelar o anular.
-  Future<void> resolverPago(
-    String cuenta,
-    String temporada,
-    String id,
-    String accion,
-  );
 
   /// Cuotas con los cargos visibles para [cuenta], de la más reciente a la
   /// más antigua. Las que no tienen ningún cargo visible no se devuelven.
@@ -48,16 +47,6 @@ abstract interface class ServicioGastos {
     DateTime? fechaLimite,
   });
 
-  /// Paga a la caja el cargo de [usuario] en [cuota]. Pendiente si lo declara
-  /// quien la debe; confirmado si lo apunta el responsable.
-  Future<EstadoPago> pagarCuota(
-    String cuenta,
-    String temporada, {
-    required String id,
-    required String cuota,
-    required String usuario,
-    required MetodoPago metodo,
-  });
   Future<void> eliminarCuota(String cuenta, String temporada, String id);
 
   /// Abre el pago con tarjeta (Stripe, modo prueba) del cargo de [cuenta] en
@@ -68,6 +57,7 @@ abstract interface class ServicioGastos {
     String temporada, {
     required String id,
     required String cuota,
+    required int importeEsperado,
   });
 
   /// Lo cobrado por la caja, lo gastado con ella y lo que falta por cobrar.
@@ -75,20 +65,6 @@ abstract interface class ServicioGastos {
 
   /// Gastos pagados con la caja, del más reciente al más antiguo.
   Future<List<SalidaCaja>> salidas(String cuenta, String temporada);
-
-  /// Solo el responsable y nunca por encima de lo que hay en caja.
-  Future<void> pagarConCaja(
-    String cuenta,
-    String temporada, {
-    required String id,
-    required String concepto,
-    required int importe,
-    required DateTime fecha,
-    required CategoriaGasto categoria,
-  });
-
-  /// No se borra: queda anulado y el dinero vuelve a la caja.
-  Future<void> anularSalida(String cuenta, String temporada, String id);
 
   /// Saldo de cada miembro según la base de datos (vista `saldos`): gastos,
   /// más lo pagado al equipo por saldo, menos lo que el equipo le devolvió.
@@ -128,7 +104,7 @@ abstract interface class ServicioGastos {
   /// Avisa cuando cambia algo de la tesorería de [temporada] (un gasto, un
   /// pago, una cuota, la caja) en otra sesión o desde Stripe, y al
   /// reconectar. Hay que volver a leer: el aviso no trae datos.
-  Stream<void> cambios(String cuenta, String temporada);
+  Stream<EventoTesoreria> cambios(String cuenta, String temporada);
 }
 
 class GastosSupabase implements ServicioGastos {
@@ -147,74 +123,101 @@ class GastosSupabase implements ServicioGastos {
         .from('gastos')
         .select(
           'id,autor_id,pagador_id,concepto,importe_centimos,fecha,categoria,'
-          'modalidad,repartos(usuario_id,orden,importe_centimos)',
+          'modalidad,revision,repartos(usuario_id,orden,importe_centimos)',
         )
         .eq('temporada_id', temporada)
         .order('fecha', ascending: false)
         .order('id');
     _comprobarCuenta(cuenta);
+    return filas.map(_gasto).toList();
+  }
+
+  Gasto _gasto(Map<String, dynamic> fila) => Gasto(
+    id: fila['id'] as String,
+    autorId: fila['autor_id'] as String,
+    pagadorId: fila['pagador_id'] as String,
+    concepto: fila['concepto'] as String,
+    importe: fila['importe_centimos'] as int,
+    fecha: DateTime.parse(fila['fecha'] as String),
+    categoria: CategoriaGasto.deClave(fila['categoria'] as String),
+    personalizado: fila['modalidad'] == 'personalizado',
+    revision: fila['revision'] as int,
+    partes: [
+      for (final parte
+          in (fila['repartos'] as List).cast<Map>().toList()
+            ..sort((a, b) => (a['orden'] as int).compareTo(b['orden'] as int)))
+        (
+          usuarioId: parte['usuario_id'] as String,
+          importe: parte['importe_centimos'] as int,
+        ),
+    ],
+  );
+
+  @override
+  Future<List<RectificacionGasto>> historial(
+    String cuenta,
+    String temporada,
+    String gasto,
+  ) async {
+    _comprobarCuenta(cuenta);
+    final filas = await _cliente
+        .from('rectificaciones_gasto')
+        .select('actor,fecha,anterior')
+        .eq('temporada_id', temporada)
+        .eq('gasto_id', gasto)
+        .order('revision', ascending: false);
+    _comprobarCuenta(cuenta);
     return [
       for (final fila in filas)
-        Gasto(
-          id: fila['id'] as String,
-          autorId: fila['autor_id'] as String,
-          pagadorId: fila['pagador_id'] as String,
-          concepto: fila['concepto'] as String,
-          importe: fila['importe_centimos'] as int,
-          fecha: DateTime.parse(fila['fecha'] as String),
-          categoria: CategoriaGasto.deClave(fila['categoria'] as String),
-          personalizado: fila['modalidad'] == 'personalizado',
-          partes: [
-            for (final parte
-                in (fila['repartos'] as List).cast<Map>().toList()..sort(
-                  (a, b) => (a['orden'] as int).compareTo(b['orden'] as int),
-                ))
-              (
-                usuarioId: parte['usuario_id'] as String,
-                importe: parte['importe_centimos'] as int,
-              ),
-          ],
+        (
+          actor: fila['actor'] as String,
+          fecha: DateTime.parse(fila['fecha'] as String).toLocal(),
+          anterior: _gasto(fila['anterior'] as Map<String, dynamic>),
         ),
     ];
   }
 
   @override
-  Future<void> guardar(
-    String cuenta,
-    String temporada,
-    Gasto gasto, {
-    required bool editar,
-  }) async {
+  Future<void> guardar(String cuenta, String temporada, Gasto gasto) async {
     _comprobarCuenta(cuenta);
-    final fecha = gasto.fecha;
     await _cliente.rpc(
       'guardar_gasto',
-      params: {
-        'p_temporada': temporada,
-        'p_id': gasto.id,
-        'p_editar': editar,
-        'p_concepto': gasto.concepto,
-        'p_importe_centimos': gasto.importe,
-        'p_fecha': fechaIso(fecha),
-        'p_categoria': gasto.categoria.clave,
-        'p_pagador': gasto.pagadorId,
-        'p_participantes': [for (final p in gasto.partes) p.usuarioId],
-        // A partes iguales reparte la base de datos con la misma regla.
-        'p_importes': gasto.personalizado
-            ? [for (final p in gasto.partes) p.importe]
-            : null,
-      },
+      params: {..._datos(temporada, gasto), 'p_editar': false},
     );
   }
 
   @override
-  Future<void> eliminar(String cuenta, String temporada, String id) async {
+  Future<void> rectificar(
+    String cuenta,
+    String temporada,
+    Gasto gasto,
+    String operacion,
+  ) async {
     _comprobarCuenta(cuenta);
     await _cliente.rpc(
-      'eliminar_gasto',
-      params: {'p_temporada': temporada, 'p_id': id},
+      'rectificar_gasto',
+      params: {
+        ..._datos(temporada, gasto),
+        'p_operacion': operacion,
+        'p_revision': gasto.revision,
+      },
     );
   }
+
+  Map<String, dynamic> _datos(String temporada, Gasto gasto) => {
+    'p_temporada': temporada,
+    'p_id': gasto.id,
+    'p_concepto': gasto.concepto,
+    'p_importe_centimos': gasto.importe,
+    'p_fecha': fechaIso(gasto.fecha),
+    'p_categoria': gasto.categoria.clave,
+    'p_pagador': gasto.pagadorId,
+    'p_participantes': [for (final p in gasto.partes) p.usuarioId],
+    // A partes iguales reparte la base de datos con la misma regla.
+    'p_importes': gasto.personalizado
+        ? [for (final p in gasto.partes) p.importe]
+        : null,
+  };
 
   @override
   Future<List<Pago>> pagos(String cuenta, String temporada) async {
@@ -243,20 +246,6 @@ class GastosSupabase implements ServicioGastos {
           fecha: DateTime.parse(fila['registrado_el'] as String).toLocal(),
         ),
     ];
-  }
-
-  @override
-  Future<void> resolverPago(
-    String cuenta,
-    String temporada,
-    String id,
-    String accion,
-  ) async {
-    _comprobarCuenta(cuenta);
-    await _cliente.rpc(
-      'resolver_pago',
-      params: {'p_temporada': temporada, 'p_id': id, 'p_accion': accion},
-    );
   }
 
   @override
@@ -319,34 +308,12 @@ class GastosSupabase implements ServicioGastos {
   }
 
   @override
-  Future<EstadoPago> pagarCuota(
-    String cuenta,
-    String temporada, {
-    required String id,
-    required String cuota,
-    required String usuario,
-    required MetodoPago metodo,
-  }) async {
-    _comprobarCuenta(cuenta);
-    final estado = await _cliente.rpc(
-      'pagar_cuota',
-      params: {
-        'p_temporada': temporada,
-        'p_id': id,
-        'p_cuota': cuota,
-        'p_usuario': usuario,
-        'p_metodo': metodo.name,
-      },
-    );
-    return EstadoPago.values.byName(estado as String);
-  }
-
-  @override
   Future<Uri> pagarConTarjeta(
     String cuenta,
     String temporada, {
     required String id,
     required String cuota,
+    required int importeEsperado,
   }) async {
     _comprobarCuenta(cuenta);
     try {
@@ -356,6 +323,7 @@ class GastosSupabase implements ServicioGastos {
           'temporada': temporada,
           'cuota': cuota,
           'pago': id,
+          'importe_esperado': importeEsperado,
           // En la web se vuelve a la propia app; en el móvil, a una página
           // del servidor que dice que se puede volver a Squadra.
           if (kIsWeb) 'vuelta': Uri.base.origin,
@@ -423,30 +391,6 @@ class GastosSupabase implements ServicioGastos {
           confirmada: fila['confirmada_el'] != null,
         ),
     ];
-  }
-
-  @override
-  Future<void> pagarConCaja(
-    String cuenta,
-    String temporada, {
-    required String id,
-    required String concepto,
-    required int importe,
-    required DateTime fecha,
-    required CategoriaGasto categoria,
-  }) async {
-    _comprobarCuenta(cuenta);
-    await _cliente.rpc(
-      'pagar_con_caja',
-      params: {
-        'p_temporada': temporada,
-        'p_id': id,
-        'p_concepto': concepto,
-        'p_importe_centimos': importe,
-        'p_fecha': fechaIso(fecha),
-        'p_categoria': categoria.clave,
-      },
-    );
   }
 
   @override
@@ -532,13 +476,14 @@ class GastosSupabase implements ServicioGastos {
   }
 
   @override
-  Stream<void> cambios(String cuenta, String temporada) {
+  Stream<EventoTesoreria> cambios(String cuenta, String temporada) {
     late final RealtimeChannel canal;
-    late final StreamController<void> eventos;
+    late final StreamController<EventoTesoreria> eventos;
     int? revision;
-    var conectada = false;
-    void avisar() {
-      if (_cliente.auth.currentUser?.id == cuenta) eventos.add(null);
+    void avisar(EventoTesoreria evento) {
+      if (eventos.hasListener && _cliente.auth.currentUser?.id == cuenta) {
+        eventos.add(evento);
+      }
     }
 
     eventos = StreamController(
@@ -563,30 +508,28 @@ class GastosSupabase implements ServicioGastos {
                 final siguiente = cambio.newRecord['revision_tesoreria'];
                 if (siguiente is int && siguiente != revision) {
                   revision = siguiente;
-                  avisar();
+                  avisar(EventoTesoreria.revision);
                 }
               },
             )
+            .onSystemEvents((mensaje) {
+              if (mensaje is Map && mensaje['status'] == 'error') {
+                avisar(EventoTesoreria.desconectada);
+              }
+            })
             .subscribe((estado, _) {
               // Al reconectar puede haberse perdido algo: se vuelve a leer.
               if (estado == RealtimeSubscribeStatus.subscribed) {
-                if (conectada) avisar();
-                conectada = true;
+                revision = null;
+                avisar(EventoTesoreria.conectada);
+              } else {
+                avisar(EventoTesoreria.desconectada);
               }
             });
       },
       onCancel: () => _cliente.removeChannel(canal),
     );
     return eventos.stream;
-  }
-
-  @override
-  Future<void> anularSalida(String cuenta, String temporada, String id) async {
-    _comprobarCuenta(cuenta);
-    await _cliente.rpc(
-      'anular_salida',
-      params: {'p_temporada': temporada, 'p_id': id},
-    );
   }
 }
 
@@ -602,11 +545,15 @@ ErrorCuenta interpretarErrorGasto(Object causa) {
       'Escribe el concepto de la cuota.',
       'Elige al menos un miembro.',
       'La cuota ya no existe.',
+      'El importe de la cuota ha cambiado. Revisa el cobro antes de pagar.',
       'Esta cuota ya tiene pagos; no se puede borrar.',
       'Esta cuota ya está pagada o pendiente de confirmar.',
       'La fecha límite ya ha pasado.',
       'La cuota debe ir a miembros distintos de esta temporada.',
       'El gasto ya no existe.',
+      'Hay cobros o devoluciones vinculados al saldo que quieres cambiar.',
+      'El gasto ha cambiado. Vuelve a abrirlo antes de rectificar.',
+      'Ya se registró otra rectificación. Vuelve a abrir el gasto.',
       'El importe debe ser positivo.',
       'Selecciona al menos un participante.',
       'El reparto debe contener miembros distintos de esta temporada.',

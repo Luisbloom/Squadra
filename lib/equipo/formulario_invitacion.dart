@@ -75,6 +75,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
   String _cargo = 'jugador';
   ({String correo, String cargo, String codigo})? _intento;
   bool _enviando = false, _creada = false, _copiado = false;
+  String? _estadoCorreo;
   ErrorCuenta? _error;
 
   bool get _crear => widget.temporada != null;
@@ -120,12 +121,8 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
           _cargo,
           _intento!.codigo,
         );
-        // El código también le llega por correo; si el correo falla, sigue
-        // aquí para compartirlo a mano.
-        unawaited(
-          avisarPorCorreo('invitacion', invitacion, codigo: _intento!.codigo),
-        );
         if (mounted) setState(() => _creada = true);
+        unawaited(_notificar(invitacion, _intento!.codigo));
       }
     } catch (causa) {
       if (!mounted) return;
@@ -138,6 +135,17 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
     } finally {
       if (mounted) setState(() => _enviando = false);
     }
+  }
+
+  Future<void> _notificar(String invitacion, String codigo) async {
+    String mensaje;
+    try {
+      await avisarPorCorreo('invitacion', invitacion, codigo: codigo);
+      mensaje = 'El servicio de correo ha aceptado el aviso.';
+    } catch (_) {
+      mensaje = 'Envío del correo sin confirmar. Puedes compartir el código.';
+    }
+    if (mounted) setState(() => _estadoCorreo = mensaje);
   }
 
   Future<void> _copiar() async {
@@ -186,6 +194,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
             spacing: 16,
             children: [
               if (_creada) ...[
+                Semantics(liveRegion: true, child: Text(_estadoCorreo ?? 'Enviando el aviso por correo…')),
                 Text(
                   'Comparte este código con ${_intento!.correo}. Podrá usarlo en «Unirse con código» desde Mis temporadas.',
                 ),

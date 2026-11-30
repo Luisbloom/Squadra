@@ -62,31 +62,66 @@ class _PanelBalanceState extends State<PanelBalance> {
   );
 
   /// Por defecto, el correo real; en las pruebas no se manda nada.
-  void _avisar(String tipo, String id) =>
-      unawaited((widget.avisar ?? avisarPorCorreo)(tipo, id));
+  Future<String> _avisar(String tipo, String id) async {
+    try {
+      await (widget.avisar ?? avisarPorCorreo)(tipo, id);
+      return '';
+    } catch (_) {
+      return ' Envío de los avisos por correo sin confirmar.';
+    }
+  }
 
-  StreamSubscription<void>? _enDirecto;
+  StreamSubscription<EventoTesoreria>? _enDirecto;
+  Timer? _reconexion;
+  bool _sinDirecto = false;
 
   @override
   void initState() {
     super.initState();
     _vuelta;
+    _escuchar();
+  }
+
+  void _escuchar() {
+    _enDirecto?.cancel();
     try {
-      _enDirecto = _servicio.cambios(widget.cuenta, widget.temporada.id).listen(
-        (_) {
-          if (mounted && !_ocupado) setState(() => _consulta = null);
-        },
-        // Sin directo la pantalla sigue sirviendo; se lee al volver.
-        onError: (_) {},
-      );
+      _enDirecto = _servicio
+          .cambios(widget.cuenta, widget.temporada.id)
+          .listen(
+            (evento) {
+              if (!mounted) return;
+              if (evento == EventoTesoreria.desconectada) {
+                _desconectada();
+                return;
+              }
+              _reconexion?.cancel();
+              _reconexion = null;
+              setState(() {
+                _sinDirecto = false;
+                _consulta = null;
+              });
+            },
+            onDone: _desconectada,
+            onError: (_) => _desconectada(),
+          );
     } catch (_) {
-      // Servicios sin directo (como los de las pruebas).
+      _desconectada();
     }
+  }
+
+  void _desconectada() {
+    if (!mounted) return;
+    setState(() => _sinDirecto = true);
+    _reconexion ??= Timer(const Duration(seconds: 10), () {
+      _reconexion = null;
+      _escuchar();
+    });
   }
 
   @override
   void dispose() {
     _vuelta.dispose();
+    _reconexion?.cancel();
     _enDirecto?.cancel();
     super.dispose();
   }
@@ -137,7 +172,10 @@ class _PanelBalanceState extends State<PanelBalance> {
       if (!mounted) return;
       final error = _interpretar(causa);
       if (error is TemporadaSoloLectura) widget.alActualizarFicha?.call();
-      setState(() => _aviso = error.mensaje);
+      setState(() {
+        _aviso = error.mensaje;
+        _consulta = null;
+      });
     } finally {
       if (mounted) setState(() => _ocupado = false);
     }
@@ -149,8 +187,7 @@ class _PanelBalanceState extends State<PanelBalance> {
       titulo: '¿Cobrar los saldos?',
       texto:
           'A cada uno que deba dinero por los gastos se le pedirá lo que debe '
-          'como un cobro del equipo, «Saldo de gastos». Podrás cambiar los '
-          'importes mientras no lo hayan pagado.',
+          'como un cobro del equipo, «Saldo de gastos».',
       accion: 'Cobrar saldos',
     );
     if (!seguro || !mounted) return;
@@ -161,60 +198,58 @@ class _PanelBalanceState extends State<PanelBalance> {
         widget.temporada.id,
         id,
       );
-      _avisar('cuota', id);
+      final correo = await _avisar('cuota', id);
       return 'Saldo de gastos pedido a $cuantos '
-          '${cuantos == 1 ? 'persona' : 'personas'}.';
+          '${cuantos == 1 ? 'persona' : 'personas'}.$correo';
     });
   }
 
-  Future<void> _devolver(
-    String usuario,
-    int importe,
-    String Function(String) nombre,
-  ) async {
-    final seguro = await confirmar(
-      context,
-      titulo: 'Devolver ${euros(importe)} a ${nombre(usuario)}',
-      texto:
-          'Sale de la caja. Dáselo (en mano, Bizum o transferencia) y '
-          'contará cuando ${nombre(usuario)} confirme que lo ha recibido.',
-      accion: 'Devolver',
+  final _intentosReembolso = <(String, int), String>{};
+
+  Future<void> _reembolsar(String usuario, String nombre, int maximo) async {
+    final importe = await showDialog<int>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _NuevoImporte(
+        titulo: 'Registrar reembolso a $nombre',
+        actual: maximo,
+        maximo: maximo,
+      ),
     );
-    if (!seguro || !mounted) return;
+    if (importe == null || !mounted) return;
     await _cambiar(() async {
+      final operacion = (usuario, importe);
+      final id = _intentosReembolso.putIfAbsent(operacion, nuevoIdentificador);
       await _servicio.devolver(
         widget.cuenta,
         widget.temporada.id,
-        id: nuevoIdentificador(),
+        id: id,
         usuario: usuario,
         importe: importe,
       );
-      return 'Devolución apuntada: falta que ${nombre(usuario)} la confirme.';
+      _intentosReembolso.remove(operacion);
+      return 'Reembolso registrado. Falta la confirmación de $nombre.';
     });
   }
 
-  Future<void> _responderDevolucion(SalidaCaja salida, bool recibida) async {
-    if (!recibida) {
-      final seguro = await confirmar(
-        context,
-        titulo: '¿No te ha llegado?',
-        texto:
-            'La devolución de ${euros(salida.importe)} quedará anulada y el '
-            'equipo te seguirá debiendo ese dinero.',
-        accion: 'No lo he recibido',
-      );
-      if (!seguro || !mounted) return;
-    }
+  Future<void> _responderReembolso(SalidaCaja salida, bool recibido) async {
+    final acepta = await confirmar(
+      context,
+      titulo: recibido
+          ? '¿Has recibido ${euros(salida.importe)}?'
+          : '¿Rechazar este reembolso?',
+      texto: recibido ? 'Se descontará de tu saldo a favor.' : 'El importe volverá a estar disponible en la caja y seguirá pendiente de reembolso.',
+      accion: recibido ? 'Confirmar recepción' : 'Rechazar',
+    );
+    if (!acepta || !mounted) return;
     await _cambiar(() async {
       await _servicio.responderDevolucion(
         widget.cuenta,
         widget.temporada.id,
         salida.id,
-        recibida: recibida,
+        recibida: recibido,
       );
-      return recibida
-          ? 'Devolución de ${euros(salida.importe)} confirmada.'
-          : 'Devolución rechazada.';
+      return recibido ? 'Recepción confirmada.' : 'Reembolso rechazado.';
     });
   }
 
@@ -245,67 +280,20 @@ class _PanelBalanceState extends State<PanelBalance> {
     });
   }
 
-  Future<void> _resolver(Pago pago, String accion) async {
-    if (accion == 'rechazar' || accion == 'anular') {
-      final seguro = await confirmar(
-        context,
-        titulo: accion == 'rechazar'
-            ? '¿No lo has recibido?'
-            : '¿Anular el pago?',
-        texto: accion == 'rechazar'
-            ? 'El pago de ${euros(pago.importe)} quedará rechazado y la deuda '
-                  'seguirá pendiente.'
-            : 'El pago de ${euros(pago.importe)} dejará de contar. Quedará en '
-                  'los movimientos como anulado.',
-        accion: accion == 'rechazar' ? 'Rechazar' : 'Anular',
-      );
-      if (!seguro || !mounted) return;
+  void _pagarCuota(Cuota cuota, CargoCuota cargo) {
+    if (cargo.usuarioId == widget.cuenta) {
+      _abrirTarjeta(nuevoIdentificador(), cuota.id, cargo.importe);
     }
-    await _cambiar(() async {
-      await _servicio.resolverPago(
-        widget.cuenta,
-        widget.temporada.id,
-        pago.id,
-        accion,
-      );
-      if (accion == 'confirmar') _avisar('recibo', pago.id);
-      return switch (accion) {
-        'confirmar' => 'Pago de ${euros(pago.importe)} confirmado.',
-        'rechazar' => 'Pago rechazado.',
-        'cancelar' => 'Pago cancelado.',
-        _ => 'Pago anulado.',
-      };
-    });
   }
 
-  Future<void> _pagarCuota(
-    Cuota cuota,
-    CargoCuota cargo,
-    String Function(String) nombre,
-  ) async {
-    final propio = cargo.usuarioId == widget.cuenta;
-    final responsable = widget.temporada.esResponsable;
-    final metodo = await elegirMetodo(
-      context,
-      titulo: propio
-          ? 'Pagar «${cuota.concepto}»: ${euros(cargo.importe)}'
-          : '${nombre(cargo.usuarioId)} ha pagado «${cuota.concepto}»',
-      explicacion: propio && !responsable
-          ? 'Con tarjeta se apunta solo. Si lo pagas de otra forma, dinos '
-                'cómo: contará cuando el responsable lo confirme.'
-          : propio
-          ? 'Con tarjeta se apunta solo; si no, dinos cómo lo has pagado.'
-          : '¿Cómo lo ha pagado? Contará en cuanto lo apuntes.',
-      conTarjeta: propio,
-    );
-    if (metodo == null || !mounted) return;
-    if (metodo == MetodoPago.tarjeta) {
-      await _cambiar(() async {
+  Future<void> _abrirTarjeta(String id, String cuota, int importe) =>
+      _cambiar(() async {
         final pagina = await _servicio.pagarConTarjeta(
           widget.cuenta,
           widget.temporada.id,
-          id: nuevoIdentificador(),
-          cuota: cuota.id,
+          id: id,
+          cuota: cuota,
+          importeEsperado: importe,
         );
         // En la web se paga en la misma pestaña y Stripe devuelve a la app;
         // en el móvil se abre el navegador y al volver se recarga.
@@ -319,80 +307,6 @@ class _PanelBalanceState extends State<PanelBalance> {
         return 'Pago con tarjeta abierto. Se apuntará solo en cuanto Stripe '
             'lo confirme.';
       });
-      return;
-    }
-    await _cambiar(() async {
-      final id = nuevoIdentificador();
-      final estado = await _servicio.pagarCuota(
-        widget.cuenta,
-        widget.temporada.id,
-        id: id,
-        cuota: cuota.id,
-        usuario: cargo.usuarioId,
-        metodo: metodo,
-      );
-      _avisar(estado == EstadoPago.confirmado ? 'recibo' : 'pago', id);
-      return estado == EstadoPago.confirmado
-          ? '${cuota.concepto}: ${euros(cargo.importe)} cobrados.'
-          : '${cuota.concepto}: pago apuntado, falta que el responsable lo '
-                'confirme.';
-    });
-  }
-
-  Future<void> _pagarConCaja(EstadoCaja caja) async {
-    if (_ocupado) return;
-    final pagado = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      barrierDismissible: false,
-      builder: (_) => FormularioSalida(
-        disponible: caja.ingresos - caja.salidas,
-        guardar: (id, concepto, importe, fecha, categoria) async {
-          try {
-            await _servicio.pagarConCaja(
-              widget.cuenta,
-              widget.temporada.id,
-              id: id,
-              concepto: concepto,
-              importe: importe,
-              fecha: fecha,
-              categoria: categoria,
-            );
-          } catch (causa) {
-            final error = _interpretar(causa);
-            if (error is TemporadaSoloLectura) widget.alActualizarFicha?.call();
-            throw error;
-          }
-        },
-      ),
-    );
-    if (pagado == true && mounted) {
-      setState(() {
-        _aviso = 'Gasto pagado con la caja.';
-        _consulta = null;
-      });
-    }
-  }
-
-  Future<void> _anularSalida(SalidaCaja salida) async {
-    final seguro = await confirmar(
-      context,
-      titulo: '¿Anular el gasto?',
-      texto:
-          '«${salida.concepto}» dejará de contar y sus ${euros(salida.importe)} '
-          'volverán a la caja. Quedará en la lista como anulado.',
-      accion: 'Anular',
-    );
-    if (!seguro || !mounted) return;
-    await _cambiar(() async {
-      await _servicio.anularSalida(
-        widget.cuenta,
-        widget.temporada.id,
-        salida.id,
-      );
-      return 'Gasto de la caja anulado.';
-    });
-  }
 
   Future<void> _nuevaCuota(List<MiembroEquipo> miembros) async {
     if (_ocupado) return;
@@ -425,9 +339,10 @@ class _PanelBalanceState extends State<PanelBalance> {
       ),
     );
     if (creada == true && mounted) {
-      _avisar('cuota', creadaId!);
+      final correo = await _avisar('cuota', creadaId!);
+      if (!mounted) return;
       setState(() {
-        _aviso = 'Cuota creada.';
+        _aviso = 'Cuota creada.$correo';
         _consulta = null;
       });
     }
@@ -491,28 +406,58 @@ class _PanelBalanceState extends State<PanelBalance> {
         spacing: 20,
         children: [
           if (_aviso != null) Semantics(liveRegion: true, child: Text(_aviso!)),
+          if (_sinDirecto)
+            Semantics(
+              liveRegion: true,
+              child: const Text(
+                'Sin conexión en directo. Los importes pueden haber cambiado.',
+              ),
+            ),
           // Arriba, solo lo que te toca a ti y lo que espera tu confirmación.
           LoTuyo(
             cuenta: widget.cuenta,
             cuotas: cuotas,
             pagos: pagos,
-            salidas: salidas,
             saldo: mio?.saldo ?? 0,
-            alPagar: activo
-                ? (c, cargo) => _pagarCuota(c, cargo, nombre)
-                : null,
+            alPagar: activo ? _pagarCuota : null,
             caja: responsable ? caja : null,
-            debajo: BloquePorConfirmar(
+            debajo: TarjetasPendientes(
               cuenta: widget.cuenta,
-              esResponsable: responsable,
               pagos: pagos,
-              nombre: nombre,
               concepto: concepto,
-              alResolver: activo ? _resolver : null,
-              salidas: salidas,
-              alResponder: activo ? _responderDevolucion : null,
+              alRetomar: activo
+                  ? (p) => _abrirTarjeta(p.id, p.cuota!, p.importe)
+                  : null,
             ),
           ),
+          for (final salida in salidas)
+            if (salida.beneficiario == widget.cuenta &&
+                !salida.confirmada &&
+                !salida.anulada)
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Confirma si has recibido ${euros(salida.importe)} de la caja.',
+                  ),
+                  Wrap(
+                    children: [
+                      TextButton(
+                        onPressed: activo
+                            ? () => _responderReembolso(salida, false)
+                            : null,
+                        child: const Text('No lo he recibido'),
+                      ),
+                      FilledButton(
+                        onPressed: activo
+                            ? () => _responderReembolso(salida, true)
+                            : null,
+                        child: const Text('Lo he recibido'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
           // El resto, de uno en uno.
           SegmentedButton<_Vista>(
             showSelectedIcon: false,
@@ -537,9 +482,7 @@ class _PanelBalanceState extends State<PanelBalance> {
                 esResponsable: responsable,
                 hoy: DateTime.now(),
                 alNueva: activo ? () => _nuevaCuota(miembros) : null,
-                alPagar: activo
-                    ? (c, cargo) => _pagarCuota(c, cargo, nombre)
-                    : null,
+                alPagar: activo ? _pagarCuota : null,
                 alEliminar: activo ? _eliminarCuota : null,
                 alEditar: activo
                     ? (c, cargo) => _editarCargo(c, cargo, nombre)
@@ -547,16 +490,15 @@ class _PanelBalanceState extends State<PanelBalance> {
               ),
             ],
             _Vista.saldos => [
-              if (responsable)
-                BloqueSaldos(
-                  saldos: [
-                    for (final f in filas)
-                      if (f.usuarioId != idCaja) f,
-                  ],
-                  salidas: salidas,
-                  nombre: nombre,
-                  alCobrar: activo ? _cobrarSaldos : null,
-                  alDevolver: activo ? (u, i) => _devolver(u, i, nombre) : null,
+              if (responsable &&
+                  filas.any((f) => f.usuarioId != idCaja && f.saldo < 0))
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: FilledButton.icon(
+                    onPressed: activo ? _cobrarSaldos : null,
+                    icon: const Icon(Icons.request_quote_outlined),
+                    label: const Text('Cobrar saldos'),
+                  ),
                 ),
               TablaSaldos(
                 cuenta: widget.cuenta,
@@ -564,22 +506,56 @@ class _PanelBalanceState extends State<PanelBalance> {
                 nombres: nombres,
                 total: gastos.fold(0, (s, g) => s + g.importe),
               ),
+              if (responsable)
+                for (final fila in filas.where(
+                  (f) => f.usuarioId != idCaja && f.saldo > 0,
+                ))
+                  Builder(
+                    builder: (context) {
+                      final pendientes = salidas
+                          .where(
+                            (s) =>
+                                s.beneficiario == fila.usuarioId &&
+                                !s.confirmada &&
+                                !s.anulada,
+                          )
+                          .fold(0, (total, s) => total + s.importe);
+                      final restante = fila.saldo - pendientes;
+                      final disponible = caja.ingresos - caja.salidas;
+                      final maximo = restante < disponible
+                          ? restante
+                          : disponible;
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          if (pendientes > 0)
+                            Text(
+                              '${nombre(fila.usuarioId)} tiene ${euros(pendientes)} pendientes de confirmar.',
+                            ),
+                          if (restante > 0)
+                            OutlinedButton(
+                              onPressed: activo && maximo > 0
+                                  ? () => _reembolsar(
+                                      fila.usuarioId,
+                                      nombre(fila.usuarioId),
+                                      maximo,
+                                    )
+                                  : null,
+                              child: Text(
+                                'Registrar reembolso a ${nombre(fila.usuarioId)}',
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                  ),
             ],
             _Vista.caja => [
-              BloqueCaja(
-                caja: caja,
-                salidas: salidas,
-                esResponsable: responsable,
-                alPagar: activo ? () => _pagarConCaja(caja) : null,
-                alAnular: activo ? _anularSalida : null,
-              ),
+              BloqueCaja(caja: caja, salidas: salidas),
               BloqueMovimientos(
-                cuenta: widget.cuenta,
-                esResponsable: responsable,
                 pagos: pagos,
                 nombre: nombre,
                 concepto: concepto,
-                alAnular: activo ? (p) => _resolver(p, 'anular') : null,
               ),
             ],
           },
@@ -602,9 +578,14 @@ typedef _Datos = ({
 
 /// Pide el nuevo importe de un cobro para una persona.
 class _NuevoImporte extends StatefulWidget {
-  const _NuevoImporte({required this.titulo, required this.actual});
+  const _NuevoImporte({
+    required this.titulo,
+    required this.actual,
+    this.maximo,
+  });
   final String titulo;
   final int actual;
+  final int? maximo;
 
   @override
   State<_NuevoImporte> createState() => _NuevoImporteState();
@@ -631,14 +612,23 @@ class _NuevoImporteState extends State<_NuevoImporte> {
         controller: _importe,
         autofocus: true,
         keyboardType: const TextInputType.numberWithOptions(decimal: true),
-        decoration: const InputDecoration(
-          labelText: 'Nuevo importe',
+        decoration: InputDecoration(
+          labelText: widget.maximo == null
+              ? 'Nuevo importe'
+              : 'Importe ya entregado',
+          helperText: widget.maximo == null
+              ? null
+              : 'Registra el dinero entregado fuera de Squadra.',
+          helperMaxLines: 2,
           suffixText: '€',
         ),
         validator: (valor) {
           final importe = leerEuros(valor ?? '');
           if (importe == null) return 'Escribe un importe como 15,00.';
           if (importe <= 0) return 'El importe debe ser positivo.';
+          if (widget.maximo case final maximo? when importe > maximo) {
+            return 'El máximo disponible es ${euros(maximo)}.';
+          }
           return null;
         },
       ),
