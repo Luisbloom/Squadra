@@ -19,7 +19,6 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 | **Artifacts de Claude** | Maquetas visuales para elegir el diseño antes de programarlo |
 | **Chrome sin interfaz + CDP** | Capturas automáticas de la app web, sin la extensión |
 
-Todo el código está en Git con commits pequeños, escritos en español por la IA y revisados antes de subirlos.
 
 ---
 
@@ -42,10 +41,10 @@ Todo el código está en Git con commits pequeños, escritos en español por la 
 | 20/11 | Codex | Primera versión: arranque, cuentas, temporadas, invitaciones, equipo y agenda, con SQL completo (RLS, funciones, reparto, bucket privado) | Usar Claude como herramienta principal y Codex como segunda opinión |
 | 23/11 | Claude | Auditoría de lo hecho por Codex: compilaba y los tests pasaban, pero **todo se había probado contra un PostgreSQL local** y el Supabase real estaba vacío. Rehízo el plan en módulos, aplicó y registró las migraciones reales, creó cuentas de prueba y la primera prueba real (invitaciones, Realtime, permisos). Gastos con reparto en céntimos | Quitar una portada de club con datos inventados; aprobar el plan por módulos y la primera dirección de diseño |
 | 24/11 | Claude | Estética nueva en toda la app (carpeta del entrenador, cartas, menú tipo videojuego), documentos con subida en tres pasos y la ampliación de liquidación de saldos con pruebas reales | Elegir entre varias maquetas cada pantalla; que el dinero pase por un tesorero en vez de pagos cruzados |
-| 25/11 | Claude | Tesorería completa: pagos, caja, cuotas, Stripe Checkout con webhook firmado, avisos con Resend y recordatorios con pg_cron | **Stripe y Resend obligatorios** (requisito del profesor), Stripe en modo prueba, «todo al equipo» y pagar siempre el importe exacto |
+| 25/11 | Claude | Tesorería completa: pagos, caja, cuotas, Stripe Checkout con webhook firmado, avisos con Resend y recordatorios con pg_cron | **Stripe y Resend obligatorios**, Stripe en modo prueba, «todo al equipo» y pagar siempre el importe exacto |
 | 26-28/11 | Claude | Asistencia y convocatoria, recibos de tarjeta con reintento, fotos de perfil con encuadre, alineación por partido, gastos compartidos y escudo de la temporada | Revisar cada pantalla con capturas y pedir ajustes |
-| 30/11 | Codex | Revisión exhaustiva del proyecto: señaló que la demo no era reproducible, faltaban reembolsos y rectificación de gastos, había errores que se tragaban en silencio y la firma de Android era la de depuración. Empezó a corregirlo y **se quedó sin créditos a medias** | Pedir que se corrigiera todo lo encontrado |
-| 30/11 | Claude | Retomó el trabajo de Codex desde su transcripción: terminó y verificó las correcciones, aplicó las migraciones pendientes y organizó 9 commits por funcionalidad. Pantalla de acceso con explicación de la app, documentación con capturas, secretos en `.env` comprobados contra producción, rotación de la clave de Resend, dos fallos corregidos con su prueba, demo local reproducible y plan cerrado | Elegir el diseño de la pantalla de acceso, autorizar cada publicación y cada cambio en producción, y la estructura final de la documentación |
+| 30/11 | Codex | Revisión exhaustiva del proyecto: señaló que la demo no era reproducible, faltaban reembolsos y rectificación de gastos, había errores que se tragaban en silencio y la firma de Android era la de depuración. | Pedir una auditoria completa de la app para situar los errores. |
+| 30/11 | Claude | Retomó el trabajo de Codex desde la memoria de obsidian: terminó y verificó las correcciones, aplicó las migraciones pendientes. Pantalla de acceso con explicación de la app, documentación con capturas, secretos en `.env` comprobados contra producción, rotación de la clave de Resend, dos fallos corregidos con su prueba, demo local reproducible y plan cerrado | Elegir el diseño de la pantalla de acceso, autorizar cada publicación y cada cambio en producción, y la estructura final de la documentación |
 
 En total, 114 commits entre el 20 y el 30 de noviembre de 2026, a los que se suma el de esta documentación.
 
