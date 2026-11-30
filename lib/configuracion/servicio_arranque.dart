@@ -19,8 +19,10 @@ class ConfiguracionSupabase {
 
   void validar() {
     final uri = Uri.tryParse(url);
+    // HTTP solo para el Supabase local de la demo (scripts/demo-local.ps1).
+    final local = const {'localhost', '127.0.0.1', '::1'}.contains(uri?.host);
     if (uri == null ||
-        uri.scheme != 'https' ||
+        !(uri.scheme == 'https' || (uri.scheme == 'http' && local)) ||
         uri.host.isEmpty ||
         uri.userInfo.isNotEmpty ||
         uri.hasQuery ||

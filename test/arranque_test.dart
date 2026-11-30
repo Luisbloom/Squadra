@@ -109,10 +109,24 @@ void main() {
           throwsA(isA<ErrorConfiguracion>()),
         );
       }
+      // HTTP solo vale para el Supabase local de la demo.
+      for (final urlLocal in [
+        'http://127.0.0.1:55321',
+        'http://localhost:55321',
+      ]) {
+        expect(
+          ConfiguracionSupabase(
+            url: urlLocal,
+            clavePublicable: clavePublicable,
+          ).validar,
+          returnsNormally,
+        );
+      }
       for (final urlInvalida in [
         '',
         'https:/sin-host',
         'http://club.example.org',
+        'http://192.168.1.10:55321',
         'https://usuario@club.example.org',
       ]) {
         expect(
