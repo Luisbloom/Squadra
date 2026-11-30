@@ -26,9 +26,13 @@ Actividad _actividad(
   String hora,
   CategoriaActividad categoria, {
   String autor = 'ana',
+  String? pabellon,
+  Map<String, bool> respuestas = const {},
 }) => Actividad(
   id: id,
   autorId: autor,
+  pabellon: pabellon,
+  respuestas: respuestas,
   titulo: id,
   fecha: DateTime(2026, 11, dia),
   inicio: hora,
@@ -42,6 +46,7 @@ Future<void> _montar(
   bool archivada = false,
   double ancho = 1100,
   VoidCallback? alActualizarFicha,
+  Future<bool> Function(Uri)? abrirMapa,
 }) async {
   tester.view.devicePixelRatio = 1;
   tester.view.physicalSize = Size(ancho, 820);
@@ -63,6 +68,7 @@ Future<void> _montar(
               archivada: archivada,
             ),
             servicio: agenda,
+            abrirMapa: abrirMapa ?? (_) async => true,
             alCaducar: () => fail('La cuenta está activa'),
             alActualizarFicha: alActualizarFicha ?? () {},
           ),
@@ -93,11 +99,19 @@ void main() {
     tester,
   ) async {
     final agenda = AgendaDePrueba([
-      _actividad('Copa', 8, '17:00', CategoriaActividad.partido),
+      _actividad(
+        'Copa',
+        8,
+        '17:00',
+        CategoriaActividad.partido,
+        respuestas: {'marcos': true},
+      ),
     ]);
     await _montar(tester, agenda, cargo: 'jugador');
     await _pulsar(tester, find.text('Voy'));
     expect(agenda.participaciones.single, ('Copa', true, null));
+    expect(find.text('Convocatoria (0/14)'), findsNothing);
+    expect(find.text('Marcos'), findsNothing);
     await _montar(tester, agenda);
     await _pulsar(tester, find.text('Convocatoria (0/14)'));
     await _pulsar(tester, find.text('Marcos'));
@@ -107,7 +121,16 @@ void main() {
     'el jugador ve altas, cambios y bajas de otro día sin refrescar y mantiene el filtro',
     (tester) async {
       final agenda = AgendaDePrueba();
-      await _montar(tester, agenda, cargo: 'jugador');
+      final rutas = <Uri>[];
+      await _montar(
+        tester,
+        agenda,
+        cargo: 'jugador',
+        abrirMapa: (uri) async {
+          rutas.add(uri);
+          return true;
+        },
+      );
       await _pulsar(tester, find.byTooltip('Filtrar por categoría'));
       await _pulsar(tester, find.text('Entrenamiento').last);
       final sesion = _actividad(
@@ -115,6 +138,7 @@ void main() {
         3,
         '19:00',
         CategoriaActividad.entrenamiento,
+        pabellon: 'Pista Norte',
       );
       agenda.filas[sesion.id] = sesion;
       agenda.filas['Derbi'] = _actividad(
@@ -128,6 +152,8 @@ void main() {
       expect(find.text('Presión alta'), findsOneWidget);
       expect(find.text('Derbi'), findsNothing);
       expect(find.byTooltip('Acciones de Presión alta'), findsNothing);
+      await _pulsar(tester, find.text('Cómo llegar'));
+      expect(rutas.single.queryParameters['destination'], 'Pista Norte');
 
       agenda.filas[sesion.id] = Actividad(
         id: sesion.id,
@@ -137,10 +163,19 @@ void main() {
         categoria: sesion.categoria,
         fecha: sesion.fecha,
         pabellon: 'El Prado',
+        direccion: 'Calle León & Sol, 2',
       );
       agenda.eventos.add(EventoAgenda.revision);
       await tester.pumpAndSettle();
       expect(find.text('Entrenamiento · El Prado'), findsOneWidget);
+      await _pulsar(tester, find.text('Cómo llegar'));
+      expect(rutas.last.scheme, 'https');
+      expect(rutas.last.host, 'www.google.com');
+      expect(rutas.last.path, '/maps/dir/');
+      expect(rutas.last.queryParameters, {
+        'api': '1',
+        'destination': 'El Prado, Calle León & Sol, 2',
+      });
       agenda.filas.remove(sesion.id);
       agenda.eventos.add(EventoAgenda.revision);
       await tester.pumpAndSettle();

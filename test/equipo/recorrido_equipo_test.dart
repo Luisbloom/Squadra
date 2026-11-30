@@ -264,15 +264,9 @@ void main() {
         ..esperaCreacion = Completer<void>();
       await _montar(tester, club, tamano: const Size(390, 844));
       await _abrirEquipo(tester);
-      // Topes del reglamento: 5 en pista y 14 en el acta.
-      expect(
-        find.textContaining('Hasta 14 en el acta de cada partido'),
-        findsOneWidget,
-      );
-      expect(
-        find.bySemanticsLabel(RegExp(r'^En pista: \d de 5$')),
-        findsOneWidget,
-      );
+      expect(find.text('Equipo completo'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^En pista:')), findsNothing);
+      await _pulsar(tester, find.text('Invitaciones'));
       expect(
         find.text('Aún no hay invitaciones para esta temporada.'),
         findsOneWidget,
@@ -329,6 +323,7 @@ void main() {
       expect(find.text('Código copiado'), findsOneWidget);
       tester.view.resetViewInsets();
       await _pulsar(tester, find.text('Volver al equipo'));
+      await _pulsar(tester, find.text('Invitaciones'));
       expect(find.text(_correo), findsOneWidget);
       expect(find.textContaining('Pendiente · Caduca el'), findsOneWidget);
       expect(find.text(club.codigos.first), findsNothing);
@@ -393,9 +388,9 @@ void main() {
       expect(club.invitadas, isEmpty);
       await _pulsar(tester, find.byTooltip('Volver a mis temporadas'));
       expect(find.text(_datos.nombre), findsOneWidget);
-      // La tarjeta muestra el cargo como pastilla y el rol aparte.
+      // La tarjeta muestra solo el cargo deportivo; el permiso va dentro.
       expect(find.text('Capitán'), findsOneWidget);
-      expect(find.text('Editor'), findsOneWidget);
+      expect(find.text('Editor'), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -409,7 +404,9 @@ void main() {
       await _montar(tester, club);
       await _abrirEquipo(tester);
       expect(find.text('Sin conexión con la plantilla.'), findsOneWidget);
+      await _pulsar(tester, find.text('Invitaciones'));
       expect(find.text(_correo), findsOneWidget);
+      await _pulsar(tester, find.text('Equipo completo'));
       club.sinRed = false;
       await _pulsar(tester, find.text('Reintentar'));
       expect(find.byTooltip('Cambiar cargo de Lucía'), findsNothing);
@@ -418,13 +415,16 @@ void main() {
       await _pulsar(tester, find.text('Guardar cargo'));
       expect(club.plantilla['marcos'], 'entrenador');
       expect(find.text('Entrenador · Editor'), findsOneWidget);
+      await _pulsar(tester, find.text('Invitaciones'));
       final revocar = find.byTooltip('Revocar invitación a $_correo');
       await _pulsar(tester, revocar);
       await _pulsar(tester, find.text('Cancelar'));
       expect(club.revocaciones, 0);
+      await _pulsar(tester, find.text('Invitaciones'));
       await _pulsar(tester, revocar);
       await _pulsar(tester, find.text('Revocar'));
       expect(club.revocaciones, 1);
+      await _pulsar(tester, find.text('Invitaciones'));
       expect(find.text('Capitán · Revocada'), findsOneWidget);
       expect(revocar, findsNothing);
       for (final (estado, etiqueta) in [
@@ -433,6 +433,7 @@ void main() {
       ]) {
         club.estado = estado;
         await _pulsar(tester, find.byTooltip('Actualizar equipo'));
+        await _pulsar(tester, find.text('Invitaciones'));
         expect(find.textContaining(etiqueta), findsOneWidget);
         expect(revocar, findsNothing);
       }
@@ -468,7 +469,7 @@ void main() {
       expect(find.text('Invitar al equipo'), findsNothing);
       expect(find.byTooltip('Cambiar cargo de Marcos'), findsNothing);
       expect(find.byTooltip('Revocar invitación a $_correo'), findsNothing);
-      expect(find.text('Invitaciones'), findsOneWidget);
+      await _pulsar(tester, find.text('Invitaciones'));
       expect(find.text(_correo), findsOneWidget);
       expect(tester.takeException(), isNull);
     },

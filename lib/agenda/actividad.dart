@@ -20,6 +20,7 @@ class Actividad {
     required this.categoria,
     this.respuestas = const {},
     this.convocados = const {},
+    this.titulares = const {},
     this.fin,
     this.convocatoria,
     this.pabellon,
@@ -30,6 +31,7 @@ class Actividad {
 
   final Map<String, bool> respuestas;
   final Set<String> convocados;
+  final Map<String, String> titulares;
   final String id, autorId, titulo, inicio;
   final DateTime fecha;
   final CategoriaActividad categoria;

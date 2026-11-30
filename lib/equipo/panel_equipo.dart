@@ -1,3 +1,8 @@
+import 'dart:async';
+
+import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/proximo_partido.dart';
+import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
@@ -20,6 +25,7 @@ class PanelEquipo extends StatefulWidget {
     required this.alCaducar,
     required this.alActualizar,
     this.servicio,
+    this.servicioAgenda,
   });
 
   final String usuarioId;
@@ -27,24 +33,69 @@ class PanelEquipo extends StatefulWidget {
   final VoidCallback alCaducar;
   final VoidCallback alActualizar;
   final ServicioEquipo? servicio;
+  final ServicioAgenda? servicioAgenda;
 
   @override
   State<PanelEquipo> createState() => _PanelEquipoState();
 }
 
+enum _VistaPlantilla { partido, equipo, invitaciones }
+
 class _PanelEquipoState extends State<PanelEquipo> {
   late final _servicio = widget.servicio ?? EquipoSupabase();
-  late Future<List<MiembroEquipo>> _miembros = _leerMiembros();
-  Future<List<MiembroEquipo>> _leerMiembros() =>
-      _leer(() => _servicio.miembros(widget.usuarioId, widget.temporada.id));
+  _VistaPlantilla? _vista;
+  late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
+  StreamSubscription<EventoAgenda>? _cambiosAgenda;
+  late Future<Actividad?> _partido = _leerPartido();
+  Future<Actividad?> _leerPartido() => _leer(() async {
+    if (widget.temporada.archivada) return null;
+    final actividades = await _agenda.listar(
+      widget.usuarioId,
+      widget.temporada.id,
+    );
+    return partidoParaAlineacion(actividades, DateTime.now());
+  });
+  @override
+  void initState() {
+    super.initState();
+    if (!widget.temporada.archivada) {
+      _cambiosAgenda = _agenda
+          .vigilar(widget.usuarioId, widget.temporada.id)
+          .listen(
+            (evento) {
+              if (mounted && evento != EventoAgenda.desconectada) {
+                setState(() {
+                  _partido = _leerPartido();
+                });
+              }
+            },
+            onError: (Object error) {
+              if (mounted && error is SesionCaducada) widget.alCaducar();
+            },
+          );
+    }
+  }
+
+  @override
+  void dispose() {
+    _cambiosAgenda?.cancel();
+    super.dispose();
+  }
+
+  late final Future<List<MiembroEquipo>> _miembros = _leer(
+    () => _servicio.miembros(widget.usuarioId, widget.temporada.id),
+  );
+
   late final _invitaciones = _leer(
     () => _servicio.invitaciones(widget.usuarioId, widget.temporada.id),
   );
 
   /// Las cartas de la plantilla.
-  late Future<List<(MiembroEquipo, DatosCarta)>> _cartas = _leerCartas();
-  Future<List<(MiembroEquipo, DatosCarta)>> _leerCartas() => _miembros.then(
-    (miembros) => porOrdenDeAlta(cartasDelEquipo(miembros), miembros),
+  late final _cartas = _miembros.then(
+    (miembros) => porOrdenDeAlta(
+      cartasDelEquipo(miembros, escudo: widget.temporada.escudo),
+      miembros,
+    ),
   );
   bool _gestionando = false;
   bool get _permiteCambios =>
@@ -182,6 +233,12 @@ class _PanelEquipoState extends State<PanelEquipo> {
               ],
             ),
           ),
+          if (_puedeEditarFicha(miembro))
+            IconButton(
+              onPressed: _gestionando ? null : () => _editarFicha(miembro),
+              tooltip: 'Editar ficha de ${miembro.nombre}',
+              icon: const Icon(Icons.badge_outlined),
+            ),
           if (editable)
             IconButton(
               onPressed: _gestionando ? null : () => _cambiarCargo(miembro),
@@ -232,16 +289,13 @@ class _PanelEquipoState extends State<PanelEquipo> {
   /// Responsable, capitán y entrenador cambian la alineación mientras la
   /// temporada no esté archivada.
   bool get _alineable => widget.temporada.puedeEscribir;
-  String? _avisoAlineacion;
+  (String, String)? _avisoAlineacion;
 
-  /// Vuelve a leer solo la plantilla: un cambio de alineación no afecta a las
-  /// demás secciones, así que no hace falta recargar la ficha.
-  void _releerPlantilla() => setState(() {
-    _miembros = _leerMiembros();
-    _cartas = _leerCartas();
-  });
-
-  Future<void> _alinear(Future<void> Function() cambio, String hecho) async {
+  Future<void> _alinear(
+    String partido,
+    Future<void> Function() cambio,
+    String hecho,
+  ) async {
     if (_gestionando) return;
     setState(() {
       _gestionando = true;
@@ -250,8 +304,10 @@ class _PanelEquipoState extends State<PanelEquipo> {
     try {
       await cambio();
       if (!mounted) return;
-      setState(() => _avisoAlineacion = hecho);
-      _releerPlantilla();
+      setState(() {
+        _avisoAlineacion = (partido, hecho);
+        _partido = _leerPartido();
+      });
     } catch (causa) {
       if (!mounted) return;
       final error = interpretarErrorEquipo(causa);
@@ -259,12 +315,14 @@ class _PanelEquipoState extends State<PanelEquipo> {
         widget.alCaducar();
         return;
       }
-      setState(() => _avisoAlineacion = error.mensaje);
+      setState(() => _avisoAlineacion = (partido, error.mensaje));
       // Otro cambio pudo llegar antes: se vuelve a leer lo que hay.
       if (error is TemporadaSoloLectura) {
         widget.alActualizar();
       } else {
-        _releerPlantilla();
+        setState(() {
+          _partido = _leerPartido();
+        });
       }
     } finally {
       if (mounted) setState(() => _gestionando = false);
@@ -272,18 +330,21 @@ class _PanelEquipoState extends State<PanelEquipo> {
   }
 
   Future<void> _cambiar(
+    String partido,
     MiembroEquipo jugador,
     String? puesto, {
     MiembroEquipo? por,
   }) {
     final nombrePuesto = abreviaturaPosicion(puesto, 'jugador');
     return _alinear(
+      partido,
       () => _servicio.cambiarAlineacion(
         widget.usuarioId,
         widget.temporada.id,
         jugador.usuarioId,
         puesto,
         por: por?.usuarioId,
+        partido: partido,
       ),
       puesto == null
           ? '${jugador.nombre}, al banquillo.'
@@ -295,13 +356,11 @@ class _PanelEquipoState extends State<PanelEquipo> {
     );
   }
 
-  void _soltar(MiembroEquipo entra, String puesto, MiembroEquipo? sobre) =>
-      _cambiar(entra, puesto, por: sobre);
-
-  Future<void> _completar() => _alinear(() async {
+  Future<void> _completar(String partido) => _alinear(partido, () async {
     final puestos = await _servicio.completarAlineacion(
       widget.usuarioId,
       widget.temporada.id,
+      partido: partido,
     );
     if (puestos == 0) {
       throw const ErrorCuenta('No hay suplentes para esos puestos.');
@@ -378,6 +437,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
   );
 
   void _opciones(
+    String partido,
     MiembroEquipo m,
     ({
       List<MiembroEquipo> titulares,
@@ -409,14 +469,14 @@ class _PanelEquipoState extends State<PanelEquipo> {
               Icons.swap_vert,
               'Entra ${s.nombre}',
               _detalle(s),
-              () => _cambiar(s, m.puesto, por: m),
+              () => _cambiar(partido, s, m.puesto, por: m),
             ),
           _seccionHoja('Otras acciones'),
           _opcion(
             Icons.event_seat_outlined,
             'Mandar al banquillo',
             null,
-            () => _cambiar(m, null),
+            () => _cambiar(partido, m, null),
           ),
         ] else if (!tecnico) ...[
           _seccionHoja('Sacar a la pista'),
@@ -425,7 +485,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
               Icons.add_circle_outline,
               'Puesto libre de ${abreviaturaPosicion(puesto, 'jugador')}',
               null,
-              () => _cambiar(m, puesto),
+              () => _cambiar(partido, m, puesto),
             ),
           for (final t in datos.titulares.where(
             (t) => t.posicion == m.posicion || t.puesto == m.posicion,
@@ -434,7 +494,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
               Icons.swap_vert,
               'En lugar de ${t.nombre}',
               'Juega de ${abreviaturaPosicion(t.puesto, 'jugador')}',
-              () => _cambiar(m, t.puesto, por: t),
+              () => _cambiar(partido, m, t.puesto, por: t),
             ),
           for (final t in datos.titulares.where(
             (t) => t.posicion != m.posicion && t.puesto != m.posicion,
@@ -443,7 +503,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
               Icons.swap_vert,
               'En lugar de ${t.nombre}',
               'Juega de ${abreviaturaPosicion(t.puesto, 'jugador')}',
-              () => _cambiar(m, t.puesto, por: t),
+              () => _cambiar(partido, m, t.puesto, por: t),
             ),
         ],
         if (_puedeEditarFicha(m)) ...[
@@ -460,6 +520,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
   }
 
   void _elegirParaHueco(
+    String partido,
     String puesto,
     ({
       List<MiembroEquipo> titulares,
@@ -481,7 +542,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
           Icons.add_circle_outline,
           s.nombre,
           _detalle(s),
-          () => _cambiar(s, puesto),
+          () => _cambiar(partido, s, puesto),
         ),
     ],
   );
@@ -525,14 +586,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
       spacing: 8,
       runSpacing: 8,
       children: [
-        TituloHoja(
-          'Plantilla',
-          nota: widget.temporada.archivada
-              ? 'El quinteto en la pista.'
-              : _alineable
-              ? 'Toca una carta para hacer un cambio o arrástrala sobre otra.'
-              : 'Toca tu carta para cambiar tu posición y tu dorsal.',
-        ),
+        const TituloHoja('Plantilla'),
         Wrap(
           crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 4,
@@ -552,14 +606,22 @@ class _PanelEquipoState extends State<PanelEquipo> {
         ),
       ],
     );
-    final quinteto = Lectura<List<(MiembroEquipo, DatosCarta)>>(
+    Widget dibujarEquipo(
+      Actividad partido,
+    ) => Lectura<List<(MiembroEquipo, DatosCarta)>>(
       clave: ('quinteto', widget.usuarioId, widget.temporada.id),
       futuro: _cartas,
-      cargando: const SizedBox.shrink(),
-      error: (_) => const SizedBox.shrink(),
+      cargando: const LinearProgressIndicator(),
+      error: (_) => ErrorLecturaTemporada(
+        'No se pudo cargar la plantilla.',
+        reintentar: widget.alActualizar,
+      ),
       datos: (cartas) {
-        if (cartas.isEmpty) return const SizedBox.shrink();
-        final (:pista, :banquillo, :libres) = alinear(cartas);
+        final seleccion = cartasDelPartido(cartas, partido);
+        if (seleccion.isEmpty) {
+          return const Text('Todavía no hay convocados para este partido.');
+        }
+        final (:pista, :banquillo, :libres) = alinear(seleccion);
         // El cuerpo técnico no juega: va aparte y no cuenta como jugador.
         final suplentes = [
           for (final b in banquillo)
@@ -569,7 +631,6 @@ class _PanelEquipoState extends State<PanelEquipo> {
           for (final b in banquillo)
             if (b.$1.cargo == 'entrenador') b,
         ];
-        final jugadores = pista.length + suplentes.length;
         const plazasBanquillo = maximoEnActa - jugadoresEnPista;
         final alineable = _alineable;
         // Quien puede cambiar la alineación abre las opciones de cualquier
@@ -580,8 +641,9 @@ class _PanelEquipoState extends State<PanelEquipo> {
           suplentes: [for (final s in suplentes) s.$1],
           libres: [for (final l in libres) l.$1],
         );
-        void abrir(MiembroEquipo m) =>
-            alineable ? _opciones(m, datosAlineacion) : _editarFicha(m);
+        void abrir(MiembroEquipo m) => alineable
+            ? _opciones(partido.id, m, datosAlineacion)
+            : _editarFicha(m);
         Widget cartaBanquillo((MiembroEquipo, DatosCarta) c, double ancho) =>
             CartaArrastrable(
               miembro: c.$1,
@@ -596,15 +658,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
         // Soltar una carta de la pista en el banquillo la manda al banquillo.
         Widget banco(double ancho) => DragTarget<MiembroEquipo>(
           onWillAcceptWithDetails: (d) => alineable && d.data.puesto != null,
-          onAcceptWithDetails: (d) => _alinear(
-            () => _servicio.cambiarAlineacion(
-              widget.usuarioId,
-              widget.temporada.id,
-              d.data.usuarioId,
-              null,
-            ),
-            '${d.data.nombre}, al banquillo.',
-          ),
+          onAcceptWithDetails: (d) => _cambiar(partido.id, d.data, null),
           builder: (context, candidatos, _) => AnimatedContainer(
             duration: const Duration(milliseconds: 120),
             padding: const EdgeInsets.all(8),
@@ -652,25 +706,23 @@ class _PanelEquipoState extends State<PanelEquipo> {
               crossAxisAlignment: WrapCrossAlignment.end,
               children: [
                 _Recuento('En pista', pista.length, jugadoresEnPista),
-                _Recuento('Jugadores', jugadores, maximoEnActa),
-                Text(
-                  jugadores > maximoEnActa
-                      ? 'Sois más de $maximoEnActa: en cada partido solo '
-                            'entran $maximoEnActa en el acta.'
-                      : 'Hasta $maximoEnActa en el acta de cada partido: '
-                            '$jugadoresEnPista en pista y '
-                            '$plazasBanquillo suplentes.',
-                  style: const TextStyle(color: TemaSquadra.tenue),
+                _Recuento(
+                  'Convocados',
+                  partido.convocados.length,
+                  maximoEnActa,
                 ),
                 if (completable)
                   OutlinedButton.icon(
-                    onPressed: _gestionando ? null : _completar,
+                    onPressed: _gestionando
+                        ? null
+                        : () => _completar(partido.id),
                     icon: const Icon(Icons.auto_fix_high_outlined),
                     label: const Text('Completar alineación'),
                   ),
               ],
             ),
-            if (_avisoAlineacion case final aviso?)
+            if (_avisoAlineacion case (final id, final aviso)
+                when id == partido.id)
               Semantics(liveRegion: true, child: Text(aviso)),
             PistaPlantilla(
               pista: pista,
@@ -678,9 +730,13 @@ class _PanelEquipoState extends State<PanelEquipo> {
               puedeEditar: pulsable,
               alPulsar: abrir,
               alPulsarHueco: alineable
-                  ? (puesto) => _elegirParaHueco(puesto, datosAlineacion)
+                  ? (puesto) =>
+                        _elegirParaHueco(partido.id, puesto, datosAlineacion)
                   : null,
-              alSoltar: alineable ? _soltar : null,
+              alSoltar: alineable
+                  ? (jugador, puesto, por) =>
+                        _cambiar(partido.id, jugador, puesto, por: por)
+                  : null,
             ),
             banco(76),
             if (tecnicos.isNotEmpty) ...[
@@ -695,63 +751,77 @@ class _PanelEquipoState extends State<PanelEquipo> {
         );
       },
     );
-    final cargos = Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        const TituloHoja('Cargos', tamano: 24),
-        const SizedBox(height: 8),
-        _lista(_miembros, 'miembros', 'No hay miembros visibles.', _miembro),
-      ],
-    );
-    final invitaciones = !widget.temporada.esResponsable
-        ? null
-        : Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Semantics(
-                header: true,
-                child: const TituloHoja('Invitaciones', tamano: 24),
+    final quinteto = FutureBuilder<Actividad?>(
+      future: _partido,
+      builder: (context, estado) {
+        if (estado.connectionState != ConnectionState.done &&
+            !estado.hasData &&
+            _vista == null) {
+          return const LinearProgressIndicator();
+        }
+        final partido = estado.data;
+        final vista =
+            _vista ??
+            (partido == null || partido.convocados.isEmpty
+                ? _VistaPlantilla.equipo
+                : _VistaPlantilla.partido);
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 12,
+          children: [
+            Wrap(
+              spacing: 8,
+              children: [
+                for (final (opcion, nombre) in [
+                  if (!widget.temporada.archivada)
+                    (_VistaPlantilla.partido, 'Próximo partido'),
+                  (_VistaPlantilla.equipo, 'Equipo completo'),
+                  if (widget.temporada.esResponsable)
+                    (_VistaPlantilla.invitaciones, 'Invitaciones'),
+                ])
+                  ChoiceChip(
+                    label: Text(nombre),
+                    selected: vista == opcion,
+                    onSelected: (_) => setState(() => _vista = opcion),
+                  ),
+              ],
+            ),
+            if (estado.hasError && vista != _VistaPlantilla.invitaciones)
+              ErrorLecturaTemporada(
+                'No se pudo cargar la convocatoria.',
+                reintentar: widget.alActualizar,
               ),
-              const SizedBox(height: 8),
+            if (vista == _VistaPlantilla.equipo)
+              _lista(
+                _miembros,
+                'miembros',
+                'No hay miembros visibles.',
+                _miembro,
+              )
+            else if (vista == _VistaPlantilla.invitaciones)
               _lista(
                 _invitaciones,
                 'invitaciones',
                 'Aún no hay invitaciones para esta temporada.',
                 _invitacion,
+              )
+            else if (partido != null) ...[
+              TituloHoja(
+                partido.titulo,
+                nota: '${fechaCorta(partido.fecha)} · ${partido.inicio}',
+                tamano: 24,
               ),
-            ],
-          );
+              dibujarEquipo(partido),
+            ] else if (!estado.hasError)
+              const Text('No hay próximos partidos programados.'),
+          ],
+        );
+      },
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       spacing: 16,
-      children: [
-        cabecera,
-        LayoutBuilder(
-          builder: (context, limites) =>
-              limites.maxWidth >= 860 &&
-                  MediaQuery.textScalerOf(context).scale(16) <= 23
-              ? Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  spacing: 36,
-                  children: [
-                    Expanded(flex: 5, child: quinteto),
-                    Expanded(
-                      flex: 4,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        spacing: 24,
-                        children: [cargos, ?invitaciones],
-                      ),
-                    ),
-                  ],
-                )
-              : Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  spacing: 24,
-                  children: [quinteto, cargos, ?invitaciones],
-                ),
-        ),
-      ],
+      children: [cabecera, quinteto],
     );
   }
 }

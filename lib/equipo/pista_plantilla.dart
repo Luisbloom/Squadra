@@ -1,5 +1,6 @@
 import 'dart:math';
 
+import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
@@ -36,6 +37,26 @@ List<(MiembroEquipo, DatosCarta)> porOrdenDeAlta(
   return [...cartas]
     ..sort((a, b) => orden[a.$1.usuarioId]!.compareTo(orden[b.$1.usuarioId]!));
 }
+
+List<(MiembroEquipo, DatosCarta)> cartasDelPartido(
+  List<(MiembroEquipo, DatosCarta)> cartas,
+  Actividad partido,
+) => [
+  for (final (miembro, carta) in cartas)
+    if (partido.convocados.contains(miembro.usuarioId))
+      (
+        (
+          usuarioId: miembro.usuarioId,
+          nombre: miembro.nombre,
+          fotoRevision: miembro.fotoRevision,
+          cargo: miembro.cargo,
+          posicion: miembro.posicion,
+          dorsal: miembro.dorsal,
+          puesto: partido.titulares[miembro.usuarioId],
+        ),
+        carta,
+      ),
+];
 
 /// Reparte la plantilla entre la pista y el banquillo según el puesto guardado
 /// de cada uno (la alineación); sin puesto, o si no cabe, al banquillo. El

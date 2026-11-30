@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:flutter/material.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/plantilla/foto_carta.dart';
@@ -12,6 +14,7 @@ class DatosCarta {
     this.dorsal,
     this.usuarioId,
     this.fotoRevision,
+    this.escudo,
   });
 
   final String nombre;
@@ -19,6 +22,7 @@ class DatosCarta {
   /// Abreviatura de tres letras: POR, CIE, ALA, PIV o el cargo (ENT, RES…).
   final String posicion;
   final int? dorsal;
+  final Uint8List? escudo;
   final String? usuarioId, fotoRevision;
 }
 
@@ -116,19 +120,30 @@ class CartaJugador extends StatelessWidget {
                                   ),
                                 ),
                               const SizedBox(height: 5),
-                              Container(
-                                width: 20,
-                                height: 20,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  shape: BoxShape.circle,
-                                  border: Border.all(color: tinta, width: 1.5),
+                              if (datos.escudo case final imagen?)
+                                Image.memory(
+                                  imagen,
+                                  width: 20,
+                                  height: 20,
+                                  fit: BoxFit.contain,
+                                )
+                              else
+                                Container(
+                                  width: 20,
+                                  height: 20,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: tinta,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: const Text(
+                                    'SQ',
+                                    style: TextStyle(fontSize: 10),
+                                  ),
                                 ),
-                                child: const Text(
-                                  'SQ',
-                                  style: TextStyle(fontSize: 10),
-                                ),
-                              ),
                             ],
                           ),
                         ),
@@ -284,13 +299,15 @@ String abreviaturaPosicion(String? posicion, String cargo) =>
 
 /// Las cartas de todos los miembros, en el orden de [miembros].
 List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
-  List<MiembroEquipo> miembros,
-) => [
+  List<MiembroEquipo> miembros, {
+  Uint8List? escudo,
+}) => [
   for (final m in miembros)
     (
       m,
       DatosCarta(
         nombre: m.nombre,
+        escudo: escudo,
         posicion: abreviaturaPosicion(m.posicion, m.cargo),
         dorsal: m.dorsal,
         usuarioId: m.usuarioId,

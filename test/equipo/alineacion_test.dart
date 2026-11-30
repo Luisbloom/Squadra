@@ -1,6 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/servicio_agenda.dart';
+
+import '../agenda/agenda_de_prueba.dart';
+
 import 'package:squadra/equipo/panel_equipo.dart';
 import 'package:squadra/equipo/pista_plantilla.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
@@ -9,28 +14,14 @@ import 'package:squadra/temporadas/modelo_temporada.dart';
 
 /// Plantilla en memoria que aplica los cambios como la función de la base de datos.
 class _Equipo extends Fake implements ServicioEquipo {
-  _Equipo(this.miembrosIniciales);
-  final List<MiembroEquipo> miembrosIniciales;
-  late final puestos = {
-    for (final m in miembrosIniciales) m.usuarioId: m.puesto,
-  };
+  _Equipo(this.agenda);
+  final AgendaDePrueba agenda;
   final cambios = <(String, String?, String?)>[];
   int completados = 0;
 
   @override
   Future<List<MiembroEquipo>> miembros(String cuenta, String temporada) async =>
-      [
-        for (final m in miembrosIniciales)
-          (
-            usuarioId: m.usuarioId,
-            nombre: m.nombre,
-            cargo: m.cargo,
-            posicion: m.posicion,
-            dorsal: m.dorsal,
-            puesto: puestos[m.usuarioId],
-            fotoRevision: m.fotoRevision,
-          ),
-      ];
+      _plantilla;
 
   @override
   Future<List<InvitacionEquipo>> invitaciones(
@@ -45,16 +36,26 @@ class _Equipo extends Fake implements ServicioEquipo {
     String jugador,
     String? puesto, {
     String? por,
+    String? partido,
   }) async {
     cambios.add((jugador, puesto, por));
-    if (por != null) puestos[por] = puestos[jugador];
-    puestos[jugador] = puesto;
+    final puestos = agenda.filas[partido]!.titulares;
+    final anterior = puestos.remove(jugador);
+    if (por != null) {
+      puestos.remove(por);
+      if (anterior != null) puestos[por] = anterior;
+    }
+    if (puesto != null) puestos[jugador] = puesto;
   }
 
   @override
-  Future<int> completarAlineacion(String cuenta, String temporada) async {
+  Future<int> completarAlineacion(
+    String cuenta,
+    String temporada, {
+    String? partido,
+  }) async {
     completados++;
-    puestos['dani'] = 'cierre';
+    agenda.filas[partido]!.titulares['dani'] = 'cierre';
     return 1;
   }
 }
@@ -97,8 +98,27 @@ Future<_Equipo> _montar(
   WidgetTester tester, {
   String cuenta = 'lucia',
   String cargo = 'responsable',
+  AgendaDePrueba? agenda,
 }) async {
-  final equipo = _Equipo(_plantilla);
+  final servicioAgenda =
+      agenda ??
+      AgendaDePrueba([
+        Actividad(
+          id: 'liga-norte',
+          autorId: 'lucia',
+          titulo: 'Liga norte',
+          fecha: DateTime.now().add(const Duration(days: 1)),
+          inicio: '18:00',
+          categoria: CategoriaActividad.partido,
+          convocados: {
+            for (final m in _plantilla)
+              if (m.cargo != 'entrenador') m.usuarioId,
+          },
+          titulares: {for (final m in _plantilla) m.usuarioId: ?m.puesto},
+        ),
+      ]);
+  final equipo = _Equipo(servicioAgenda);
+  addTearDown(servicioAgenda.eventos.close);
   tester.view.physicalSize = const Size(1250, 2200);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
@@ -115,6 +135,7 @@ Future<_Equipo> _montar(
               usuarioId: cuenta,
               temporada: _temporada(cargo),
               servicio: equipo,
+              servicioAgenda: servicioAgenda,
               alCaducar: () {},
               alActualizar: recargar,
             ),
@@ -151,6 +172,76 @@ Finder _carta(String nombre) => find.byWidgetPredicate(
 );
 
 void main() {
+  testWidgets(
+    'el próximo partido coloca solo convocados en pista y banquillo',
+    (tester) async {
+      final partido = Actividad(
+        id: 'copa',
+        autorId: 'ana',
+        titulo: 'Copa del club',
+        fecha: DateTime.now().add(const Duration(days: 1)),
+        inicio: '18:00',
+        categoria: CategoriaActividad.partido,
+        convocados: {'ana', 'dani'},
+        titulares: {'dani': 'cierre'},
+        respuestas: {'ana': true, 'dani': true, 'marcos': true},
+      );
+      await _montar(tester, agenda: AgendaDePrueba([partido]));
+      expect(find.text('Copa del club'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(PistaPlantilla),
+          matching: _carta('Dani'),
+        ),
+        findsOneWidget,
+      );
+      expect(_carta('Ana'), findsOneWidget);
+      expect(_carta('Marcos'), findsNothing);
+      await tester.tap(find.text('Equipo completo'));
+      await tester.pumpAndSettle();
+      expect(find.byType(PistaPlantilla), findsNothing);
+      expect(find.text('Marcos'), findsOneWidget);
+      expect(find.text('Javi'), findsOneWidget);
+    },
+  );
+  testWidgets('al cambiar el próximo partido se muestra su propia alineación', (
+    tester,
+  ) async {
+    Actividad partido(String id, int dias, Map<String, String> puestos) =>
+        Actividad(
+          id: id,
+          autorId: 'ana',
+          titulo: id,
+          fecha: DateTime.now().add(Duration(days: dias)),
+          inicio: '18:00',
+          categoria: CategoriaActividad.partido,
+          convocados: {'marcos', 'ana'},
+          titulares: puestos,
+        );
+    final primero = partido('Copa', 1, {'ana': 'pivot'});
+    final segundo = partido('Liga', 3, {'marcos': 'cierre'});
+    final agenda = AgendaDePrueba([segundo, primero]);
+    await _montar(tester, agenda: agenda);
+    await tester.tap(_carta('Ana'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Mandar al banquillo'));
+    await tester.pumpAndSettle();
+    expect(primero.titulares, isEmpty);
+    expect(segundo.titulares, {'marcos': 'cierre'});
+    agenda.filas.remove(primero.id);
+    agenda.eventos.add(EventoAgenda.revision);
+    await tester.pumpAndSettle();
+    expect(find.text('Liga'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(PistaPlantilla),
+        matching: _carta('Marcos'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('Ana, al banquillo.'), findsNothing);
+  });
+
   testWidgets('cambia un titular por un suplente desde su carta', (
     tester,
   ) async {
@@ -192,6 +283,23 @@ void main() {
     expect(find.text('Completar alineación'), findsNothing);
   });
 
+  testWidgets('completa solo la alineación del partido abierto', (
+    tester,
+  ) async {
+    final equipo = await _montar(tester);
+    await tester.tap(find.text('Completar alineación'));
+    await tester.pumpAndSettle();
+    expect(equipo.completados, 1);
+    expect(
+      find.descendant(
+        of: find.byType(PistaPlantilla),
+        matching: _carta('Dani'),
+      ),
+      findsOneWidget,
+    );
+    expect(_plantilla.firstWhere((m) => m.usuarioId == 'dani').puesto, isNull);
+  });
+
   testWidgets('arrastrar un suplente sobre un titular hace el cambio', (
     tester,
   ) async {
@@ -209,11 +317,12 @@ void main() {
     tester,
   ) async {
     await _montar(tester);
-    await tester.tap(_carta('Javi'));
+    expect(_carta('Javi'), findsNothing);
+    await tester.tap(find.text('Equipo completo'));
     await tester.pumpAndSettle();
-    expect(find.text('Cuerpo técnico'), findsWidgets);
-    expect(find.textContaining('Sacar a la pista'), findsNothing);
-    expect(find.textContaining('Entra '), findsNothing);
+    expect(find.text('Javi'), findsOneWidget);
+    expect(find.byType(PistaPlantilla), findsNothing);
+    expect(find.text('Completar alineación'), findsNothing);
   });
 
   testWidgets('un jugador ve la alineación pero no la cambia', (tester) async {

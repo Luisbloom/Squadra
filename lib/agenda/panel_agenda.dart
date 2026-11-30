@@ -13,6 +13,10 @@ import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+Future<bool> _abrirMapaExterno(Uri uri) =>
+    launchUrl(uri, mode: LaunchMode.externalApplication);
 
 class PanelAgenda extends StatefulWidget {
   const PanelAgenda({
@@ -22,10 +26,12 @@ class PanelAgenda extends StatefulWidget {
     required this.alCaducar,
     required this.alActualizarFicha,
     this.servicio,
+    this.abrirMapa = _abrirMapaExterno,
   });
   final String cuenta;
   final Temporada temporada;
   final ServicioAgenda? servicio;
+  final Future<bool> Function(Uri) abrirMapa;
   final VoidCallback alCaducar, alActualizarFicha;
 
   @override
@@ -231,9 +237,9 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
                   }),
                   value: actividad.convocados.contains(m.key),
                   onChanged:
-                      temporada.puedeEscribir &&
-                          (actividad.convocados.length < 14 ||
-                              actividad.convocados.contains(m.key))
+                      actividad.convocados.contains(m.key) ||
+                          (actividad.convocados.length < 14 &&
+                              actividad.respuestas[m.key] == true)
                       ? (_) => Navigator.pop(context, m.key)
                       : null,
                 ),
@@ -362,6 +368,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
                 child: PartidoDeLaSemana(
                   cita: cita,
                   equipo: widget.temporada.datos.equipo,
+                  escudo: widget.temporada.escudo,
                   alPulsar: null,
                 ),
               ),
@@ -467,6 +474,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
             for (final actividad in grupo.value)
               _FilaActividad(
                 actividad: actividad,
+                abrirMapa: widget.abrirMapa,
                 cuenta: widget.cuenta,
                 temporada: widget.temporada,
                 responder: (valor) => _participar(actividad, asistencia: valor),
@@ -489,6 +497,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
 class _FilaActividad extends StatelessWidget {
   const _FilaActividad({
     required this.actividad,
+    required this.abrirMapa,
     required this.cuenta,
     required this.temporada,
     required this.responder,
@@ -499,6 +508,7 @@ class _FilaActividad extends StatelessWidget {
     required this.eliminar,
   });
   final Actividad actividad;
+  final Future<bool> Function(Uri) abrirMapa;
   final String cuenta;
   final Temporada temporada;
   final ValueChanged<bool> responder;
@@ -506,10 +516,32 @@ class _FilaActividad extends StatelessWidget {
   final bool puedeModificar, ocupado;
   final VoidCallback editar, eliminar;
 
+  Future<void> _comoLlegar(BuildContext context, String destino) async {
+    final uri = Uri.https('www.google.com', '/maps/dir/', {
+      'api': '1',
+      'destination': destino,
+    });
+    try {
+      if (await abrirMapa(uri)) return;
+    } catch (_) {
+      // Algunas plataformas lanzan una excepción si no pueden abrir el mapa.
+    }
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo abrir Google Maps.')),
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final textos = Theme.of(context).textTheme;
     final secundario = textos.bodySmall?.copyWith(fontSize: 14);
+    final destino = [actividad.pabellon, actividad.direccion]
+        .whereType<String>()
+        .map((valor) => valor.trim())
+        .where((valor) => valor.isNotEmpty)
+        .join(', ');
     final contenido = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       spacing: 3,
@@ -521,6 +553,12 @@ class _FilaActividad extends StatelessWidget {
         ),
         if (actividad.direccion case final direccion?)
           Text(direccion, style: secundario),
+        if (destino.isNotEmpty)
+          TextButton.icon(
+            onPressed: () => _comoLlegar(context, destino),
+            icon: const Icon(Icons.directions_outlined),
+            label: const Text('Cómo llegar'),
+          ),
         if (actividad.convocatoria case final hora?)
           Text('Convocatoria a las $hora', style: textos.bodySmall),
         if (actividad.equipamiento case final equipo?)
@@ -542,19 +580,54 @@ class _FilaActividad extends StatelessWidget {
             spacing: 8,
             children: [
               if (!temporada.archivada)
-                for (final valor in [true, false])
-                  ChoiceChip(
-                    label: Text(valor ? 'Voy' : 'No voy'),
-                    selected: actividad.respuestas[cuenta] == valor,
-                    onSelected: ocupado ? null : (_) => responder(valor),
+                SegmentedButton<bool>(
+                  segments: const [
+                    ButtonSegment(
+                      value: true,
+                      icon: Icon(Icons.check),
+                      label: Text('Voy'),
+                    ),
+                    ButtonSegment(
+                      value: false,
+                      icon: Icon(Icons.close),
+                      label: Text('No voy'),
+                    ),
+                  ],
+                  selected: {?actividad.respuestas[cuenta]},
+                  emptySelectionAllowed: true,
+                  showSelectedIcon: false,
+                  onSelectionChanged: ocupado
+                      ? null
+                      : (valores) {
+                          if (valores.isNotEmpty) responder(valores.single);
+                        },
+                  style: SegmentedButton.styleFrom(
+                    minimumSize: const Size(0, 44),
+                    foregroundColor: TemaSquadra.tinta,
+                    backgroundColor: TemaSquadra.superficie,
+                    selectedForegroundColor: TemaSquadra.sobreSeccion,
+                    selectedBackgroundColor:
+                        actividad.respuestas[cuenta] == false
+                        ? TemaSquadra.negativo
+                        : TemaSquadra.destacado,
+                    side: const BorderSide(color: TemaSquadra.control),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(8),
+                    ),
                   ),
-              if (actividad.categoria == CategoriaActividad.partido)
+                ),
+              if (actividad.categoria == CategoriaActividad.partido &&
+                  temporada.puedeEscribir)
                 TextButton(
                   onPressed: ocupado ? null : convocatoria,
                   child: Text(
                     'Convocatoria (${actividad.convocados.length}/14)',
                   ),
                 ),
+              if (actividad.categoria == CategoriaActividad.partido &&
+                  !temporada.puedeEscribir &&
+                  actividad.convocados.contains(cuenta))
+                const Text('Estás en la convocatoria'),
             ],
           ),
         ],

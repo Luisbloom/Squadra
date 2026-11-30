@@ -91,7 +91,11 @@ void main() {
       final lectura = AgendaSupabase(cliente: jugador);
       final id = nuevoIdentificador();
       final titulo = 'Entrenamiento de prueba ${id.substring(0, 8)}';
-      Future<void> guardar(String pabellon, {required bool editar}) async {
+      Future<void> guardar(
+        String pabellon, {
+        required bool editar,
+        String? direccion,
+      }) async {
         await escrituras.rpc(
           'guardar_actividad',
           params: {
@@ -104,7 +108,7 @@ void main() {
             'p_categoria': 'entrenamiento',
             'p_pabellon': pabellon,
             'p_hora_fin': null,
-            'p_direccion': null,
+            'p_direccion': direccion,
             'p_hora_convocatoria': null,
             'p_notas': null,
             'p_notas_equipamiento': null,
@@ -149,8 +153,20 @@ void main() {
         creada = true;
         await _esperar(tester, find.textContaining('Pista A · $id'));
         expect(find.byTooltip('Acciones de $titulo'), findsNothing);
-        await guardar('Pista B · $id', editar: true);
+        await guardar(
+          'Pista B · $id',
+          editar: true,
+          direccion: 'Calle Río, 2 · $id',
+        );
         await _esperar(tester, find.textContaining('Pista B · $id'));
+        expect(find.text('Calle Río, 2 · $id'), findsOneWidget);
+        final tarjeta = find
+            .ancestor(of: find.text(titulo), matching: find.byType(Card))
+            .first;
+        expect(
+          find.descendant(of: tarjeta, matching: find.text('Cómo llegar')),
+          findsOneWidget,
+        );
         expect(find.textContaining('Pista A · $id'), findsNothing);
 
         final gastos = pestana('Gastos');

@@ -62,10 +62,15 @@ abstract interface class ServicioEquipo {
     String jugador,
     String? puesto, {
     String? por,
+    String? partido,
   });
 
   /// Rellena los puestos libres con suplentes de esa posición. Devuelve cuántos.
-  Future<int> completarAlineacion(String cuenta, String temporada);
+  Future<int> completarAlineacion(
+    String cuenta,
+    String temporada, {
+    String? partido,
+  });
 }
 
 final _formatoCodigo = RegExp(
@@ -228,16 +233,34 @@ class EquipoSupabase implements ServicioEquipo {
     String jugador,
     String? puesto, {
     String? por,
-  }) => _rpc<void>(cuenta, 'cambiar_alineacion', {
-    'p_temporada': temporada,
-    'p_jugador': jugador,
-    'p_puesto': puesto,
-    'p_por': por,
-  });
+    String? partido,
+  }) async {
+    await _rpc<void>(
+      cuenta,
+      partido == null ? 'cambiar_alineacion' : 'alinear_partido',
+      {
+        'p_partido': ?partido,
+        'p_temporada': temporada,
+        'p_jugador': jugador,
+        'p_puesto': puesto,
+        'p_por': por,
+      },
+    );
+  }
 
   @override
-  Future<int> completarAlineacion(String cuenta, String temporada) =>
-      _rpc<int>(cuenta, 'completar_alineacion', {'p_temporada': temporada});
+  Future<int> completarAlineacion(
+    String cuenta,
+    String temporada, {
+    String? partido,
+  }) => _rpc<int>(
+    cuenta,
+    partido == null ? 'completar_alineacion' : 'alinear_partido',
+    {
+      'p_temporada': temporada,
+      if (partido != null) ...{'p_partido': partido, 'p_completar': true},
+    },
+  );
 }
 
 ErrorCuenta interpretarErrorEquipo(Object causa) {
@@ -260,6 +283,8 @@ ErrorCuenta interpretarErrorEquipo(Object causa) {
         'El cuerpo técnico no juega en la pista.',
         'Ese jugador ya no está en ese puesto.',
         'Ese puesto ya está ocupado.',
+        'El partido ya no está disponible.',
+        'El jugador ya no está disponible para este partido.',
       }.contains(causa.message)) {
     return ErrorCuenta(causa.message);
   }

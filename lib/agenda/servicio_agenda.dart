@@ -136,7 +136,7 @@ class AgendaSupabase implements ServicioAgenda {
       final pagina = await _cliente
           .from('actividades')
           .select(
-            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,asistencias(usuario_id,asiste,convocado)',
+            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,lista_convocados,titulares_partido,asistencias(usuario_id,asiste)',
           )
           .eq('temporada_id', temporada)
           .order('fecha', ascending: true)
@@ -154,15 +154,17 @@ class AgendaSupabase implements ServicioAgenda {
           Actividad(
             id: fila['id'] as String,
             autorId: fila['autor_id'] as String,
+            titulares: Map<String, String>.from(
+              fila['titulares_partido'] as Map,
+            ),
             respuestas: {
               for (final fila in asistencia)
                 if (fila['asiste'] is bool)
                   fila['usuario_id'] as String: fila['asiste'] as bool,
             },
-            convocados: {
-              for (final fila in asistencia)
-                if (fila['convocado'] == true) fila['usuario_id'] as String,
-            },
+            convocados: (fila['lista_convocados'] as List)
+                .cast<String>()
+                .toSet(),
             titulo: fila['titulo'] as String,
             fecha: DateTime.parse(fila['fecha'] as String),
             inicio: hora('hora_inicio')!,
@@ -226,6 +228,7 @@ ErrorCuenta interpretarErrorAgenda(Object causa) {
   if (causa is PostgrestException &&
       const {
         'Ya hay 14 convocados.',
+        'Solo puedes convocar a quien haya marcado Voy.',
         'La actividad ya no existe.',
         'La fecha de la actividad debe estar dentro de la temporada.',
       }.contains(causa.message)) {

@@ -1,22 +1,41 @@
 import 'package:squadra/agenda/actividad.dart';
 
+DateTime _momento(Actividad actividad) {
+  final dia = actividad.fecha.toIso8601String().split('T').first;
+  return DateTime.parse('${dia}T${actividad.inicio}');
+}
+
+List<Actividad> _ordenadas(Iterable<Actividad> actividades) =>
+    actividades.toList()..sort((a, b) {
+      final orden = _momento(a).compareTo(_momento(b));
+      return orden == 0 ? a.id.compareTo(b.id) : orden;
+    });
+
+Actividad? partidoParaAlineacion(
+  List<Actividad> actividades,
+  DateTime ahora, {
+  bool incluirAnterior = false,
+}) {
+  final partidos = _ordenadas(
+    actividades.where((a) => a.categoria == CategoriaActividad.partido),
+  );
+  final proximo = partidos
+      .where((a) => !_momento(a).isBefore(ahora))
+      .firstOrNull;
+  if (!incluirAnterior || (proximo != null && proximo.convocados.isNotEmpty)) {
+    return proximo;
+  }
+  return partidos.reversed
+      .where((a) => _momento(a).isBefore(ahora) && a.convocados.isNotEmpty)
+      .firstOrNull;
+}
+
 /// La actividad que toca ahora: el próximo partido si lo hay; si no, la
 /// siguiente actividad. `null` si ya no queda ninguna.
 Actividad? proximaActividad(List<Actividad> actividades, DateTime ahora) {
-  DateTime momento(Actividad a) {
-    final partes = a.inicio.split(':');
-    return DateTime(
-      a.fecha.year,
-      a.fecha.month,
-      a.fecha.day,
-      int.parse(partes[0]) % 24,
-      int.parse(partes[1]),
-    );
-  }
-
-  final pendientes =
-      actividades.where((a) => !momento(a).isBefore(ahora)).toList()
-        ..sort((a, b) => momento(a).compareTo(momento(b)));
+  final pendientes = _ordenadas(
+    actividades.where((a) => !_momento(a).isBefore(ahora)),
+  );
   return pendientes
           .where((a) => a.categoria == CategoriaActividad.partido)
           .firstOrNull ??
