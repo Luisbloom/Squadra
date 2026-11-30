@@ -1,28 +1,32 @@
--- Cuota de ejemplo en la Liga de invierno: Lucía (responsable) pide 15 € a
--- todos los demás, con fecha límite dentro de una semana. Ana, Javi, Dani y
--- Hugo ya la han pagado (confirmado por Lucía); Marcos no.
--- Se puede volver a lanzar: no duplica nada.
-with temporada as (select 'd0000000-0000-4000-8000-000000000001'::uuid as id),
-cuota as (
-    insert into public.cuotas (id, temporada_id, autor_id, concepto, creada_el, fecha_limite)
-    select 'c0000000-0000-4000-8000-000000000001', t.id, m.usuario_id, 'Cuota de diciembre',
-        now() - interval '5 days', current_date + 7
-    from temporada t join public.miembros m on m.temporada_id = t.id and m.cargo = 'responsable'
-    on conflict (id) do nothing
-    returning id, temporada_id
-)
-insert into public.cargos_cuota (temporada_id, cuota_id, usuario_id, importe_centimos)
-select c.temporada_id, c.id, m.usuario_id, 1500
-from cuota c
-join public.miembros m on m.temporada_id = c.temporada_id and m.cargo <> 'responsable';
+-- Ejecutar después de relleno.sql. Cada cifra corresponde a un cargo completo.
+begin;
 
-insert into public.pagos (id, temporada_id, de_id, a_id, cuota_id, importe_centimos, metodo, estado,
-    registrado_por, registrado_el, resuelto_por, resuelto_el)
-select gen_random_uuid(), c.temporada_id, c.usuario_id, null, c.cuota_id, c.importe_centimos, 'bizum', 'confirmado',
-    q.autor_id, now() - interval '2 days', q.autor_id, now() - interval '2 days'
-from public.cargos_cuota c
-join public.cuotas q on q.id = c.cuota_id
-join public.perfiles p on p.id = c.usuario_id
-where c.cuota_id = 'c0000000-0000-4000-8000-000000000001'
-    and p.nombre_visible in ('Ana', 'Javi', 'Dani', 'Hugo')
-    and not exists (select 1 from public.pagos x where x.cuota_id = c.cuota_id and x.de_id = c.usuario_id);
+create temporary table cuotas_demo (id uuid primary key, concepto text, limite date, creada date) on commit drop;
+insert into cuotas_demo values
+ ('c0000000-0000-4000-8000-000000000001','Cuota de diciembre',current_date+7,current_date-5),
+ ('c0000000-0000-4000-8000-000000000002','Equipación de invierno',null,current_date-3),
+ ('c0000000-0000-4000-8000-000000000003','Inscripción al torneo municipal',current_date-2,current_date-12);
+
+insert into public.cuotas (id, temporada_id, autor_id, concepto, creada_el, fecha_limite)
+select c.id, m.temporada_id, m.usuario_id, c.concepto, c.creada, c.limite
+from cuotas_demo c cross join public.miembros m
+where m.temporada_id='d0000000-0000-4000-8000-000000000001' and m.cargo='responsable'
+on conflict (id) do nothing;
+
+-- Doce deportistas, dos tallas de equipación con distinto precio y una inscripción individual.
+insert into public.cargos_cuota (temporada_id, cuota_id, usuario_id, importe_centimos)
+select m.temporada_id, c.id, m.usuario_id,
+       case when c.concepto='Cuota de diciembre' then 1500
+            when c.concepto='Inscripción al torneo municipal' then 2000
+            when u.email='ana@squadra.test' then 1750 else 2200 end
+from cuotas_demo c cross join public.miembros m join auth.users u on u.id=m.usuario_id
+where m.temporada_id='d0000000-0000-4000-8000-000000000001'
+  and ((c.concepto='Cuota de diciembre' and u.email in (
+      'ana@squadra.test','marcos@squadra.test','dani@squadra.test','sergio@squadra.test',
+      'pablo@squadra.test','ivan@squadra.test','ruben@squadra.test','alex@squadra.test',
+      'hugo@squadra.test','mario@squadra.test','leo@squadra.test','nico@squadra.test'))
+    or (c.concepto='Equipación de invierno' and u.email in ('ana@squadra.test','marcos@squadra.test'))
+    or (c.concepto='Inscripción al torneo municipal' and u.email='marcos@squadra.test'))
+on conflict (cuota_id,usuario_id) do nothing;
+
+commit;

@@ -31,7 +31,7 @@ export async function firmaValida(
   const partes = cabecera.split(",").map((p) => p.split("="));
   const t = partes.find(([k]) => k === "t")?.[1];
   const firmas = partes.filter(([k]) => k === "v1").map(([, v]) => v);
-  if (!t || firmas.length === 0) return false;
+  if (!t || !/^\d+$/.test(t) || firmas.length === 0) return false;
   if (Math.abs(ahora / 1000 - Number(t)) > 300) return false;
   const clave = await crypto.subtle.importKey(
     "raw",
@@ -49,7 +49,7 @@ export async function firmaValida(
 Deno.serve(async (peticion) => {
   if (peticion.method === "GET") {
     return new Response(
-      "Pago recibido. Ya puedes cerrar esta página y volver a Squadra.",
+      "Vuelve a Squadra para consultar el estado de tu cuota.",
       { headers: { "Content-Type": "text/plain; charset=utf-8" } },
     );
   }
@@ -73,6 +73,10 @@ Deno.serve(async (peticion) => {
         evento.type === "checkout.session.async_payment_succeeded") &&
       sesion.payment_status === "paid"
     ) {
+      if (sesion.currency !== "eur" || !Number.isSafeInteger(sesion.amount_total) ||
+          sesion.amount_total <= 0) {
+        return new Response("Importe o moneda de Checkout no válidos.", { status: 400 });
+      }
       await rpc("confirmar_pago_tarjeta", {
         p_pago: pago,
         p_sesion: sesion.id,
@@ -85,7 +89,7 @@ Deno.serve(async (peticion) => {
       evento.type === "checkout.session.expired" ||
       evento.type === "checkout.session.async_payment_failed"
     ) {
-      await rpc("cancelar_pago_tarjeta", { p_pago: pago });
+      await rpc("cancelar_pago_tarjeta", { p_pago: pago, p_sesion: sesion.id });
     }
     return new Response("ok", { status: 200 });
   } catch (error) {

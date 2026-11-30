@@ -14,7 +14,6 @@ class LoTuyo extends StatelessWidget {
     required this.cuenta,
     required this.cuotas,
     required this.pagos,
-    required this.salidas,
     required this.saldo,
     required this.alPagar,
     this.caja,
@@ -24,7 +23,6 @@ class LoTuyo extends StatelessWidget {
   final String cuenta;
   final List<Cuota> cuotas;
   final List<Pago> pagos;
-  final List<SalidaCaja> salidas;
 
   /// Tu saldo de gastos (ya con lo pagado al equipo y lo devuelto).
   final int saldo;
@@ -45,22 +43,25 @@ class LoTuyo extends StatelessWidget {
               pagoDelCargo(pagos, c.id, cuenta) == null)
             (c, cargo),
     ];
-    // Lo pedido como «Saldo de gastos» y aún sin pagar ya está en porPagar.
-    final pedido = [
-      for (final (c, cargo) in porPagar)
-        if (c.deSaldo) cargo.importe,
-    ].fold(0, (a, b) => a + b);
+    final pedido = cuotas
+        .where((c) => c.deSaldo)
+        .expand(
+          (c) => c.cargos.where(
+            (cargo) =>
+                cargo.usuarioId == cuenta &&
+                pagoDelCargo(pagos, c.id, cuenta)?.estado !=
+                    EstadoPago.confirmado,
+          ),
+        )
+        .fold(0, (suma, cargo) => suma + cargo.importe);
     final sinPedir = saldo < 0 ? (-saldo - pedido).clamp(0, -saldo) : 0;
-    final total = porPagar.fold(0, (a, p) => a + p.$2.importe) + sinPedir;
-    final enCamino = [
-      for (final s in salidas)
-        if (s.beneficiario == cuenta && !s.confirmada && !s.anulada) s.importe,
-    ].fold(0, (a, b) => a + b);
-
+    final total = porPagar.fold(0, (suma, p) => suma + p.$2.importe);
     final (titular, color) = total > 0
         ? ('Tienes que pagar ${euros(total)}', TemaSquadra.negativo)
         : saldo > 0
-        ? ('El equipo te debe ${euros(saldo)}', TemaSquadra.destacado)
+        ? ('Saldo de gastos a tu favor: ${euros(saldo)}', TemaSquadra.destacado)
+        : sinPedir > 0
+        ? ('Sin cobros pendientes de pago', TemaSquadra.tinta)
         : ('Estás al día', TemaSquadra.destacado);
     return Container(
       padding: const EdgeInsets.all(16),
@@ -92,20 +93,20 @@ class LoTuyo extends StatelessWidget {
             ),
           ),
           for (final (c, cargo) in porPagar)
-            Row(
+            Wrap(
+              crossAxisAlignment: WrapCrossAlignment.center,
               spacing: 10,
+              runSpacing: 6,
               children: [
-                Expanded(
-                  child: Text(
-                    c.fechaLimite == null
-                        ? c.concepto
-                        : '${c.concepto} · antes del '
-                              '${c.fechaLimite!.day}/${c.fechaLimite!.month}',
-                    style: TextStyle(
-                      color: cuotaVencida(c, null, DateTime.now())
-                          ? TemaSquadra.negativo
-                          : TemaSquadra.tinta,
-                    ),
+                Text(
+                  c.fechaLimite == null
+                      ? c.concepto
+                      : '${c.concepto} · antes del '
+                            '${c.fechaLimite!.day}/${c.fechaLimite!.month}',
+                  style: TextStyle(
+                    color: cuotaVencida(c, null, DateTime.now())
+                        ? TemaSquadra.negativo
+                        : TemaSquadra.tinta,
                   ),
                 ),
                 Text(
@@ -114,21 +115,13 @@ class LoTuyo extends StatelessWidget {
                 ),
                 FilledButton(
                   onPressed: alPagar == null ? null : () => alPagar!(c, cargo),
-                  child: const Text('Pagar'),
+                  child: const Text('Pagar con tarjeta'),
                 ),
               ],
             ),
           if (sinPedir > 0)
             Text(
-              '${euros(sinPedir)} son de los gastos: te llegarán como cobro '
-              'cuando el responsable los pida.',
-              style: const TextStyle(color: TemaSquadra.tenue),
-            ),
-          if (total == 0 && saldo > 0)
-            Text(
-              enCamino > 0
-                  ? 'Ya te han devuelto ${euros(enCamino)}: confírmalo abajo.'
-                  : 'Te lo devolverá el responsable desde la caja.',
+              'Quedan ${euros(sinPedir)} de gastos compartidos por convertir en cobro.',
               style: const TextStyle(color: TemaSquadra.tenue),
             ),
           if (caja case final caja?)

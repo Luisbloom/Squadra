@@ -22,14 +22,14 @@ begin
     insert into public.cargos_cuota(temporada_id,cuota_id,usuario_id,importe_centimos)
         values(temporada,cuota,jugador,2000);
 
-    perform * from public.iniciar_pago_tarjeta(temporada,primero,cuota);
+    perform * from public.iniciar_pago_tarjeta(temporada,primero,cuota,2000);
     perform public.asociar_sesion_stripe(primero,'cs_test_' || primero::text);
-    perform public.cancelar_pago_tarjeta(primero);
-    perform public.cancelar_pago_tarjeta(primero);
+    perform public.cancelar_pago_tarjeta(primero,'cs_test_' || primero::text);
+    perform public.cancelar_pago_tarjeta(primero,'cs_test_' || primero::text);
     if (select estado from public.pagos where id=primero) <> 'cancelado' then
         raise exception 'La sesión caducada seguía reservada';
     end if;
-    if (select pago_id from public.iniciar_pago_tarjeta(temporada,segundo,cuota)) <> segundo then
+    if (select pago_id from public.iniciar_pago_tarjeta(temporada,segundo,cuota,2000)) <> segundo then
         raise exception 'La cuota no se volvió a abrir';
     end if;
     perform public.asociar_sesion_stripe(segundo,'cs_test_' || segundo::text);
@@ -39,7 +39,7 @@ begin
     if public.confirmar_pago_tarjeta(segundo,'cs_test_' || segundo::text,2000) then
         raise exception 'Una entrega repetida volvió a confirmar el pago';
     end if;
-    perform public.cancelar_pago_tarjeta(segundo);
+    perform public.cancelar_pago_tarjeta(segundo,'cs_test_' || segundo::text);
     if not exists(select from public.resumen_caja(temporada)
         where ingresos_centimos = 2000 and por_cobrar_centimos = 0 and salidas_centimos = 0) then
         raise exception 'La caja no contiene un único abono de 20 euros';

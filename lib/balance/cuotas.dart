@@ -9,8 +9,7 @@ import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 /// Las cuotas que pide el responsable. Cada cargo se paga entero a la caja:
-/// el jugador lo paga (y el responsable lo confirma) o el responsable apunta
-/// que lo ha cobrado. Cada jugador ve solo lo suyo.
+/// Stripe confirma el pago del titular. Cada jugador ve solo lo suyo.
 class BloqueCuotas extends StatelessWidget {
   const BloqueCuotas({
     super.key,
@@ -72,7 +71,13 @@ class BloqueCuotas extends StatelessWidget {
         if (cuotas.isEmpty)
           const Text('Aún no hay cobros. Crea el primero con «Nuevo cobro».'),
         for (final cuota in cuotas)
-          esResponsable ? _cuotaResponsable(cuota) : _tuCuota(cuota),
+          if (esResponsable)
+            _cuotaResponsable(cuota)
+          else
+            for (final cargo in cuota.cargos.where(
+              (c) => c.usuarioId == cuenta,
+            ))
+              _tuCuota(cuota, cargo),
       ],
     );
   }
@@ -91,7 +96,7 @@ class BloqueCuotas extends StatelessWidget {
       EstadoPago.pendiente => (
         pago!.metodo == MetodoPago.tarjeta
             ? 'Pagando con tarjeta…'
-            : 'Pagado por ${pago.metodo.etiqueta}, falta confirmarlo',
+            : 'Pago histórico por ${pago.metodo.etiqueta} pendiente',
         TemaSquadra.acento,
       ),
       _ when cuotaVencida(cuota, pago, hoy) => (
@@ -152,23 +157,23 @@ class BloqueCuotas extends StatelessWidget {
                   ? Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        IconButton(
-                          onPressed: alEditar == null
-                              ? null
-                              : () => alEditar!(cuota, cargo),
-                          tooltip:
-                              'Cambiar el importe de '
-                              '${_nombre(cargo.usuarioId)}',
-                          icon: const Icon(Icons.edit_outlined),
-                        ),
-                        OutlinedButton(
-                          onPressed: alPagar == null
-                              ? null
-                              : () => alPagar!(cuota, cargo),
-                          child: Text(
-                            cargo.usuarioId == cuenta ? 'Pagar' : 'Cobrado',
+                        if (!cuota.deSaldo)
+                          IconButton(
+                            onPressed: alEditar == null
+                                ? null
+                                : () => alEditar!(cuota, cargo),
+                            tooltip:
+                                'Cambiar el importe de '
+                                '${_nombre(cargo.usuarioId)}',
+                            icon: const Icon(Icons.edit_outlined),
                           ),
-                        ),
+                        if (cargo.usuarioId == cuenta)
+                          OutlinedButton(
+                            onPressed: alPagar == null
+                                ? null
+                                : () => alPagar!(cuota, cargo),
+                            child: const Text('Pagar con tarjeta'),
+                          ),
                       ],
                     )
                   : null,
@@ -187,11 +192,7 @@ class BloqueCuotas extends StatelessWidget {
     );
   }
 
-  Widget _tuCuota(Cuota cuota) {
-    final cargo = cuota.cargos.firstWhere(
-      (c) => c.usuarioId == cuenta,
-      orElse: () => cuota.cargos.first,
-    );
+  Widget _tuCuota(Cuota cuota, CargoCuota cargo) {
     final sinPagar = pagoDelCargo(pagos, cuota.id, cargo.usuarioId) == null;
     return Wrap(
       alignment: WrapAlignment.spaceBetween,
@@ -209,9 +210,10 @@ class BloqueCuotas extends StatelessWidget {
             _estado(cuota, cargo),
           ],
         ),
-        Row(
-          mainAxisSize: MainAxisSize.min,
+        Wrap(
+          crossAxisAlignment: WrapCrossAlignment.center,
           spacing: 10,
+          runSpacing: 6,
           children: [
             Text(
               euros(cargo.importe),
@@ -227,7 +229,7 @@ class BloqueCuotas extends StatelessWidget {
                 onPressed: alPagar == null
                     ? null
                     : () => alPagar!(cuota, cargo),
-                child: const Text('Pagar'),
+                child: const Text('Pagar con tarjeta'),
               ),
           ],
         ),

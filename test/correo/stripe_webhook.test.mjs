@@ -16,11 +16,11 @@ globalThis.Deno = {
 await import('../../supabase/functions/stripe-webhook/index.ts');
 const { enviarRecibos } = await import('../../supabase/functions/_compartido/recibos.ts');
 
-function evento(tipo, estado = 'paid') {
+function evento(tipo, estado = 'paid', moneda = 'eur') {
   const cuerpo = JSON.stringify({
     type: tipo,
     data: { object: { id: 'cs_test_local', metadata: { pago: 'pago-local' },
-      amount_total: 2000, payment_status: estado } },
+      amount_total: 2000, currency: moneda, payment_status: estado } },
   });
   const fecha = Math.floor(Date.now() / 1000);
   const firma = createHmac('sha256', entorno.STRIPE_WEBHOOK_SECRET)
@@ -28,6 +28,20 @@ function evento(tipo, estado = 'paid') {
   return new Request('https://ejemplo.test/webhook', { method: 'POST', body: cuerpo,
     headers: { 'Stripe-Signature': `t=${fecha},v1=${firma}` } });
 }
+
+test('volver de Checkout o declarar un pago sin firma deja la cuota intacta', async t => {
+  const llamadas = t.mock.method(globalThis, 'fetch', () => {
+    throw Error('Estas peticiones no deben tocar la tesorería');
+  });
+  const url = 'https://ejemplo.test/webhook';
+  const regreso = await atender(new Request(url));
+  assert.equal(regreso.status, 200);
+  assert.match(await regreso.text(), /consultar el estado/);
+  const aviso = evento('checkout.session.completed');
+  aviso.headers.delete('Stripe-Signature');
+  assert.equal((await atender(aviso)).status, 400);
+  assert.equal(llamadas.mock.callCount(), 0);
+});
 
 test('la repetición y el cron recuperan el recibo sin duplicar el abono ni el correo', async t => {
   const claves = [];
@@ -83,7 +97,9 @@ test('una sesión caducada libera la reserva y una pendiente de pago espera conf
     return Response.json(null);
   });
   assert.equal((await atender(evento('checkout.session.completed', 'unpaid'))).status, 200);
+  assert.equal((await atender(evento('checkout.session.completed', 'paid', 'usd'))).status, 400);
   assert.deepEqual(llamadas, []);
   assert.equal((await atender(evento('checkout.session.expired', 'unpaid'))).status, 200);
-  assert.deepEqual(llamadas, [['/rest/v1/rpc/cancelar_pago_tarjeta', {p_pago:'pago-local'}]]);
+  assert.deepEqual(llamadas, [['/rest/v1/rpc/cancelar_pago_tarjeta',
+    {p_pago:'pago-local', p_sesion:'cs_test_local'}]]);
 });
