@@ -1,6 +1,6 @@
 # Squadra
 
-Aplicación Flutter para coordinar una temporada de fútbol sala en Android y web. Incluye invitaciones y roles, agenda en directo, asistencia, convocatorias, gastos compartidos, tesorería y documentos privados.
+Aplicación Flutter para coordinar una temporada de fútbol sala en Android y web. Incluye invitaciones y roles, agenda en directo, asistencia, convocatorias, cuotas, caja del equipo y documentos privados.
 
 ## Arrancar la aplicación
 
@@ -21,9 +21,23 @@ flutter run -d chrome --web-port=5301 --dart-define-from-file=configuracion/loca
 flutter run -d ID_ANDROID --dart-define-from-file=configuracion/local.json
 ```
 
-## Preparar un Supabase de pruebas desde cero
+## Demo reproducible en este ordenador
 
-En un proyecto nuevo, habilita Auth por correo y su confirmación. Añade `http://localhost:5301/` y `squadra://auth/callback` a las redirecciones permitidas. En una copia limpia del repositorio, ejecuta `supabase init`, `supabase login` y `supabase link --project-ref TU_REFERENCIA`. Las migraciones de `supabase/migrations/` se aplican en orden con `supabase db push`.
+Arranca Docker Desktop, instala la CLI de Supabase 3 y ejecuta estos comandos en PowerShell desde la raíz del repositorio.
+
+```powershell
+flutter pub get
+./scripts/demo-local.ps1 -Probar
+flutter run -d chrome --web-port=5301 --dart-define-from-file=.dart_tool/demo-local/local.json
+```
+
+El script crea un Supabase independiente llamado `squadra-demo-local`, aplica las migraciones, carga los tres equipos de muestra y comprueba el acceso de siete cuentas. La API está en el puerto 55321 y PostgreSQL en el 55322. El script regenera los datos de las **tres temporadas locales de demo** cada vez que se ejecuta. Guarda la contraseña de esas cuentas en `.dart_tool/demo-local/cuentas_prueba.json`. Para preparar solo los datos, ejecuta el script sin opciones.
+
+Con `-Probar` también ejecuta todos los archivos SQL de `test/supabase` y los dos recorridos de servicios Flutter. Con Chrome y el ChromeDriver de la misma versión, usa `./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA_AL_EJECUTABLE` para añadir los recorridos de agenda y foto de perfil. Puedes indicar la ruta al ejecutable de la CLI con `-Supabase`. Para detener los servicios y conservar los datos ejecuta `supabase stop --workdir .dart_tool/demo-local`.
+
+## Preparar un Supabase de pruebas alojado desde cero
+
+En un proyecto nuevo, habilita Auth por correo y su confirmación. Añade `http://localhost:5301/` y `squadra://auth/callback` a las redirecciones permitidas. En una copia limpia del repositorio, ejecuta `supabase login` y `supabase link --project-ref TU_REFERENCIA`. Las migraciones de `supabase/migrations/` se aplican en orden con `supabase db push`.
 
 Antes de aplicar las migraciones a un proyecto nuevo, sustituye la referencia del proyecto **en la URL del cron** de `20261125081938_recordatorios_diarios.sql` en esa copia de instalación. El cron usa Vault, pg_net y pg_cron. Comprueba en Database → Publications que `public.temporadas` está en `supabase_realtime`.
 
@@ -36,20 +50,34 @@ foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorio
 }
 ```
 
+Al actualizar una instalación anterior, publica las migraciones de cuotas y de cobros exclusivos por Stripe, las funciones y la app en la misma ventana de actualización. Los clientes antiguos necesitan actualizarse para enviar el importe que vio el jugador. Si una reserva de tarjeta anterior quedó sin identificador de sesión, contrasta su identificador de pago con los registros de Stripe antes de resolverla. Una reserva incierta se mantiene bloqueada para evitar un segundo cobro.
+
 ### Cuentas, temporada y documentos de demo
 
 En el SQL Editor del **proyecto de pruebas**, ejecuta los scripts de [supabase/demo](supabase/demo) en este orden.
 
 1. En una copia local de `cuentas.sql` sustituye `CLAVE_DE_PRUEBA` por la contraseña de demo. Crea a Lucía (responsable), Ana (capitana), Marcos (jugador) y Nora (cuenta ajena), además de las cuentas de integración. Sus direcciones figuran en el propio script.
-2. Ejecuta `semilla.sql` una vez sobre el proyecto recién creado. Prepara la Liga de invierno, otra temporada con distintos permisos y una archivada. El script intenta recrear temporadas con identificadores fijos si se repite.
-3. Ejecuta `relleno.sql` y `cuotas.sql` para completar la plantilla y cargar una cuota con pagos de ejemplo.
+2. Ejecuta `semilla.sql`. Recrea las tres temporadas de demo y sus datos. Si ya subiste documentos a esas temporadas, retíralos desde la app antes de reiniciar. Si hay una reserva de tarjeta pendiente, espera a que Stripe comunique su confirmación o caducidad.
+3. Ejecuta `relleno.sql` y después `cuotas.sql`. Comprueba la carga inicial con [la prueba de la demo](test/supabase/demo.sql). Para repetir un ensayo desde cero, repite los pasos 2 y 3.
 4. Entra como Lucía en la Liga de invierno → Documentos y sube, por ejemplo, `recursos/imagenes/pabellon.jpg` con el título «Pabellón municipal». La app creará tanto el archivo privado como su ficha.
+
+| Caso | Qué comprobar en la demo recién cargada |
+|---|---|
+| Equipo y permisos | La liga tiene 14 miembros. Lucía administra, Ana es capitana, Javi entrena y Marcos juega. Nora queda fuera. |
+| Agenda | La liga tiene seis actividades. En el partido contra Los Rosales hay cuatro convocados que han marcado «Voy». Rubén indicó que no va. El siguiente partido empieza sin lista. |
+| Otras temporadas | Ana administra el Torneo de Navidad y puede crear su primera actividad. La Liga de verano está archivada y conserva la final de agosto. |
+| Cobros individuales | Hay doce cuotas mensuales de 15 €, dos cargos de equipación de 17,50 € y 22 €, y una inscripción vencida de 20 €. Marcos ve tres cargos por un total de 57 €. |
+| Caja y Stripe | La caja empieza en 0 € y faltan 239,50 € por cobrar. Si Marcos paga su inscripción de 20 € en Stripe de prueba, quedan 219,50 € pendientes y entran exactamente 20 € en caja. |
+
+Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recibo utiliza una cuenta con un buzón de prueba que controles. Los fallos de correo, el reenvío del evento firmado, la caducidad de Checkout y la recuperación de la reserva tienen pruebas independientes.
 
 ## Datos, permisos y sincronización
 
 Una temporada tiene miembros, actividades, gastos, cuotas y documentos. La membresía vincula cada perfil con un cargo. El responsable administra el equipo, el entrenador y el capitán editan contenido y el jugador consulta y responde a sus propias convocatorias de asistencia. Archivar conserva las lecturas y bloquea las escrituras.
 
-Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. Cada gasto tiene un pagador y repartos en céntimos. La tesorería recoge cobros y devoluciones a través de la caja. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados.
+Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. El responsable marca la cuota de cada miembro. El jugador autoriza el importe exacto en Stripe Checkout. Cuando llega el evento firmado de pago completado, Squadra confirma la cuota, actualiza la caja y programa el recibo. La caja y los movimientos anteriores son de consulta. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados.
+
+En Plantilla, «Equipo completo» muestra la lista de integrantes. En «Próximo partido», el responsable, el entrenador y el capitán pueden colocar a los convocados en la pista o el banquillo. Cada encuentro conserva sus puestos. Inicio muestra la convocatoria del próximo partido o, mientras esté pendiente, la del último encuentro jugado con convocados. Si todavía no hay ninguna, muestra el escudo y el número de integrantes con acceso a «Equipo completo».
 
 ## Pruebas y compilación
 
@@ -110,10 +138,11 @@ Esta compilación incorpora las credenciales de prueba. Elimina la copia tempora
 
 ## Guion de demostración
 
-1. Abre la app en dos perfiles de navegador independientes. Como Lucía, crea una temporada, invita a Ana como capitana y acepta la invitación en la segunda sesión. Incorpora a Marcos como jugador.
-2. Deja a Marcos con la agenda abierta. En la otra sesión, Ana crea un entrenamiento y cambia su pabellón. Comprueba la nueva ubicación en la sesión de Marcos y su respuesta «Voy» en la de Ana.
-3. Desde una cuenta editora registra un gasto de 10,00 € entre tres miembros. Anota el orden de selección, cierra el detalle y vuelve a abrirlo. Deben conservarse 3,34 €, 3,33 € y 3,33 €. En la Liga de invierno con la semilla inicial, los gastos de 120 € y 30 € dejan a Ana, Marcos y Lucía con +80 €, −25 € y −55 €.
-4. Abre el documento de demo desde una cuenta miembro. Entra como Nora y comprueba que esa temporada no aparece. El segundo recorrido de integración comprueba además la denegación de descarga y firma de enlaces con esa cuenta.
-5. Archiva la temporada de la demostración y verifica que la agenda y el balance siguen disponibles para consulta.
+1. Abre la app en dos perfiles de navegador independientes. Como Lucía, crea una temporada, invita a Ana como capitana y acepta la invitación en la segunda sesión. Incorpora también a tres jugadores si vas a reproducir el ejemplo de reparto entre tres. Para un ensayo rápido, la Liga de invierno de la semilla ya tiene jugadores suficientes.
+2. Deja abierta la Agenda de un jugador. En la segunda sesión, la capitana crea un entrenamiento y después cambia el pabellón y la dirección. El jugador verá la nueva ubicación sin recargar. Desde el entrenamiento puede abrir Google Maps para consultar la ruta.
+3. Para ensayar con las mismas dos sesiones, el responsable puede cambiar el cargo de Ana a entrenadora después de la prueba de Agenda. Desde la cuenta con ese cargo, abre Gastos en la temporada activa. Registra, por ejemplo, 10 € de material a partes iguales entre tres jugadores. Selecciónalos en el orden en que quieres asignar los céntimos sobrantes. Guarda y vuelve a abrir el gasto. El detalle debe mostrar 3,34 € para el primero y 3,33 € para cada uno de los otros dos. Puedes repetirlo con otro importe y otros miembros.
+4. Para demostrar también los cobros, el responsable crea una cuota de 10 € por jugador para Ana y Marcos. Desde cada cuenta, abre su cuota y completa Checkout en modo de prueba. En Tesorería comprueba que ambas cuotas figuran pagadas, que la caja ha sumado exactamente 20 € y que cada jugador recibe un único recibo.
+5. Abre el documento de demo desde una cuenta miembro. Entra como Nora y comprueba que esa temporada no aparece. El segundo recorrido de integración comprueba además la denegación de descarga y firma de enlaces con esa cuenta.
+6. Archiva la temporada de la demostración y verifica que la agenda y el balance siguen disponibles para consulta.
 
 [Enunciado y criterios de aceptación](docs/requisitos.md) · [Estado del proyecto](docs/plan.md)

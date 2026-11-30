@@ -1,8 +1,49 @@
 # Plan · Squadra
 
+## Cierre de la revisión del 30/11
+
+- Demo reproducible y pruebas de integración sobre datos aislados.
+- Rectificación de gastos con historial y reembolso confirmado por el beneficiario.
+- Estado de la entrega de avisos y de la sincronización en tesorería.
+- Nombres de temporadas legibles y un único cargo deportivo por tarjeta.
+- Entrega Android con identidad propia, firma de publicación y verificación de builds.
+
 Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que manda sobre este plan. Replanificado el 23 de noviembre de 2026 tras revisar el trabajo anterior.
 
 El [plan de continuación del 26 de noviembre](superpowers/plans/2026-11-26-continuacion-squadra.md) recoge el orden de trabajo y las verificaciones de la entrega.
+
+## Agenda y gastos compartidos · 28/11
+
+- [x] Agenda. En Chrome, con dos cuentas de la Liga de invierno, la capitana cambió la ubicación y el jugador vio el nuevo pabellón, la dirección y «Cómo llegar» con la agenda abierta. La prueba de widget comprobó que la URL de Google Maps usa el destino actualizado.
+- [x] Gastos. En Supabase, una cuenta con cargo de entrenador registró 10 € y una cuenta de jugador releyó los importes 334, 333 y 333 céntimos en el orden elegido. Repetir la solicitud conservó un único gasto. Pasaron los dos recorridos reales, las 106 pruebas locales y la prueba SQL de cuotas. Compilaciones web y APK de depuración verificadas.
+
+## Alineación por partido · 27/11
+
+En Inicio, si el próximo partido aún no tiene convocados, se muestra el último encuentro jugado con convocatoria. Si tampoco existe, una tarjeta compacta con el escudo, el nombre del equipo y el número de integrantes abre la plantilla.
+
+- Guardar los puestos de cada encuentro en su convocatoria. Verificar que cambiar un titular o un suplente conserva la alineación de los demás encuentros.
+- En Plantilla, mostrar la lista de integrantes en «Equipo completo» y editar titulares y banquillo desde «Próximo partido». Comprobar los permisos y la convocatoria vacía.
+- En Inicio, mostrar los convocados y sus puestos para el próximo encuentro. Cuando ya se hayan jugado todos, recuperar el más reciente. Comprobar también una temporada sin partidos.
+
+Implementado el 27/11. El análisis de Flutter terminó limpio y pasaron 104 pruebas locales. Se aplicó la migración en Supabase y pasaron los dos recorridos reales al repetir una espera agotada de Realtime. El recorrido de temporada guardó a Marcos como pívot en la ida y como ala en la vuelta, y comprobó ambos puestos desde su cuenta de jugador. La prueba SQL verificó también el cambio de titular, la liberación de plaza al marcar «No voy» y los permisos de escritura.
+
+## Acceso con Google · 27/11
+
+Añadir Google al acceso y al alta desde el formulario de cuenta. El servicio de cuenta iniciará OAuth con Supabase y reutilizará el retorno web o Android y la observación de sesión. Comprobar el botón sin rellenar el formulario, ejecutar las pruebas Flutter y compilar la web. La prueba con una cuenta real requiere habilitar Google en Supabase con el cliente OAuth web de Squadra.
+
+## Cuotas por Stripe, sin adelantos · 27/11
+
+El responsable fija el importe de cada jugador. El jugador autoriza esa cifra en Stripe Checkout. El webhook firmado confirma el pago, actualiza la tesorería y deja preparado el recibo para su envío. La cuota queda reservada mientras se resuelve el pago. Si cambia el importe antes de empezar a pagar, el jugador debe revisar la nueva cifra.
+
+Esta decisión sustituye los adelantos y el registro o confirmación manual de movimientos que aparecen en el enunciado y en el historial de módulos. La caja conserva los movimientos anteriores para consulta. La integración gestiona cobros de jugadores. El guion de entrega vigente figura en el README.
+
+Verificación local del 27/11: análisis de Flutter limpio, 98 pruebas superadas y compilación web correcta. Pasaron las cinco pruebas de Node con proveedores simulados y los tres scripts SQL en PostgreSQL 17.12. Se comprobó que un jugador solo puede iniciar su cargo exacto y que carece de permisos para confirmar el pago o modificar el libro de cobros.
+
+El 27/11 se aplicaron las dos migraciones de cuotas exactas y cobros exclusivos por Stripe en Supabase alojado y se publicaron las cuatro funciones. Pasaron los dos recorridos contra el proyecto, incluido el rechazo de adelantos, y las pruebas SQL de cuotas y recibos. El primer intento del recorrido en directo agotó la espera de Realtime. La repetición pasó.
+
+Stripe Checkout confirmó una inscripción de prueba de 20 €. La caja registró un único ingreso de 20 €, con 0 € pendientes y un recibo generado. La temporada de verificación quedó archivada. La cuenta de integración usa una dirección `.test`. Queda pendiente la entrega en un segundo buzón controlado.
+
+Stripe reenvió el evento de prueba `evt_1UgNnlGy90Rd3oNI1Bc1Hoho` al webhook de Squadra y registró cero entregas pendientes. Antes y después del reenvío, el pago de integración `0f8e11cc-3942-4a63-83e5-b0a76eb2ed0a` seguía confirmado con un abono de 2.000 céntimos y un recibo pendiente de aceptación. En los secretos de Supabase figura `RESEND_API_KEY` y falta `RESEND_FROM`, por lo que la función usa `onboarding@resend.dev`. Para ensayar un segundo buzón hay que configurar un remitente de un dominio verificado en Resend.
 
 ## Mejora de Mi perfil · 26/11
 
@@ -35,7 +76,7 @@ El [plan de continuación del 26 de noviembre](superpowers/plans/2026-11-26-cont
 | [ ] | T2. Avisos por Resend desplegados. El recibo se guarda junto al pago y se reintenta si falla el envío. | El aviso de inscripción y el recibo de 20 € llegaron al buzón controlado; Gmail clasificó el recibo como spam. Falta verificar la entrega a un segundo destinatario. |
 | [x] | T3. Pagos con estado (tabla `pagos`): quien paga declara, quien recibe confirma o rechaza, se anula en vez de borrar. Los pagos entre compañeros y «Quién paga a quién» se retiraron en T9 | Pagar dos veces deja un pago; quien paga no confirma; anular conserva el historial |
 | [x] | T4. Caja y cuotas: la cuota es deuda con la caja, importe por jugador y fecha límite (vencida calculada); se paga entera con un pago a la caja; migrar las cuotas actuales; correo de cuota nueva | Cuota de 15 €: pagar 10 € rechazado, 15 € aceptado; la caja sube solo al confirmar; cada jugador ve solo lo suyo |
-| [ ] | T5. Stripe de prueba en funcionamiento. Supabase confirma un único abono con sesión de Checkout de 20 € por «Inscripción de la liga». | Pendiente de repetir el evento desde Stripe y comprobar la sesión caducada en Checkout |
+| [x] | T5. Stripe de prueba en funcionamiento. Supabase confirma un único abono con sesión de Checkout de 20 € por «Inscripción de la liga». | Reenvío verificado con un único abono y recibo. Al expirar otra sesión en Stripe, Supabase canceló la reserva y abrió un nuevo Checkout para la misma cuota. La caja conservó 0 € ingresados y 20 € pendientes. |
 | [x] | T6. Gastos pagados con la caja: solo el responsable, nunca por encima de lo que hay; se anulan, no se borran. Si solo afecta a algunos, se les pide con una cuota de importe por persona (`salidas_caja`, `lib/balance/caja.dart`) | La caja baja al registrarlo; más de lo que hay rechazado; anular devuelve el dinero; suma cero entre compañeros intacta |
 | [x] | T7. Pantalla Tesorería (la antigua Balance): arriba una tarjeta con lo que te toca pagar o recibir y «Por confirmar»; debajo, pestañas Cobros, Gastos y saldos y Caja. En directo con Realtime (`revision_tesoreria`) y se vuelve a leer al volver a la app (tras pagar con Stripe). Sin filtro de movimientos ni justificantes | Tests de widget de cada flujo; Ana ve en directo la confirmación de Lucía contra Supabase real; `flutter build web` |
 | [x] | T8. Recordatorios con reserva por cargo y confirmación posterior a la aceptación por Resend. Ventanas de reintento cada 15 min entre las 08:00 y las 22:45 UTC. | El cron entregó el recordatorio de una cuota de prueba en la bandeja de entrada. Dos ejecuciones simultáneas reservaron ese cargo una sola vez. También se verificaron el reintento, el lote parcial y la exclusión de una cuota pagada. |
@@ -71,7 +112,7 @@ Ideas para después, sin orden: exportar gastos a CSV, agenda sin conexión, rec
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
 - La app sigue creciendo después de la entrega (24/11/2026): cuanto más completa, mejor.
 - El 26/11/2026 se retiraron la clasificación de liga y las estadísticas del alcance de la entrega. Quedan como idea futura.
-- Dinero (25/11/2026). Stripe y Resend son requisito del profesor; el ejemplo de referencia es su tienda mínima (`D:\proyectostripe`). Todo el dinero pasa por el equipo, como en esa tienda:
+- Historial de dinero (25/11/2026), sustituido por la decisión del 27/11. Stripe y Resend son requisito del profesor; el ejemplo de referencia es su tienda mínima (`D:\proyectostripe`).
   - Los gastos compartidos y su balance se quedan tal cual pide el enunciado (apartado 4.5, suma cero).
   - Cobros: el responsable pide un importe fijo por persona y puede cambiarlo mientras no esté pagado. Se paga entero, una vez, con tarjeta (Stripe en modo prueba, nunca dinero real) o en mano (Bizum, efectivo, transferencia), y entonces lo confirma el responsable.
   - Saldos de los gastos: «Cobrar saldos» los pide como cobro «Saldo de gastos»; el equipo devuelve desde la caja a quien le deben y cuenta cuando este lo confirma. La caja sale como una fila más del balance para que la suma siga en cero.
@@ -119,7 +160,7 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 ## Pendiente del usuario
 
-- **Antes del módulo 12 (entrega y demo):** volver a activar «Confirm email» en Supabase → Authentication → Providers → Email. Está desactivada solo durante el desarrollo; sin ella, cualquiera podría registrarse con el correo de otro y aceptar su invitación.
+- La confirmación por correo quedó activada el 27/11 en Supabase alojado. Auth informa de que el registro está abierto y la confirmación automática está desactivada. Para admitir destinatarios externos con normalidad queda configurar SMTP. Las plantillas de alta y recuperación están preparadas en `supabase/templates/`; el proyecto gratuito con el proveedor predeterminado rechazó su publicación.
 
 - El proyecto alojado envió dos correos de recuperación al buzón controlado. El enlace web contenía `http://localhost:5301/` y el de Android contenía `squadra://auth/callback`.
 

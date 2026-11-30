@@ -27,7 +27,8 @@ La aplicación arrancó en Chrome desde una copia limpia. Pasaron 93 pruebas loc
 - [ ] Localizar el pago de prueba de 20 € del 25 de noviembre y relacionar la sesión de Checkout con el evento recibido, el pago confirmado, el movimiento de caja y el recibo. Anotar qué se puede acreditar con los registros disponibles.
 - Por decisión del usuario el 26/11, se conservan las claves de prueba actuales de Stripe y Resend.
 - [x] Revisar el cambio local en `supabase/functions/_compartido/servidor.ts`. Probar una cuota cuyo asunto contiene «20,00 €» y un lote donde falle un destinatario. Verificar que se procesa el siguiente, incorporar el cambio a Git y comprobar qué versión usan las funciones desplegadas.
-- [ ] Usar una cuota de prueba para verificar el flujo con la configuración vigente. Comprobar el remitente y la recepción en una segunda dirección controlada. Reenviar el mismo evento desde Stripe en modo prueba y contrastar la caja antes y después. Comprobar también que una sesión caducada libera la cuota para volver a pagar.
+- [x] Reenviar el evento desde Stripe de prueba y contrastar la caja. Se mantuvieron un abono de 20 € y un recibo. Una segunda cuota quedó disponible para volver a pagar tras caducar Checkout en Stripe.
+- [ ] Verificar el remitente y la recepción en una segunda dirección controlada con un dominio verificado en Resend.
 
 **Cierre.** Una cuota pagada, un único abono por su importe y un recibo recibido. Registrar el resultado en T2 y T5 de `docs/plan.md`, junto con cualquier limitación del dominio de correo.
 
@@ -47,7 +48,7 @@ Esta fase puede empezar mientras se espera acceso a Stripe o al dominio de corre
 - [x] Sustituir el README inicial por instrucciones verificadas para configurar Flutter y Supabase, aplicar migraciones, preparar las cuentas, la temporada y los documentos de demo, arrancar la app y ejecutar las pruebas. Incluir un esquema breve de relaciones, roles, permisos de Storage y sincronización.
 - [ ] Seguir el README desde una copia limpia. Comprobar el alta con confirmación de correo y la recuperación en web y Android, incluidas las redirecciones previstas. Verificar que cada cuenta de demo puede abrir la temporada que le corresponde.
 - [x] Ejecutar `flutter analyze`, `flutter test` y `flutter build web` con la configuración del proyecto. En PowerShell, activar `$env:SQUADRA_SUPABASE='1'` y ejecutar `flutter test test/supabase` en el entorno de pruebas. Registrar los resultados, incluida la escritura denegada al lector y la privacidad de documentos.
-- [ ] Ensayar el guion con dos sesiones abiertas. Crear una temporada y aceptar una invitación. Cambiar el pabellón como capitana y verlo como jugador. Registrar 10 € entre tres y reabrir el gasto para comprobar 3,34 / 3,33 / 3,33 €. Mostrar el balance, abrir un documento como miembro y comprobar la denegación con la cuenta ajena.
+- [ ] Ensayar el guion del README con dos sesiones abiertas. Crear una temporada, aceptar una invitación y ver el cambio de pabellón en directo. Marcar 10 € por jugador, pagar en Stripe de prueba y comprobar la confirmación automática, la caja y los recibos. Abrir un documento como miembro y comprobar la denegación con la cuenta ajena.
 - [ ] Identificar el commit que se ha ensayado y comprobar que el repositorio de entrega contiene esa revisión, las migraciones, el README y la semilla. La última inspección situaba la rama local 91 commits por delante de la referencia remota guardada.
 
 **Cierre.** Otra persona puede arrancar el proyecto con el README y repetir la demo usando el repositorio entregado. Aquí queda el corte de entrega aunque el módulo siguiente siga pendiente.
