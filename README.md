@@ -82,7 +82,7 @@ Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recib
 
 ## Datos, permisos y sincronización
 
-Documentación completa de la app, con capturas (pantallas, permisos, modelo de datos, Supabase, Google, Stripe y Resend): [documentacion/DOCUMENTACION.md](documentacion/DOCUMENTACION.md). Cómo se ha usado la IA en el proyecto: [documentacion/BITACORA_IA.md](documentacion/BITACORA_IA.md).
+Documentación completa de la app, con capturas (pantallas, permisos, modelo de datos, Supabase, Google, Stripe y Resend): [documentacion/DOCUMENTACION.md](documentacion/DOCUMENTACION.md). Cómo se ha usado la IA en el proyecto: [documentacion/BITACORA_IA.md](documentacion/BITACORA_IA.md). Recorrido de uso paso a paso, solo con texto y capturas: [documentacion/RECORRIDO.md](documentacion/RECORRIDO.md) ([PDF](documentacion/RECORRIDO.pdf)).
 
 ### Esquema del modelo
 
