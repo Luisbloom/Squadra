@@ -46,7 +46,7 @@ Con `-Probar` también ejecuta todos los archivos SQL de `test/supabase` y los d
 
 ## Preparar un Supabase de pruebas alojado desde cero
 
-En un proyecto nuevo, habilita Auth por correo y su confirmación. Añade `http://localhost:5301/` y `squadra://auth/callback` a las redirecciones permitidas. En una copia limpia del repositorio, ejecuta `supabase login` y `supabase link --project-ref TU_REFERENCIA`. Las migraciones de `supabase/migrations/` se aplican en orden con `supabase db push`.
+En un proyecto nuevo, habilita Auth por correo y su confirmación. En Authentication → URL Configuration pon como Site URL la dirección pública de la web (`https://squadra.lmpablos.com/`) y añade esa misma, `http://localhost:5301/` y `squadra://auth/callback` a las redirecciones permitidas. La app pide que el enlace de alta o recuperación vuelva a la dirección desde la que se abrió; si no está permitida, Supabase usa la Site URL. En una copia limpia del repositorio, ejecuta `supabase login` y `supabase link --project-ref TU_REFERENCIA`. Las migraciones de `supabase/migrations/` se aplican en orden con `supabase db push`.
 
 Antes de aplicar las migraciones a un proyecto nuevo, sustituye la referencia del proyecto **en la URL del cron** de `20261125081938_recordatorios_diarios.sql` en esa copia de instalación. El cron usa Vault, pg_net y pg_cron. Comprueba en Database → Publications que `public.temporadas` está en `supabase_realtime`.
 
@@ -83,6 +83,35 @@ Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recib
 ## Datos, permisos y sincronización
 
 Documentación completa de la app, con capturas (pantallas, permisos, modelo de datos, Supabase, Google, Stripe y Resend): [documentacion/DOCUMENTACION.md](documentacion/DOCUMENTACION.md). Cómo se ha usado la IA en el proyecto: [documentacion/BITACORA_IA.md](documentacion/BITACORA_IA.md).
+
+### Esquema del modelo
+
+```mermaid
+erDiagram
+    perfiles ||--o{ miembros : "es miembro"
+    temporadas ||--o{ miembros : tiene
+    temporadas ||--o{ invitaciones : emite
+    temporadas ||--o{ actividades : programa
+    actividades ||--o{ asistencias : recoge
+    temporadas ||--o{ gastos : registra
+    gastos ||--o{ repartos : "se reparte en"
+    temporadas ||--o{ cuotas : cobra
+    cuotas ||--o{ pagos : recibe
+    temporadas ||--o{ fichas_documentos : guarda
+```
+
+| Enunciado | Squadra | Restricciones clave |
+|---|---|---|
+| `profiles` | `perfiles` | Una fila por cuenta de Auth |
+| `trips` | `temporadas` | `archivada_el`; cambiar fechas falla si deja actividades fuera |
+| `trip_members` | `miembros` | PK (`temporada_id`, `usuario_id`): nadie es miembro dos veces |
+| `trip_invitations` | `invitaciones` | Caducan a los 7 días; usada y revocada son excluyentes |
+| `activities` | `actividades` | El autor debe ser miembro (FK compuesta) |
+| `expenses` | `gastos` | Autor y pagador deben ser miembros de la misma temporada (FK compuestas) |
+| `expense_splits` | `repartos` | PK (`gasto_id`, `usuario_id`) y `orden` único; cada participante es miembro de la temporada del gasto |
+| `trip_documents` | `fichas_documentos` | Archivo en el bucket privado `documentos-temporada` |
+
+Importes en céntimos enteros. Crear temporada, aceptar invitación y guardar gasto con reparto son funciones transaccionales de PostgreSQL. El detalle, con la tesorería, está en [DOCUMENTACION.md](documentacion/DOCUMENTACION.md#5-modelo-de-datos).
 
 Una temporada tiene miembros, actividades, gastos, cuotas y documentos. La membresía vincula cada perfil con un cargo. El responsable administra el equipo, el entrenador y el capitán editan contenido y el jugador consulta y responde a sus propias convocatorias de asistencia. Archivar conserva las lecturas y bloquea las escrituras.
 
