@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:file_picker/file_picker.dart';
+import 'package:squadra/balance/balance.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:flutter/material.dart';
@@ -108,9 +109,32 @@ class _PanelGastosState extends State<PanelGastos> {
     List<Gasto> gastos,
     List<MiembroEquipo> miembros,
   ) async {
-    final csv = gastosCsv(gastos, {
-      for (final m in miembros) m.usuarioId: m.nombre,
-    }, miembros: miembros.map((m) => m.usuarioId));
+    final List<Pago> movimientos;
+    try {
+      // Lo saldado con el equipo, como en Tesorería: cobros de saldo pagados y
+      // devoluciones confirmadas (todos los miembros pueden leerlos).
+      // En paralelo; ignore() evita errores sin atender si falla la primera.
+      final cuenta = widget.cuenta, id = widget.temporada.id;
+      final cuotas = _servicio.cuotas(cuenta, id)..ignore();
+      final salidas = _servicio.salidas(cuenta, id)..ignore();
+      final pagos = await _servicio.pagos(cuenta, id);
+      movimientos = conElEquipo(pagos, {
+        for (final c in await cuotas)
+          if (c.deSaldo) c.id,
+      }, await salidas);
+    } catch (causa) {
+      final error = _interpretar(causa);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text(error.mensaje)));
+      return;
+    }
+    final csv = gastosCsv(
+      gastos,
+      {for (final m in miembros) m.usuarioId: m.nombre},
+      miembros: miembros.map((m) => m.usuarioId),
+      movimientos: movimientos,
+    );
     final nombre = widget.temporada.datos.nombre
         .toLowerCase()
         .replaceAll(RegExp(r'[^a-z0-9áéíóúñü]+'), '-')
@@ -119,7 +143,7 @@ class _PanelGastosState extends State<PanelGastos> {
       final guardado = await FilePicker.saveFile(
         fileName: 'gastos-$nombre.csv',
         // BOM para que Excel lea las tildes.
-        bytes: Uint8List.fromList(utf8.encode('﻿$csv')),
+        bytes: Uint8List.fromList(utf8.encode('\uFEFF$csv')),
         mimeType: 'text/csv',
         dialogTitle: 'Guardar gastos en CSV',
       );
