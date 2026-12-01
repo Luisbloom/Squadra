@@ -1,9 +1,14 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:file_picker/file_picker.dart';
 import 'package:squadra/comun/lectura.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
+import 'package:squadra/gastos/exportar_csv.dart';
 import 'package:squadra/gastos/formulario_gasto.dart';
 import 'package:squadra/gastos/gasto.dart';
 import 'package:squadra/gastos/reparto.dart';
@@ -99,6 +104,37 @@ class _PanelGastosState extends State<PanelGastos> {
     );
   }
 
+  Future<void> _exportar(
+    List<Gasto> gastos,
+    List<MiembroEquipo> miembros,
+  ) async {
+    final csv = gastosCsv(gastos, {
+      for (final m in miembros) m.usuarioId: m.nombre,
+    }, miembros: miembros.map((m) => m.usuarioId));
+    final nombre = widget.temporada.datos.nombre
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9áéíóúñü]+'), '-')
+        .replaceAll(RegExp(r'^-+|-+$'), '');
+    try {
+      final guardado = await FilePicker.saveFile(
+        fileName: 'gastos-$nombre.csv',
+        // BOM para que Excel lea las tildes.
+        bytes: Uint8List.fromList(utf8.encode('﻿$csv')),
+        mimeType: 'text/csv',
+        dialogTitle: 'Guardar gastos en CSV',
+      );
+      if (!mounted || guardado == null) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Gastos exportados en CSV.')),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('No se pudo guardar el CSV.')),
+      );
+    }
+  }
+
   Future<void> _detalle(
     Gasto gasto,
     List<MiembroEquipo> miembros,
@@ -185,6 +221,15 @@ class _PanelGastosState extends State<PanelGastos> {
             label: const Text('Ver cobros y caja en Tesorería'),
           ),
         ),
+        if (gastos.isNotEmpty)
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => _exportar(gastos, miembros),
+              icon: const Icon(Icons.download_outlined),
+              label: const Text('Exportar CSV'),
+            ),
+          ),
         const SizedBox(height: 12),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,

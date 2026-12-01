@@ -85,7 +85,9 @@ Stripe reenvió el evento de prueba `evt_1UgNnlGy90Rd3oNI1Bc1Hoho` al webhook de
 | [x] | 12. Entrega: semilla de demo (con documentos), pruebas contra Supabase, README y guion de demo | 30/11: README seguido desde un clon limpio de `main` (todo en verde); `scripts/demo-local.ps1 -Probar` en frío: SQL de `test/supabase` y los dos recorridos reales pasan |
 | [x] | 13. Demo final con dos sesiones y revisión de diseño y código | 30/11: `demo-local.ps1 -Chrome` en frío: capitana y jugador en dos sesiones de Chrome (agenda en directo) y foto de perfil pasan |
 
-Ideas para después, sin orden: exportar gastos a CSV, agenda sin conexión, recordatorios antes de los partidos, encuestas para elegir fecha.
+Ampliación opcional elegida (01/12): **exportar gastos a CSV**. En Gastos, «Exportar CSV» guarda una fila por participante y el resumen de saldos de los gastos (`lib/gastos/exportar_csv.dart`, `test/gastos/exportar_csv_test.dart`: ejemplo de Lisboa y escape de fórmulas).
+
+Ideas para después, sin orden: agenda sin conexión, recordatorios antes de los partidos, encuestas para elegir fecha.
 
 ## Criterios de aceptación → módulo
 
