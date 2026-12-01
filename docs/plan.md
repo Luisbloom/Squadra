@@ -162,6 +162,6 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 - La confirmación por correo quedó activada el 27/11 en Supabase alojado. Auth informa de que el registro está abierto y la confirmación automática está desactivada. Para admitir destinatarios externos con normalidad queda configurar SMTP. Las plantillas de alta y recuperación están preparadas en `supabase/templates/`; el proyecto gratuito con el proveedor predeterminado rechazó su publicación.
 
-- El proyecto alojado envió dos correos de recuperación al buzón controlado. El enlace web contenía `http://localhost:5301/` y el de Android contenía `squadra://auth/callback`.
+- El proyecto alojado envió dos correos de recuperación al buzón controlado. El enlace web contenía `http://localhost:5301/` y el de Android contenía `squadra://auth/callback`. Es lo esperado: la app pide volver a la dirección desde la que se abrió, y aquella prueba se hizo en local. El 01/12 se comprobó que el proyecto alojado ya tiene como Site URL `https://squadra.lmpablos.com/` y esa dirección en las redirecciones permitidas.
 
 - Por decisión del usuario, la entrega utiliza las claves de prueba actuales de Stripe y Resend.
