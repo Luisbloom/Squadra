@@ -1,3 +1,4 @@
+import 'package:squadra/comun/ubicacion.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
 import 'package:squadra/documentos/panel_documentos.dart';
 import 'package:squadra/documentos/servicio_documentos.dart';
@@ -35,6 +36,7 @@ class FichaTemporada extends StatefulWidget {
     this.servicioGastos,
     this.servicioDocumentos,
     this.incorporacion = false,
+    this.seccionInicial,
   });
   final String usuarioId;
   final String temporadaId;
@@ -46,6 +48,9 @@ class FichaTemporada extends StatefulWidget {
   final ServicioGastos? servicioGastos;
   final ServicioDocumentos? servicioDocumentos;
   final bool incorporacion;
+
+  /// Sección con la que se abre (al recargar la web); null, la portada.
+  final SeccionTemporada? seccionInicial;
 
   @override
   State<FichaTemporada> createState() => _FichaTemporadaState();
@@ -62,7 +67,26 @@ class _FichaTemporadaState extends State<FichaTemporada> {
   /// `null` es la portada de la temporada.
   late SeccionTemporada? _seccion = widget.incorporacion
       ? SeccionTemporada.miembros
-      : null;
+      : widget.seccionInicial;
+
+  @override
+  void initState() {
+    super.initState();
+    UbicacionWeb.guardar(widget.temporadaId, _seccion);
+  }
+
+  // Cada cambio de sección pasa por aquí: la URL de la web la sigue.
+  @override
+  void setState(VoidCallback fn) {
+    super.setState(fn);
+    UbicacionWeb.guardar(widget.temporadaId, _seccion);
+  }
+
+  @override
+  void dispose() {
+    UbicacionWeb.guardar(null);
+    super.dispose();
+  }
 
   Future<Temporada> _leer() async {
     try {

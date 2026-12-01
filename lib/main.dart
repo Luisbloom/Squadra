@@ -1,3 +1,4 @@
+import 'package:squadra/comun/ubicacion.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:squadra/configuracion/pantalla_arranque.dart';
@@ -5,7 +6,10 @@ import 'package:squadra/configuracion/servicio_arranque.dart';
 import 'package:squadra/cuenta/puerta_cuenta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
-void main() => runApp(const Squadra());
+void main() {
+  UbicacionWeb.iniciar();
+  runApp(const Squadra());
+}
 
 class Squadra extends StatelessWidget {
   const Squadra({
@@ -25,6 +29,14 @@ class Squadra extends StatelessWidget {
     supportedLocales: const [Locale('es', 'ES')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     theme: TemaSquadra.tema,
-    home: PantallaArranque(inicializar: inicializar, destino: destino),
+    // La URL de la web guarda la temporada abierta (`UbicacionWeb`), no una
+    // ruta de este navegador: se arranca siempre por la pantalla de arranque.
+    onGenerateInitialRoutes: (_) => [_arranque()],
+    onGenerateRoute: (_) => _arranque(),
+  );
+
+  Route<void> _arranque() => MaterialPageRoute<void>(
+    builder: (_) =>
+        PantallaArranque(inicializar: inicializar, destino: destino),
   );
 }

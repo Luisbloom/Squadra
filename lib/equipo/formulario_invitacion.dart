@@ -194,7 +194,10 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
             spacing: 16,
             children: [
               if (_creada) ...[
-                Semantics(liveRegion: true, child: Text(_estadoCorreo ?? 'Enviando el aviso por correo…')),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(_estadoCorreo ?? 'Enviando el aviso por correo…'),
+                ),
                 Text(
                   'Comparte este código con ${_intento!.correo}. Podrá usarlo en «Unirse con código» desde Mis temporadas.',
                 ),

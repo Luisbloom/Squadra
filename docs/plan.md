@@ -87,6 +87,8 @@ Stripe reenvió el evento de prueba `evt_1UgNnlGy90Rd3oNI1Bc1Hoho` al webhook de
 
 Ampliación opcional elegida (01/12): **exportar gastos a CSV**. En Gastos, «Exportar CSV» guarda una fila por participante y el resumen de saldos: el saldo de los gastos, lo pendiente tras los cobros de saldo y devoluciones de la caja (mismo cálculo que Tesorería) y el estado «Pagado», «Devuelto», «Al día» o «Pendiente» (`lib/gastos/exportar_csv.dart`, `test/gastos/exportar_csv_test.dart`: ejemplo de Lisboa, pagos y devoluciones parciales, escape de fórmulas). Verificado en Android el 01/12.
 
+En la web, la temporada y la sección abiertas se guardan en la URL (`#/temporada/<id>/<seccion>`, `lib/comun/ubicacion.dart`) y se restauran al recargar. Comprobado por el usuario en Chrome el 01/12.
+
 Ideas para después, sin orden: agenda sin conexión, recordatorios antes de los partidos, encuestas para elegir fecha.
 
 ## Criterios de aceptación → módulo

@@ -270,38 +270,81 @@ class MosaicoPortada extends StatelessWidget {
                   if (fondo != null) Positioned.fill(child: fondo!),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
-                    child: LayoutBuilder(builder: (context, limites) {
-                      final natural = !limites.hasBoundedHeight;
-                      final cabecera = Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Text(
-                            mayusculas ? titulo.toUpperCase() : titulo,
-                            maxLines: natural ? null : 1,
-                            overflow: natural ? TextOverflow.visible : TextOverflow.ellipsis,
-                            style: TextStyle(fontFamily: TemaSquadra.marcador,
-                                fontWeight: FontWeight.w600, fontSize: 32, height: 1.05, color: tinta),
+                    child: LayoutBuilder(
+                      builder: (context, limites) {
+                        final natural = !limites.hasBoundedHeight;
+                        final cabecera = Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              mayusculas ? titulo.toUpperCase() : titulo,
+                              maxLines: natural ? null : 1,
+                              overflow: natural
+                                  ? TextOverflow.visible
+                                  : TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontFamily: TemaSquadra.marcador,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 32,
+                                height: 1.05,
+                                color: tinta,
+                              ),
+                            ),
+                            if (subtitulo != null)
+                              Text(
+                                subtitulo!,
+                                maxLines: natural ? null : 2,
+                                overflow: natural
+                                    ? TextOverflow.visible
+                                    : TextOverflow.ellipsis,
+                                style: TextStyle(
+                                  fontSize: 14,
+                                  color: tinta.withValues(alpha: .85),
+                                ),
+                              ),
+                          ],
+                        );
+                        final abrir = accion == null
+                            ? null
+                            : Text(
+                                '$accion ›',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 14,
+                                  color: tinta,
+                                ),
+                              );
+                        if (natural) {
+                          return Column(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            spacing: 8,
+                            children: [
+                              cabecera,
+                              child,
+                              if (abrir != null)
+                                Align(
+                                  alignment: Alignment.centerRight,
+                                  child: abrir,
+                                ),
+                            ],
+                          );
+                        }
+                        return ClipRect(
+                          child: CustomMultiChildLayout(
+                            delegate: _RepartoMosaico(),
+                            children: [
+                              LayoutId(id: _Pieza.cabecera, child: cabecera),
+                              LayoutId(id: _Pieza.contenido, child: child),
+                              if (abrir != null)
+                                LayoutId(id: _Pieza.accion, child: abrir),
+                            ],
                           ),
-                          if (subtitulo != null)
-                            Text(subtitulo!, maxLines: natural ? null : 2,
-                              overflow: natural ? TextOverflow.visible : TextOverflow.ellipsis,
-                              style: TextStyle(fontSize: 14, color: tinta.withValues(alpha: .85))),
-                        ],
-                      );
-                      final abrir = accion == null ? null : Text('$accion ›', style: TextStyle(
-                          fontWeight: FontWeight.w700, fontSize: 14, color: tinta));
-                      if (natural) {
-                        return Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween, spacing: 8,
-                          children: [cabecera, child, if (abrir != null) Align(alignment: Alignment.centerRight, child: abrir)]);
-                      }
-                      return ClipRect(child: CustomMultiChildLayout(delegate: _RepartoMosaico(), children: [
-                        LayoutId(id: _Pieza.cabecera, child: cabecera),
-                        LayoutId(id: _Pieza.contenido, child: child),
-                        if (abrir != null) LayoutId(id: _Pieza.accion, child: abrir),
-                      ]));
-                    }),
+                        );
+                      },
+                    ),
                   ),
                 ],
               ),

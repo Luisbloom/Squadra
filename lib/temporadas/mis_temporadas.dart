@@ -1,3 +1,5 @@
+import 'package:squadra/comun/ubicacion.dart';
+import 'package:squadra/temporadas/servicio_secciones.dart';
 import 'package:squadra/documentos/servicio_documentos.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/equipo/nuevo_fichaje.dart';
@@ -70,7 +72,25 @@ class _MisTemporadasState extends State<MisTemporadas> {
     _consulta = null;
   });
 
-  Future<void> _abrir({String? temporadaId, bool unirse = false}) async {
+  @override
+  void initState() {
+    super.initState();
+    // Al recargar la web, vuelve a la temporada y sección que había abiertas.
+    // Se toma ya montada: si esta lista se rehace al arrancar, la usa la buena.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      if (UbicacionWeb.tomar() case final ubicacion?) {
+        _abrir(temporadaId: ubicacion.temporada, seccion: ubicacion.seccion);
+      }
+    });
+  }
+
+  Future<void> _abrir({
+    String? temporadaId,
+    bool unirse = false,
+    SeccionTemporada? seccion,
+  }) async {
+    if (!mounted) return;
     if (_abriendo) return;
     _abriendo = true;
     try {
@@ -121,6 +141,7 @@ class _MisTemporadasState extends State<MisTemporadas> {
           servicioGastos: widget.servicioGastos,
           servicioDocumentos: widget.servicioDocumentos,
           incorporacion: unirse,
+          seccionInicial: seccion,
         ),
       );
       if (mounted) _recargar();
@@ -480,24 +501,50 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
             builder: (context, limites) {
               const hueco = 14.0;
               final escala = MediaQuery.textScalerOf(context).scale(16) / 16;
-              final ladoALado = grande != null && limites.maxWidth >= 780 * escala;
-              final anchoRejilla = ladoALado ? (limites.maxWidth - hueco) * .6 : limites.maxWidth;
+              final ladoALado =
+                  grande != null && limites.maxWidth >= 780 * escala;
+              final anchoRejilla = ladoALado
+                  ? (limites.maxWidth - hueco) * .6
+                  : limites.maxWidth;
               final columnas = anchoRejilla >= 540 * escala ? 2 : 1;
-              final anchoTarjeta = (anchoRejilla - hueco * (columnas - 1)) / columnas;
-              final rejilla = Wrap(spacing: hueco, runSpacing: hueco, children: [
-                for (final bloque in bloques)
-                  ConstrainedBox(constraints: BoxConstraints(minWidth: anchoTarjeta, maxWidth: anchoTarjeta, minHeight: 108), child: bloque),
-              ]);
-              final destacada = grande == null ? null : ConstrainedBox(
-                constraints: const BoxConstraints(minHeight: 280), child: grande);
+              final anchoTarjeta =
+                  (anchoRejilla - hueco * (columnas - 1)) / columnas;
+              final rejilla = Wrap(
+                spacing: hueco,
+                runSpacing: hueco,
+                children: [
+                  for (final bloque in bloques)
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: anchoTarjeta,
+                        maxWidth: anchoTarjeta,
+                        minHeight: 108,
+                      ),
+                      child: bloque,
+                    ),
+                ],
+              );
+              final destacada = grande == null
+                  ? null
+                  : ConstrainedBox(
+                      constraints: const BoxConstraints(minHeight: 280),
+                      child: grande,
+                    );
               if (ladoALado) {
-                return Row(crossAxisAlignment: CrossAxisAlignment.start, spacing: hueco, children: [
-                  Expanded(child: destacada!), SizedBox(width: anchoRejilla, child: rejilla),
-                ]);
+                return Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  spacing: hueco,
+                  children: [
+                    Expanded(child: destacada!),
+                    SizedBox(width: anchoRejilla, child: rejilla),
+                  ],
+                );
               }
-              return Column(crossAxisAlignment: CrossAxisAlignment.stretch, spacing: hueco, children: [
-                ?destacada, rejilla,
-              ]);
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: hueco,
+                children: [?destacada, rejilla],
+              );
             },
           ),
           if (citas.isNotEmpty) ...[
@@ -618,11 +665,25 @@ class _BloqueTemporada extends StatelessWidget {
       subtitulo: '${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',
       accion: 'Abrir',
       alPulsar: alPulsar,
-      child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        PastillaSquadra(temporada.nombreCargo),
-        Text(faltan > 1 ? 'En $faltan días' : faltan == 1 ? 'Mañana' : 'En juego',
-          style: const TextStyle(fontWeight: FontWeight.w600, color: TemaSquadra.linea)),
-      ]),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          PastillaSquadra(temporada.nombreCargo),
+          Text(
+            faltan > 1
+                ? 'En $faltan días'
+                : faltan == 1
+                ? 'Mañana'
+                : 'En juego',
+            style: const TextStyle(
+              fontWeight: FontWeight.w600,
+              color: TemaSquadra.linea,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -691,10 +752,18 @@ class _Tarjeta extends StatelessWidget {
       foto: 'recursos/imagenes/archivadas.jpg',
       subtitulo: '${datos.equipo} en ${datos.sede}',
       alPulsar: alAbrir,
-      child: Wrap(spacing: 10, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
-        PastillaSquadra(temporada.nombreCargo),
-        Text('${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',style: const TextStyle(color: TemaSquadra.linea)),
-      ]),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 4,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          PastillaSquadra(temporada.nombreCargo),
+          Text(
+            '${fechaCorta(datos.inicio)} – ${fechaCorta(datos.fin)}',
+            style: const TextStyle(color: TemaSquadra.linea),
+          ),
+        ],
+      ),
     );
   }
 }
