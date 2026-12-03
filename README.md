@@ -156,6 +156,14 @@ Estos recorridos crean y archivan sus propias temporadas. Comprueban Realtime, p
 
 Cada pasada crea 4 temporadas y una cuenta solo puede crear 5 al día, así que contra el proyecto real solo se pueden pasar una vez al día. Para repetirlos, pásalos contra la pila local con `SQUADRA_CONFIG_PRUEBAS=.dart_tool/demo-local`.
 
+## Ramas
+
+1. Cada cambio sale de `preproduccion` en una rama propia y vuelve a `preproduccion` con un PR.
+2. Lo que se publica en producción se prueba antes en `preproduccion`.
+3. A `main` solo se llega con un PR de `preproduccion` a `main`. Una comprobación de GitHub marca en rojo cualquier otro origen.
+
+Para que git no deje subir directo a `main`, ejecuta una vez en cada clon: `git config core.hooksPath .githooks`.
+
 La auditoría completa (seguridad, carga, concurrencia y costes) está en [`docs/audit-360/`](docs/audit-360/AUDIT_360.md), y las pruebas de carga en [`tests/performance/`](tests/performance/README.md).
 
 ### Recordatorios con resultado incierto
