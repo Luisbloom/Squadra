@@ -64,20 +64,30 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     final temporadas = await (widget.servicioTemporadas ?? TemporadasSupabase())
         .listar(id);
     final activa = temporadas.where((t) => !t.archivada).firstOrNull;
-    if (activa == null) return (temporadas: temporadas, carta: null, en: null);
+    if (activa == null) {
+      return (temporadas: temporadas, carta: null, en: null, cifras: false);
+    }
     try {
       final equipo = widget.servicioEquipo ?? EquipoSupabase();
       final miembros = equipo.miembros(id, activa.id)..ignore();
-      // Sin estadísticas la carta sigue saliendo, en plata.
+      // Sin estadísticas la carta sigue saliendo, en plata, pero no se
+      // comparte: el póster enseñaría ceros como si fueran reales.
+      var cifras = true;
       final estadisticas = Future.sync(() => equipo.estadisticas(id, activa.id))
-          .then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
+          .then(
+            (v) => v,
+            onError: (_) {
+              cifras = false;
+              return const <String, EstadisticasCarta>{};
+            },
+          );
       final mia = cartasDelEquipo(
         await miembros,
         estadisticas: await estadisticas,
       ).where((c) => c.$1.usuarioId == id).firstOrNull;
-      return (temporadas: temporadas, carta: mia, en: activa);
+      return (temporadas: temporadas, carta: mia, en: activa, cifras: cifras);
     } catch (_) {
-      return (temporadas: temporadas, carta: null, en: activa);
+      return (temporadas: temporadas, carta: null, en: activa, cifras: false);
     }
   }
 
@@ -420,6 +430,7 @@ typedef _Perfil = ({
   List<Temporada> temporadas,
   (MiembroEquipo, DatosCarta)? carta,
   Temporada? en,
+  bool cifras,
 });
 
 /// Tu carta en la temporada activa.
@@ -452,7 +463,7 @@ class _TuCarta extends StatelessWidget {
       );
       final nota = datos?.en?.datos.nombre;
       final en = datos?.en;
-      final compartir = carta == null || en == null
+      final compartir = carta == null || en == null || !datos!.cifras
           ? null
           : TextButton.icon(
               onPressed: () => showDialog<void>(

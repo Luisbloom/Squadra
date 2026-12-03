@@ -172,10 +172,26 @@ class AvisosAndroid implements ServicioAvisos {
     }
     final token = await mensajeria.getToken();
     if (token == null) return false;
-    return await _supabase.rpc<bool>(
+    final activo = await _supabase.rpc<bool>(
       'push_activo',
       params: {'p_endpoint': 'fcm:$token'},
     );
+    // Activados en una sesión anterior: también hay que seguir sus cambios.
+    if (activo) await _vigilarRenovacion(mensajeria, cuenta);
+    return activo;
+  }
+
+  /// Si Firebase cambia el token mientras la app está abierta, se guarda el nuevo.
+  Future<void> _vigilarRenovacion(
+    FirebaseMessaging mensajeria,
+    String cuenta,
+  ) async {
+    await _renovacion?.cancel();
+    _renovacion = mensajeria.onTokenRefresh.listen((nuevo) {
+      if (_supabase.auth.currentUser?.id == cuenta) {
+        _registrar(nuevo).catchError((_) {});
+      }
+    });
   }
 
   @override
@@ -195,13 +211,7 @@ class AvisosAndroid implements ServicioAvisos {
     }
     _comprobarCuenta(cuenta);
     await _registrar(token);
-    // Si Firebase cambia el token mientras la app está abierta, se guarda el nuevo.
-    await _renovacion?.cancel();
-    _renovacion = mensajeria.onTokenRefresh.listen((nuevo) {
-      if (_supabase.auth.currentUser?.id == cuenta) {
-        _registrar(nuevo).catchError((_) {});
-      }
-    });
+    await _vigilarRenovacion(mensajeria, cuenta);
   }
 
   @override
