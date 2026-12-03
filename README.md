@@ -50,10 +50,10 @@ En un proyecto nuevo, habilita Auth por correo y su confirmación. En Authentica
 
 Antes de aplicar las migraciones a un proyecto nuevo, sustituye la referencia del proyecto **en la URL del cron** de `20261125081938_recordatorios_diarios.sql` en esa copia de instalación. El cron usa Vault, pg_net y pg_cron. Comprueba en Database → Publications que `public.temporadas` está en `supabase_realtime`.
 
-Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.env.example) como `supabase/functions/.env`, rellénala y súbela con `supabase secrets set --env-file supabase/functions/.env`. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe o el secreto del cron en su propio código.
+Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.env.example) como `supabase/functions/.env`, rellénala y súbela con `supabase secrets set --env-file supabase/functions/.env`. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe, el secreto del cron o el token privado del calendario en su propio código.
 
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }

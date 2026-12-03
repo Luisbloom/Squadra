@@ -110,6 +110,54 @@ Actividad _partidoJugado({Acta? acta, List<String> mvp = const []}) =>
     );
 
 void main() {
+  testWidgets(
+    'la agenda se suscribe al calendario y el enlace se puede cambiar',
+    (tester) async {
+      final agenda = AgendaDePrueba()
+        ..errorEnlace = const ErrorCuenta('No se pudo preparar el enlace.');
+      final abiertos = <Uri>[];
+      await _montar(
+        tester,
+        agenda,
+        cargo: 'jugador',
+        abrirMapa: (uri) async {
+          abiertos.add(uri);
+          return true;
+        },
+      );
+      await _pulsar(tester, find.text('Añadir a mi calendario'));
+      expect(find.text('No se pudo preparar el enlace.'), findsOneWidget);
+      agenda.errorEnlace = null;
+      await _pulsar(tester, find.text('Reintentar'));
+      expect(
+        find.text('https://demo.supabase.co/functions/v1/calendario?t=token0'),
+        findsOneWidget,
+      );
+      await _pulsar(tester, find.text('Abrir en mi calendario'));
+      await _pulsar(tester, find.text('Google Calendar'));
+      expect(
+        abiertos.first.toString(),
+        'webcal://demo.supabase.co/functions/v1/calendario?t=token0',
+      );
+      expect(abiertos.last.host, 'calendar.google.com');
+      expect(abiertos.last.queryParameters['cid'], abiertos.first.toString());
+      await _pulsar(tester, find.text('Cambiar enlace'));
+      await _pulsar(
+        tester,
+        find.widgetWithText(FilledButton, 'Cambiar enlace'),
+      );
+      expect(agenda.renovaciones, 1);
+      expect(
+        find.text('Enlace cambiado. El anterior ya no funciona.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('https://demo.supabase.co/functions/v1/calendario?t=token1'),
+        findsOneWidget,
+      );
+    },
+  );
+
   testWidgets('la capitana rellena el acta, ve el error y reintenta', (
     tester,
   ) async {

@@ -5,6 +5,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:squadra/agenda/actividad.dart';
+import 'package:squadra/agenda/dialogo_calendario.dart';
 import 'package:squadra/agenda/formulario_actividad.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
@@ -561,6 +562,19 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
                   ],
                 ),
               ),
+            ),
+            TextButton.icon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => DialogoCalendario(
+                  cuenta: widget.cuenta,
+                  temporada: widget.temporada.id,
+                  servicio: _servicio,
+                  abrir: widget.abrirMapa,
+                ),
+              ),
+              icon: const Icon(Icons.event_available_outlined),
+              label: const Text('Añadir a mi calendario'),
             ),
           ],
         ),

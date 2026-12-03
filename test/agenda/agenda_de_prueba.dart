@@ -73,6 +73,22 @@ class AgendaDePrueba implements ServicioAgenda {
     votos.add((partido, votado));
   }
 
+  int renovaciones = 0;
+  Object? errorEnlace;
+
+  @override
+  Future<Uri> enlaceCalendario(
+    String cuenta,
+    String temporada, {
+    bool renovar = false,
+  }) async {
+    if (errorEnlace case final error?) throw error;
+    if (renovar) renovaciones++;
+    return Uri.https('demo.supabase.co', '/functions/v1/calendario', {
+      't': 'token$renovaciones',
+    });
+  }
+
   @override
   Stream<EventoAgenda> vigilar(String cuenta, String temporada) =>
       eventos.stream;

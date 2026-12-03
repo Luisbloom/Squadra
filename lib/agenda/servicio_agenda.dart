@@ -41,6 +41,14 @@ abstract interface class ServicioAgenda {
     String partido,
     String votado,
   );
+
+  /// Enlace privado (.ics) para suscribirse a la agenda desde un calendario.
+  /// Con [renovar], uno nuevo: el anterior deja de funcionar.
+  Future<Uri> enlaceCalendario(
+    String cuenta,
+    String temporada, {
+    bool renovar = false,
+  });
   Stream<EventoAgenda> vigilar(String cuenta, String temporada);
   Future<List<Actividad>> listar(String cuenta, String temporada);
   Future<void> guardar(
@@ -156,6 +164,23 @@ class AgendaSupabase implements ServicioAgenda {
       },
     );
     _comprobarCuenta(cuenta);
+  }
+
+  @override
+  Future<Uri> enlaceCalendario(
+    String cuenta,
+    String temporada, {
+    bool renovar = false,
+  }) async {
+    _comprobarCuenta(cuenta);
+    final token = await _cliente.rpc<String>(
+      'enlace_calendario',
+      params: {'p_temporada': temporada, 'p_renovar': renovar},
+    );
+    _comprobarCuenta(cuenta);
+    return Uri.parse(
+      _cliente.rest.url,
+    ).replace(path: '/functions/v1/calendario', queryParameters: {'t': token});
   }
 
   void _comprobarCuenta(String cuenta) {
