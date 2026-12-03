@@ -2,6 +2,7 @@ import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/fecha.dart';
+import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
@@ -37,6 +38,8 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
   late final _fin = TextEditingController(text: mostrarFecha(_datos?.fin));
   late final _descripcion = TextEditingController(text: _datos?.descripcion);
   bool _guardando = false;
+  // Mismo id en cada reintento: si se perdió la respuesta, no se duplica.
+  final _idNueva = nuevoIdentificador();
   ErrorCuenta? _error;
   bool get _permiteEscribir => !_guardando && _error is! TemporadaSoloLectura;
 
@@ -75,7 +78,7 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
     try {
       var id = widget.temporada?.id;
       if (id == null) {
-        id = await _servicio.crear(widget.usuarioId, datos);
+        id = await _servicio.crear(widget.usuarioId, datos, id: _idNueva);
       } else {
         await _servicio.editar(widget.usuarioId, id, datos);
       }

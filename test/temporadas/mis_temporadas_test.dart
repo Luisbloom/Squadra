@@ -57,7 +57,8 @@ class _EquipoLectura implements ServicioEquipo {
 
 class _GastosLectura implements ServicioGastos {
   @override
-  Stream<EventoTesoreria> cambios(String cuenta, String temporada) => const Stream.empty();
+  Stream<EventoTesoreria> cambios(String cuenta, String temporada) =>
+      const Stream.empty();
   @override
   Future<List<Cuota>> cuotas(String cuenta, String temporada) async => const [];
 
@@ -122,6 +123,7 @@ class _Temporadas implements ServicioTemporadas, ServicioSecciones {
   Temporada? actual;
   bool recorte = false, sinLectura = false;
   int creaciones = 0, archivos = 0;
+  final ids = <String?>[];
   Completer<void>? espera;
   @override
   Future<List<Temporada>> listar(String usuarioId) async => [?actual];
@@ -134,7 +136,12 @@ class _Temporadas implements ServicioTemporadas, ServicioSecciones {
   }
 
   @override
-  Future<String> crear(String usuarioId, DatosTemporada datos) async {
+  Future<String> crear(
+    String usuarioId,
+    DatosTemporada datos, {
+    String? id,
+  }) async {
+    ids.add(id);
     creaciones++;
     await espera?.future;
     actual = Temporada(
@@ -393,6 +400,7 @@ void main() {
       accion();
       await tester.pump();
       expect(temporadas.creaciones, 1);
+      expect(temporadas.ids.single, isNotNull);
       expect(find.byType(LinearProgressIndicator), findsOneWidget);
       tester.view.resetViewInsets();
       temporadas.espera!.complete();

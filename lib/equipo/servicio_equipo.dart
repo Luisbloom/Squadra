@@ -314,6 +314,7 @@ ErrorCuenta interpretarErrorEquipo(Object causa) {
         'La invitación ha caducado.',
         'La invitación ya no está pendiente.',
         'Ya existe una invitación pendiente para ese correo.',
+        'Has enviado demasiadas invitaciones hoy. Inténtalo mañana.',
         'Esta cuenta ya pertenece al equipo.',
         'Selecciona entrenador, capitán o jugador.',
         'Selecciona otro miembro de la temporada.',

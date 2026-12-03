@@ -9,7 +9,10 @@ abstract interface class ServicioTemporadas {
   Future<void> guardarEscudo(String usuarioId, String id, Uint8List imagen);
   Future<List<Temporada>> listar(String usuarioId);
   Future<Temporada> leer(String usuarioId, String id);
-  Future<String> crear(String usuarioId, DatosTemporada datos);
+
+  /// [id] lo genera la app una vez por formulario: reintentar con el mismo
+  /// no crea otra temporada.
+  Future<String> crear(String usuarioId, DatosTemporada datos, {String? id});
   Future<void> editar(String usuarioId, String id, DatosTemporada datos);
   Future<void> archivar(String usuarioId, String id, bool archivada);
 }
@@ -105,11 +108,15 @@ class TemporadasSupabase implements ServicioTemporadas {
   };
 
   @override
-  Future<String> crear(String usuarioId, DatosTemporada datos) async {
+  Future<String> crear(
+    String usuarioId,
+    DatosTemporada datos, {
+    String? id,
+  }) async {
     _comprobarCuenta(usuarioId);
     return await _cliente.rpc<String>(
       'crear_temporada',
-      params: _parametros(datos),
+      params: {..._parametros(datos), 'p_id': ?id},
     );
   }
 
@@ -146,8 +153,11 @@ ErrorCuenta interpretarErrorTemporada(Object causa) {
     }.contains(causa.message)) {
       return TemporadaSoloLectura(causa.message);
     }
-    if (causa.message ==
-        'Hay actividades fuera de las nuevas fechas de la temporada.') {
+    if (const {
+      'Hay actividades fuera de las nuevas fechas de la temporada.',
+      'Has creado demasiadas temporadas hoy. Inténtalo mañana.',
+      'Temporada no válida.',
+    }.contains(causa.message)) {
       return ErrorCuenta(causa.message);
     }
   }
