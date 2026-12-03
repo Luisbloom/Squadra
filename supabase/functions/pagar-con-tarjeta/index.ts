@@ -9,6 +9,7 @@ import {
   quienLlama,
   rpc,
 } from "../_compartido/servidor.ts";
+import { webSquadra } from "../_compartido/plantilla_correo.ts";
 
 const STRIPE = "https://api.stripe.com/v1";
 
@@ -60,11 +61,16 @@ async function stripe(ruta: string, formulario?: URLSearchParams, pago?: string)
   return datos;
 }
 
-/// Vuelta tras pagar: la web de la app si la manda (solo http/https), o una
-/// página sencilla del propio servidor para el móvil.
-function vuelta(pedida: unknown) {
-  if (typeof pedida === "string" && /^https?:\/\//.test(pedida)) return pedida;
-  return `${Deno.env.get("SUPABASE_URL")}/functions/v1/stripe-webhook`;
+/// Vuelta tras pagar: la web de la app (o localhost al desarrollar), o una
+/// página sencilla del propio servidor para el móvil. Nunca otra web: Stripe
+/// redirigiría allí al jugador.
+export function vuelta(pedida: unknown, servidor = Deno.env.get("SUPABASE_URL")) {
+  if (typeof pedida === "string" && URL.canParse(pedida)) {
+    const url = new URL(pedida);
+    const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
+    if (local || url.origin === new URL(webSquadra).origin) return url.origin;
+  }
+  return `${servidor}/functions/v1/stripe-webhook`;
 }
 
 Deno.serve(async (peticion) => {
