@@ -29,6 +29,40 @@ ServicioAvisos avisosDeLaPlataforma() =>
     ? AvisosAndroid()
     : AvisosNavegador();
 
+/// Mensajes de toda la app; los avisos que llegan con la app abierta salen aquí.
+final mensajesDeLaApp = GlobalKey<ScaffoldMessengerState>();
+
+/// En Android, un aviso de Firebase no se muestra si la app está en pantalla:
+/// se enseña como mensaje dentro de la app para que no se pierda.
+Future<void> mostrarAvisosConLaAppAbierta() async {
+  if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return;
+  try {
+    if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+  } catch (_) {
+    return; // APK sin google-services.json: no hay avisos.
+  }
+  FirebaseMessaging.onMessage.listen((mensaje) {
+    final aviso = mensaje.notification;
+    if (aviso == null) return;
+    mensajesDeLaApp.currentState?.showSnackBar(
+      SnackBar(
+        duration: const Duration(seconds: 6),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              aviso.title ?? 'Squadra',
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            if (aviso.body case final cuerpo?) Text(cuerpo),
+          ],
+        ),
+      ),
+    );
+  });
+}
+
 class AvisosNavegador implements ServicioAvisos {
   AvisosNavegador({this.cliente});
 
