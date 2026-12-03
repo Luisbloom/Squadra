@@ -1,0 +1,206 @@
+{
+    "metrics": {
+        "http_req_sending": {
+            "avg": 0.013277167107277029,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5334,
+            "max": 2.1566
+        },
+        "http_req_receiving": {
+            "avg": 0.08931652984555437,
+            "med": 0,
+            "p(90)": 0.52357,
+            "p(95)": 0.5395,
+            "p(99)": 1.002354,
+            "max": 2.2627
+        },
+        "http_req_duration{expected_response:true}": {
+            "max": 84.0858,
+            "avg": 16.590935379797585,
+            "med": 4.3328,
+            "p(90)": 59.1653,
+            "p(95)": 61.81975,
+            "p(99)": 67.15783000000002
+        },
+        "data_sent": {
+            "count": 10938477,
+            "rate": 55806.27939708513
+        },
+        "http_reqs": {
+            "rate": 73.33374290165821,
+            "count": 14374
+        },
+        "iterations": {
+            "count": 4343,
+            "rate": 22.157259316954335
+        },
+        "http_req_connecting": {
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 1.0065320000000006,
+            "max": 1.8284,
+            "avg": 0.016167629052455824
+        },
+        "http_req_failed": {
+            "passes": 643,
+            "fails": 13731,
+            "thresholds": {
+                "rate<0.01": true
+            },
+            "value": 0.04473354668150828
+        },
+        "vus_max": {
+            "max": 250,
+            "value": 250,
+            "min": 250
+        },
+        "http_req_duration{tipo:lectura}": {
+            "avg": 17.369414068976344,
+            "med": 4.2979,
+            "p(90)": 59.45698,
+            "p(95)": 62.07943,
+            "p(99)": 67.238742,
+            "max": 84.0858,
+            "thresholds": {
+                "p(95)<500": false,
+                "p(99)<1500": false
+            }
+        },
+        "http_req_blocked": {
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 1.0504350000000002,
+            "max": 1.8284,
+            "avg": 0.020363399192987353,
+            "med": 0
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 250
+        },
+        "checks": {
+            "fails": 0,
+            "passes": 10258,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "acceso_indebido": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "http_req_duration": {
+            "avg": 15.981538924446957,
+            "med": 4.29645,
+            "p(90)": 59.002700000000004,
+            "p(95)": 61.627535,
+            "p(99)": 67.045071,
+            "max": 84.0858
+        },
+        "iteration_duration": {
+            "avg": 8714.882966037307,
+            "med": 8360.7667,
+            "p(90)": 15794.471860000003,
+            "p(95)": 21419.141129999993,
+            "p(99)": 28581.964818,
+            "max": 42151.9317
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "data_received": {
+            "count": 119485104,
+            "rate": 609593.0080223941
+        },
+        "http_req_duration{tipo:escritura}": {
+            "p(90)": 7.746340000000006,
+            "p(95)": 9.141449999999992,
+            "p(99)": 11.37677799999999,
+            "max": 20.821,
+            "avg": 4.798955765595464,
+            "med": 4.2707,
+            "thresholds": {
+                "p(95)<800": false,
+                "p(99)<2000": false
+            }
+        },
+        "http_req_waiting": {
+            "avg": 15.878945227494105,
+            "med": 4.2654499999999995,
+            "p(90)": 58.81177,
+            "p(95)": 61.487869999999994,
+            "p(99)": 66.74061400000002,
+            "max": 84.0858
+        },
+        "rechazo_legitimo": {
+            "count": 643,
+            "rate": 3.280478411421054
+        }
+    },
+    "setup_data": {
+        "ajena": "10251505-2d39-42ab-81f1-d78a135db78a"
+    },
+    "root_group": {
+        "checks": {
+            "mis temporadas 200": {
+                "path": "::mis temporadas 200",
+                "id": "0200be40183ca075762e6a1ab3597ba7",
+                "passes": 4345,
+                "fails": 0,
+                "name": "mis temporadas 200"
+            },
+            "RLS: agenda ajena vacía": {
+                "id": "f6a3b620e61bd6b54ea73ca0181bad2c",
+                "passes": 1263,
+                "fails": 0,
+                "name": "RLS: agenda ajena vacía",
+                "path": "::RLS: agenda ajena vacía"
+            },
+            "RLS: escritura ajena rechazada": {
+                "name": "RLS: escritura ajena rechazada",
+                "path": "::RLS: escritura ajena rechazada",
+                "id": "f648944cd9d8529b11ea31b818bd6624",
+                "passes": 643,
+                "fails": 0
+            },
+            "agenda 200": {
+                "name": "agenda 200",
+                "path": "::agenda 200",
+                "id": "734973a7716d74d919f43bc323b83085",
+                "passes": 3063,
+                "fails": 0
+            },
+            "responder asistencia 2xx": {
+                "name": "responder asistencia 2xx",
+                "path": "::responder asistencia 2xx",
+                "id": "31f12792bf8c997765ab6acbdeb54a55",
+                "passes": 942,
+                "fails": 0
+            },
+            "crear actividad 2xx": {
+                "path": "::crear actividad 2xx",
+                "id": "a1c56e6c49a7548b30e95ff27b9d15a6",
+                "passes": 2,
+                "fails": 0,
+                "name": "crear actividad 2xx"
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    }
+}

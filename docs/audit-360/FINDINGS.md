@@ -1,0 +1,97 @@
+# Hallazgos
+
+Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md)), **Aceptado** (riesgo asumido y justificado), **Descartado** (falso positivo, con la razón).
+
+| Id | Gravedad | Categoría | Dónde | Resumen | Estado |
+|---|---|---|---|---|---|
+| H-03 | ALTO | Abuso / coste | `privado.crear_invitacion`, `privado.crear_temporada` | Invitaciones ilimitadas = correos ilimitados desde Squadra | Corregido |
+| H-21 | ALTO | Escalabilidad / abuso | 15 políticas RLS (`privado.mi_rol` por fila) | Una consulta sin filtro recorría con una función las filas de todos los equipos; crece con la BD | Corregido |
+| H-05 | ALTO | Escalabilidad | `public.lista_convocados` y 3 más | La agenda era el 99,9 % del tiempo de BD bajo carga | Corregido (parcial, ver H-12) |
+| H-07 | MEDIO | Integridad | `crear_temporada` + `formulario_temporada.dart` | Reintento tras perder la respuesta duplicaba la temporada | Corregido |
+| H-08 | MEDIO | Seguridad | `functions/pagar-con-tarjeta/index.ts` | La vuelta de Stripe aceptaba cualquier web (redirección abierta) | Corregido |
+| H-06 | MEDIO | Seguridad web | `web/_headers` (nuevo) | Sin `X-Frame-Options`/`frame-ancestors` ni HSTS | Corregido (falta desplegar) |
+| H-11 | MEDIO | Escalabilidad / corrección | `lib/gastos/servicio_gastos.dart:120-394`, `servicio_documentos.dart:53` | Tesorería y documentos sin paginar; el tope de filas de PostgREST cortaría sin avisar | Pendiente |
+| H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Pendiente |
+| H-02 | MEDIO | Autenticación | Supabase Auth (hosted) | Protección de contraseñas filtradas desactivada | Pendiente (panel / plan) |
+| H-04 | BAJO | Rendimiento BD | `votos_mvp`, `privado.cola_push` | Claves ajenas sin índice | Corregido |
+| H-09 | BAJO | Funcional | `lib/cuenta/avisos_push.dart` | Token FCM renovado no se guardaba si los avisos se activaron en otra sesión | Corregido |
+| H-10 | BAJO | Funcional | `lib/cuenta/pantalla_mi_cuenta.dart` | Si fallan las estadísticas se compartía un póster con ceros | Corregido |
+| H-13 | BAJO | Sesión | 11 `showDialog` con navigator raíz | Un diálogo abierto sobrevive a la caducidad de la sesión | Pendiente |
+| H-14 | BAJO | Realtime | `portada_temporada.dart:95`, `panel_equipo.dart:62` | Sin resuscripción si el canal se cierra del todo | Pendiente |
+| H-01 | INFO | Supabase advisor | 5 funciones `*_push` | `SECURITY DEFINER` ejecutables por `authenticated` | Aceptado |
+| H-17 | INFO | Supabase advisor | 3 índices `*_por_temporada` | «Índice sin usar» | Aceptado |
+| H-20 | INFO | Supabase advisor | 4 envoltorios de H-05 | Saldrán como «search_path mutable» | Aceptado |
+| H-15 | — | Flutter | `formulario_gasto.dart:69` | `!` sobre un participante que ya no es miembro | Descartado |
+| H-16 | — | Supabase advisor | `actas`, `asistencias` | «Clave ajena sin índice» | Descartado |
+| H-18 | — | Tests | `test/supabase/demo.sql` | Falla en la demo local | Descartado como regresión (preexistente) |
+| H-19 | — | Lints extra | `close_sinks`, `only_throw_errors`, `unawaited_futures` | 13 avisos con reglas más estrictas | Descartado |
+
+## Detalle
+
+### H-03 · Invitaciones ilimitadas (ALTO) · Corregido
+- **Causa:** cualquier cuenta puede crear temporadas (es su responsable) y `crear_invitacion` no tenía límite. La función `avisos` manda un correo por invitación con el remitente de Squadra.
+- **Impacto:** spam con la reputación del dominio, cuota de Resend agotada (plan gratuito: 100 correos/día) y nadie recibe invitaciones ni recibos.
+- **Solución:** como mucho 5 temporadas nuevas al día por cuenta y 40 invitaciones al día por temporada, con un cerrojo consultivo para que dos peticiones simultáneas no se salten el límite. Error `54000` con un mensaje claro.
+- **Prueba:** `test/supabase/limites_antispam.sql`.
+- **Riesgo residual:** 3 temporadas × 40 invitaciones = 120 > 100/día de Resend. Ver PENDING (límite global o plan de pago).
+
+### H-21 · RLS que evalúa una función por fila (ALTO) · Corregido
+- **Evidencia (prueba de volumen):** `select count(*) from actividades` como jugador, que es lo mismo que `GET /rest/v1/actividades?select=id` sin filtro, tarda **29 ms con 1.000 usuarios y 254 ms con 10.000**. Crece en línea con el total de filas de todos los equipos. Cualquier cuenta puede pedirla en bucle: es barata para el cliente y cara para el servidor.
+- **Causa:** las políticas eran `privado.mi_rol(temporada_id) is not null`. Como el argumento es una columna, la función `SECURITY DEFINER` se ejecuta en cada fila, también en las que luego se descartan.
+- **Solución:** `privado.mis_temporadas(roles)` devuelve una vez las temporadas del usuario (con el rol pedido, si se indica) y cada política queda como `temporada_id in (select privado.mis_temporadas(...))`. Las condiciones son las mismas en las 15 políticas.
+- **Prueba de equivalencia:** `tests/performance/equivalencia_rls.sql` guarda, para 80 usuarios, cuántas filas ve cada uno y una huella de su contenido en las 15 tablas:
+  - los usuarios: todos los de la demo, que cubren los 4 cargos, y 40 sintéticos;
+  - se añadieron 3 fichas en sus tres estados para cubrir la política más compleja;
+  - antes y después la salida es **idéntica**.
+- **Medido con 10.000 usuarios:**
+  - consulta sin filtro: 254 → 4,9 ms;
+  - agenda: 39,7 → 32,2 ms;
+  - recorrer las 15 tablas con los 80 usuarios: 145 → 4,3 s.
+
+### H-05 · Coste de la agenda (ALTO) · Corregido en parte
+- **Evidencia:** `pg_stat_statements` durante el estrés. La consulta de la agenda sumó 1.062 s de 1.063 s de tiempo de BD, con 92 ms de media.
+- **Causa:** por cada actividad se calculan 4 columnas. Cada una pasa por un envoltorio con `SET search_path` y una función `SECURITY DEFINER`, también con `SET`. Eso son 8 cambios de configuración por fila y además Postgres no puede integrar los envoltorios en la consulta.
+- **Solución:** quitar el `SET` solo de los 4 envoltorios públicos. Son `SECURITY INVOKER` y solo llaman a una función con el esquema escrito, así que el `search_path` no cambia lo que ejecutan. Las funciones de `privado` lo conservan.
+- **Medido:** 55 → 35 ms por agenda de 60 actividades sin carga. Con 1.000 usuarios simultáneos, el p95 de lectura pasa de 4,61 s a 0,67 s (ver [PERFORMANCE.md](PERFORMANCE.md)).
+
+### H-07 · `crear_temporada` no idempotente (MEDIO) · Corregido
+- **Escenario:** el servidor crea la temporada pero la respuesta se pierde. El formulario sigue abierto, el usuario pulsa otra vez y se crea una segunda temporada.
+- **Solución:** la app genera el `p_id` una vez por formulario. Un reintento con el mismo id devuelve la misma temporada, y otra cuenta que use ese id recibe `23505`. Sin `p_id` funciona como antes, así que las apps ya instaladas siguen valiendo.
+- **Prueba:** `limites_antispam.sql` (reintento y id ajeno) y `mis_temporadas_test.dart` (se manda un id).
+
+### H-08 · Redirección abierta en Stripe (MEDIO) · Corregido
+- **Causa:** `vuelta()` aceptaba cualquier `http(s)://`, y Stripe redirige ahí al terminar el pago.
+- **Solución:** solo se acepta el origen de `squadra.lmpablos.com` o `localhost`/`127.0.0.1` por http (desarrollo). Cualquier otra dirección vuelve a la página del servidor.
+- **Prueba:** `test/correo/checkout.test.mjs`, que cubre dominios parecidos, `javascript:`, http sin cifrar y valores no válidos.
+
+### H-06 · Cabeceras de seguridad (MEDIO) · Corregido, falta desplegar
+- **Evidencia:** `curl -I https://squadra.lmpablos.com/` solo devuelve `nosniff` y `referrer-policy`.
+- **Solución:** `web/_headers` con `X-Frame-Options: DENY`, `frame-ancestors 'none'` y HSTS. No se añade una CSP completa porque Flutter web carga fuentes y wasm externos; necesitaría su propio ensayo.
+
+### H-11 · Tesorería sin paginar (MEDIO) · Pendiente
+- `gastos`, `pagos`, `cuotas`, `salidas` y `documentos` se piden sin `.range()`. El balance se calcula en el cliente.
+- Si una temporada supera el tope de filas de PostgREST (1.000 por defecto en Supabase), los saldos saldrían mal sin ningún error.
+- Con el uso previsto (≈25 miembros, una temporada) no se llega, pero no hay ninguna protección.
+- Arreglo propuesto: paginar como ya hace `AgendaSupabase.listar`.
+
+### H-12 · Recargas completas por Realtime (MEDIO) · Pendiente
+- Cada cambio de `revision_agenda` (cualquier «Voy») hace que todos los clientes conectados a esa temporada vuelvan a bajar la agenda entera.
+- El menú también baja la agenda completa solo para calcular el próximo partido.
+- Es el multiplicador de tráfico más grande en el uso real. Arreglarlo exige cambiar cómo se refrescan los paneles. Ver PENDING.
+
+### H-02 · Contraseñas filtradas (MEDIO) · Pendiente
+Aviso del Security Advisor. Se activa en *Authentication → Policies*. Según la documentación de Supabase, requiere plan Pro.
+
+### H-01, H-17, H-20 · Aceptados
+- **H-01:** son las funciones que la app llama para activar los avisos. Comprueban `auth.uid()`, validan la entrada y están probadas en `avisos_push.sql`. Pasarlas al patrón `privado`+envoltorio no añade seguridad.
+- **H-17:** los índices están sin usar porque producción tiene pocos datos; las consultas por temporada los necesitarán.
+- **H-20:** justificado en H-05.
+
+### Descartados
+- **H-15:** `repartos` tiene una clave ajena a `miembros` sin cascada y ninguna función borra miembros, así que no puede existir un participante que ya no sea miembro.
+- **H-16:** las claves primarias de `actas (actividad_id)` y `asistencias (actividad_id, usuario_id)` ya empiezan por `actividad_id`, que es único, y el borrado en cascada las usa.
+- **H-18:** la demo local tiene 7 actividades y 8 convocados tras las pruebas manuales de días anteriores. El test solo vale para una demo recién cargada y falla igual antes y después de los cambios.
+- **H-19:**
+  - `close_sinks`: los `StreamController` de los servicios se liberan quitando el canal en `onCancel`.
+  - `only_throw_errors`: avisos en dobles de test.
+  - `unawaited_futures` en `panel_documentos.dart:118`: la subida sigue en segundo plano a propósito y gestiona sus propios errores.

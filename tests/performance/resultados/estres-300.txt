@@ -1,0 +1,26 @@
+    ✓ 'count==0' count=0
+    ✗ 'rate>0.99' rate=84.82%
+    ✗ 'p(95)<800' p(95)=11.44s
+    ✗ 'p(99)<2000' p(99)=12.34s
+    ✗ 'p(95)<500' p(95)=11.61s
+    ✗ 'p(99)<1500' p(99)=12.39s
+    ✗ 'rate<0.01' rate=15.23%
+    checks_failed......: 15.17% 5562 out of 36658
+    ✗ mis temporadas 200
+      ↳  82% — ✓ 14727 / ✗ 3077
+    ✗ agenda 200
+      ↳  85% — ✓ 11560 / ✗ 1958
+    ✓ RLS: agenda ajena vacía
+    ✗ RLS: escritura ajena rechazada (403)
+      ↳  82% — ✓ 616 / ✗ 132
+    ✗ responder asistencia 2xx
+      ↳  87% — ✓ 2707 / ✗ 393
+    ✗ crear actividad 2xx
+      ↳  83% — ✓ 10 / ✗ 2
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=3.45s  med=1.44s  p(90)=10.84s p(95)=11.44s p(99)=12.34s max=13.18s
+      { tipo:lectura }.............: avg=3.91s  med=2.2s   p(90)=11s    p(95)=11.61s p(99)=12.39s max=13.91s
+    http_reqs......................: 54456  245.110989/s
+    dropped_iterations.............: 13995  62.99266/s
+    iterations.....................: 17804  80.137286/s
+    vus_max........................: 2000   min=200           max=2000

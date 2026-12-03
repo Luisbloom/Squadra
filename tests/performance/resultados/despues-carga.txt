@@ -1,0 +1,36 @@
+=== carga 500 (después)
+    ✓ 'p(95)<800' p(95)=6.33ms
+    ✓ 'p(99)<2000' p(99)=8.63ms
+    ✓ 'p(95)<500' p(95)=43.84ms
+    ✓ 'p(99)<1500' p(99)=49.93ms
+    ✓ 'rate<0.01' rate=0.00%
+    checks_failed......: 0.00%   0 out of 20289
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=4.18ms  med=4.21ms p(90)=5.64ms  p(95)=6.33ms  p(99)=8.63ms  max=22.11ms
+      { tipo:lectura }.............: avg=13.08ms med=4.2ms  p(90)=41.63ms p(95)=43.84ms p(99)=49.93ms max=96.46ms
+    http_reqs......................: 28609  148.418552/s
+=== carga 1000 (después)
+    ✓ 'p(95)<800' p(95)=572.63ms
+    ✓ 'p(99)<2000' p(99)=1.67s
+    ✗ 'p(95)<500' p(95)=668.99ms
+    ✗ 'p(99)<1500' p(99)=1.73s
+    ✓ 'rate<0.01' rate=0.00%
+    checks_failed......: 0.00%   0 out of 38966
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=91.07ms  med=4.74ms p(90)=202.75ms p(95)=572.63ms p(99)=1.67s  max=4.86s 
+      { tipo:lectura }.............: avg=108.01ms med=4.86ms p(90)=260.15ms p(95)=668.99ms p(99)=1.73s  max=7.01s 
+    http_reqs......................: 55109  285.818401/s
+=== estres 300 (después)
+    ✓ 'count==0' count=0
+    ✗ 'rate>0.99' rate=93.40%
+    ✗ 'p(95)<800' p(95)=11.61s
+    ✗ 'p(99)<2000' p(99)=13.31s
+    ✗ 'p(95)<500' p(95)=11.96s
+    ✗ 'p(99)<1500' p(99)=13.46s
+    ✗ 'rate<0.01' rate=6.66%
+    checks_failed......: 6.59%  2645 out of 40135
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=2.69s med=54.47ms  p(90)=9.25s  p(95)=11.61s p(99)=13.31s max=16.12s
+      { tipo:lectura }.............: avg=2.91s med=380.89ms p(90)=9.92s  p(95)=11.96s p(99)=13.46s max=14.86s
+    http_reqs......................: 60617  272.845479/s
+    dropped_iterations.............: 13476  60.657335/s

@@ -1,0 +1,26 @@
+=== carga 1000 sobre 10.000 usuarios (RLS por conjunto)
+    ✓ 'count==0' count=0
+    ✓ 'rate>0.99' rate=100.00%
+    ✓ 'p(95)<800' p(95)=10.27ms
+    ✓ 'p(99)<2000' p(99)=32.34ms
+    ✓ 'p(95)<500' p(95)=60.22ms
+    ✓ 'p(99)<1500' p(99)=85.08ms
+    ✓ 'rate<0.01' rate=0.00%
+    checks_failed......: 0.00%   0 out of 40592
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=5.61ms  med=4.73ms p(90)=7.53ms  p(95)=10.27ms p(99)=32.34ms max=153.88ms
+      { tipo:lectura }.............: avg=17.16ms med=4.82ms p(90)=52.69ms p(95)=60.22ms p(99)=85.08ms max=234.05ms
+    http_reqs......................: 57254  290.536529/s
+=== concurrencia
+    ✓ 'rate==1' rate=100.00%
+    ✓ 'rate==0' rate=0.00%
+    checks_failed......: 0.00%   0 out of 115
+    ✓ las dos pulsaciones responden 2xx
+    ✓ una fila por jugador (sin duplicados)
+    ✓ todos los que pulsaron constan con Voy
+    ✓ como mucho 14 convocados
+    ✓ plazas llenas si hay gente
+    ✓ nadie convocado y en espera a la vez
+    ✓ lista de espera sin huecos ni repetidos
+    ✓ convocados + espera = todos
+    http_req_failed................: 0.00%  0 out of 171

@@ -1,0 +1,206 @@
+{
+    "setup_data": {
+        "ajena": "406687b5-cd6d-4d16-89da-b957fa2b7301"
+    },
+    "root_group": {
+        "groups": {},
+        "checks": {
+            "mis temporadas 200": {
+                "name": "mis temporadas 200",
+                "path": "::mis temporadas 200",
+                "id": "0200be40183ca075762e6a1ab3597ba7",
+                "passes": 8621,
+                "fails": 0
+            },
+            "RLS: agenda ajena vacía": {
+                "name": "RLS: agenda ajena vacía",
+                "path": "::RLS: agenda ajena vacía",
+                "id": "f6a3b620e61bd6b54ea73ca0181bad2c",
+                "passes": 2424,
+                "fails": 0
+            },
+            "RLS: escritura ajena rechazada (403)": {
+                "name": "RLS: escritura ajena rechazada (403)",
+                "path": "::RLS: escritura ajena rechazada (403)",
+                "id": "f53e1ef7602ccfd8623e18f4a1b80400",
+                "passes": 1203,
+                "fails": 0
+            },
+            "agenda 200": {
+                "name": "agenda 200",
+                "path": "::agenda 200",
+                "id": "734973a7716d74d919f43bc323b83085",
+                "passes": 6159,
+                "fails": 0
+            },
+            "responder asistencia 2xx": {
+                "name": "responder asistencia 2xx",
+                "path": "::responder asistencia 2xx",
+                "id": "31f12792bf8c997765ab6acbdeb54a55",
+                "passes": 1879,
+                "fails": 0
+            },
+            "crear actividad 2xx": {
+                "fails": 0,
+                "name": "crear actividad 2xx",
+                "path": "::crear actividad 2xx",
+                "id": "a1c56e6c49a7548b30e95ff27b9d15a6",
+                "passes": 3
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e"
+    },
+    "metrics": {
+        "http_req_duration{expected_response:true}": {
+            "max": 96.4626,
+            "avg": 12.126951410395215,
+            "med": 4.2053,
+            "p(90)": 41.2434,
+            "p(95)": 43.49186,
+            "p(99)": 49.442696
+        },
+        "http_req_connecting": {
+            "avg": 0.014784148344926426,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.5979559999999882,
+            "max": 5.5898
+        },
+        "data_sent": {
+            "count": 21770304,
+            "rate": 112940.57783681822
+        },
+        "vus": {
+            "value": 1,
+            "min": 1,
+            "max": 500
+        },
+        "http_req_failed": {
+            "passes": 0,
+            "fails": 28609,
+            "thresholds": {
+                "rate<0.01": false
+            },
+            "value": 0
+        },
+        "checks": {
+            "passes": 20289,
+            "fails": 0,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "http_req_waiting": {
+            "avg": 12.050866311300526,
+            "med": 4.143,
+            "p(90)": 41.16308,
+            "p(95)": 43.358720000000005,
+            "p(99)": 49.25966399999999,
+            "max": 96.4626
+        },
+        "http_req_duration": {
+            "avg": 12.126951410395215,
+            "med": 4.2053,
+            "p(90)": 41.2434,
+            "p(95)": 43.49186,
+            "p(99)": 49.442696,
+            "max": 96.4626
+        },
+        "acceso_indebido": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "http_req_sending": {
+            "p(95)": 0,
+            "p(99)": 0.5246919999999998,
+            "max": 16.3736,
+            "avg": 0.009146600720053124,
+            "med": 0,
+            "p(90)": 0
+        },
+        "rechazo_legitimo": {
+            "rate": 6.240956264905273,
+            "count": 1203
+        },
+        "http_req_tls_handshaking": {
+            "max": 0,
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0
+        },
+        "http_req_receiving": {
+            "avg": 0.06693849837463725,
+            "med": 0,
+            "p(90)": 0.51502,
+            "p(95)": 0.5329,
+            "p(99)": 0.7468839999999997,
+            "max": 9.5185
+        },
+        "http_req_blocked": {
+            "p(99)": 1.000611999999998,
+            "max": 5.5898,
+            "avg": 0.018110496696843642,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0
+        },
+        "http_reqs": {
+            "count": 28609,
+            "rate": 148.41855177279714
+        },
+        "data_received": {
+            "count": 239971291,
+            "rate": 1244929.619255076
+        },
+        "iteration_duration": {
+            "max": 42133.7848,
+            "avg": 8785.180481034691,
+            "med": 8433.5031,
+            "p(90)": 15747.4278,
+            "p(95)": 21360.629,
+            "p(99)": 28727.442399999945
+        },
+        "iterations": {
+            "count": 8621,
+            "rate": 44.724259318161565
+        },
+        "http_req_duration{tipo:escritura}": {
+            "max": 22.111,
+            "avg": 4.185626094003244,
+            "med": 4.2171,
+            "p(90)": 5.64966,
+            "p(95)": 6.336299999999996,
+            "p(99)": 8.638223999999997,
+            "thresholds": {
+                "p(95)<800": false,
+                "p(99)<2000": false
+            }
+        },
+        "vus_max": {
+            "value": 500,
+            "min": 500,
+            "max": 500
+        },
+        "http_req_duration{tipo:lectura}": {
+            "avg": 13.086792681397817,
+            "med": 4.20385,
+            "p(90)": 41.63253,
+            "p(95)": 43.845794999999995,
+            "p(99)": 49.938362000000005,
+            "max": 96.4626,
+            "thresholds": {
+                "p(95)<500": false,
+                "p(99)<1500": false
+            }
+        }
+    }
+}
