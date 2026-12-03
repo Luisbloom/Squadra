@@ -54,6 +54,8 @@ Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.e
 
 Para los avisos push genera las claves VAPID con `deno run supabase/functions/push/generar_claves.ts`. La primera línea (`SQUADRA_VAPID_JWK`) va al `.env` de las funciones; la segunda es un `insert` con la clave pública que se ejecuta en el SQL Editor. Hasta entonces el interruptor de Mi perfil dice que los avisos aún no están configurados.
 
+Para los avisos en la APK hace falta un proyecto de Firebase con la app `com.lmpablos.squadra`. Su `google-services.json` va a `android/app/` (no se sube a git; sin él la APK compila sin avisos). La clave de su cuenta de servicio se guarda como secreto `FIREBASE_SERVICE_ACCOUNT` (el JSON en una línea, con `project_id`, `client_email` y `private_key`).
+
 ```powershell
 foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push') {
     supabase functions deploy $funcion --no-verify-jwt

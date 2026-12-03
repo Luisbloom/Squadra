@@ -105,6 +105,27 @@ begin
         raise exception 'Resultado de la entrega incorrecto';
     end if;
 
+    -- Android (FCM): el token se guarda con prefijo y recibe la misma cola.
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub',usuarios[2]::text,true);
+    begin
+        perform public.activar_push_android('corto');
+        raise exception 'Se aceptó un token roto';
+    exception when raise_exception then
+        if sqlerrm <> 'Suscripción de avisos no válida.' then raise; end if;
+    end;
+    perform public.activar_push_android('dGVzdA:APA91b' || repeat('x', 140));
+    if not public.push_activo('fcm:dGVzdA:APA91b' || repeat('x', 140)) then
+        raise exception 'El móvil debe quedar activo';
+    end if;
+    reset role;
+    perform privado.avisar(usuarios[2], 'Hola', 'Desde el móvil', '/');
+    if (select count(*) from privado.cola_push c join privado.dispositivos_push d on d.id = c.dispositivo_id
+        where d.endpoint like 'fcm:%') <> 1 then
+        raise exception 'El móvil debe recibir el aviso';
+    end if;
+    delete from privado.dispositivos_push where usuario_id = usuarios[2];
+
     -- Desactivar borra el dispositivo y su cola.
     set local role authenticated;
     perform set_config('request.jwt.claim.sub',usuarios[16]::text,true);

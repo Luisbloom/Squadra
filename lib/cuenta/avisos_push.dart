@@ -1,5 +1,13 @@
+// getToken/deleteToken siguen siendo los que casan con message.token de la API
+// HTTP v1 de FCM, que usa la función push; register() da otro identificador.
+// ignore_for_file: deprecated_member_use
+
+import 'dart:async';
 import 'dart:convert';
 
+import 'package:firebase_core/firebase_core.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:squadra/cuenta/navegador_push.dart' as navegador;
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -13,6 +21,13 @@ abstract interface class ServicioAvisos {
   Future<void> activar(String cuenta);
   Future<void> desactivar(String cuenta);
 }
+
+/// El servicio de avisos de esta plataforma: Web Push en el navegador y
+/// Firebase Cloud Messaging en Android.
+ServicioAvisos avisosDeLaPlataforma() =>
+    !kIsWeb && defaultTargetPlatform == TargetPlatform.android
+    ? AvisosAndroid()
+    : AvisosNavegador();
 
 class AvisosNavegador implements ServicioAvisos {
   AvisosNavegador({this.cliente});
@@ -79,6 +94,98 @@ class AvisosNavegador implements ServicioAvisos {
       );
     }
     await navegador.cancelarPush();
+  }
+}
+
+class AvisosAndroid implements ServicioAvisos {
+  AvisosAndroid({this.cliente});
+
+  final SupabaseClient? cliente;
+  SupabaseClient get _supabase => cliente ?? Supabase.instance.client;
+  static StreamSubscription<String>? _renovacion;
+
+  void _comprobarCuenta(String cuenta) {
+    if (_supabase.auth.currentUser?.id != cuenta) throw const SesionCaducada();
+  }
+
+  @override
+  bool get disponible => true;
+
+  @override
+  bool get bloqueados => false;
+
+  /// Firebase se arranca solo cuando hace falta. Si la APK se compiló sin
+  /// google-services.json, falla aquí y se explica al usuario.
+  Future<FirebaseMessaging> _mensajeria() async {
+    try {
+      if (Firebase.apps.isEmpty) await Firebase.initializeApp();
+    } catch (_) {
+      throw const ErrorCuenta('Esta versión de la app no tiene avisos.');
+    }
+    return FirebaseMessaging.instance;
+  }
+
+  Future<void> _registrar(String token) =>
+      _supabase.rpc<void>('activar_push_android', params: {'p_token': token});
+
+  @override
+  Future<bool> activos(String cuenta) async {
+    _comprobarCuenta(cuenta);
+    final mensajeria = await _mensajeria();
+    final permiso = await mensajeria.getNotificationSettings();
+    if (permiso.authorizationStatus != AuthorizationStatus.authorized) {
+      return false;
+    }
+    final token = await mensajeria.getToken();
+    if (token == null) return false;
+    return await _supabase.rpc<bool>(
+      'push_activo',
+      params: {'p_endpoint': 'fcm:$token'},
+    );
+  }
+
+  @override
+  Future<void> activar(String cuenta) async {
+    _comprobarCuenta(cuenta);
+    final mensajeria = await _mensajeria();
+    final permiso = await mensajeria.requestPermission();
+    if (permiso.authorizationStatus != AuthorizationStatus.authorized) {
+      throw const ErrorCuenta(
+        'Has bloqueado las notificaciones de Squadra. Permítelas en los '
+        'ajustes del móvil (Aplicaciones → Squadra → Notificaciones).',
+      );
+    }
+    final token = await mensajeria.getToken();
+    if (token == null) {
+      throw const ErrorCuenta('No se pudo registrar este móvil.');
+    }
+    _comprobarCuenta(cuenta);
+    await _registrar(token);
+    // Si Firebase cambia el token mientras la app está abierta, se guarda el nuevo.
+    await _renovacion?.cancel();
+    _renovacion = mensajeria.onTokenRefresh.listen((nuevo) {
+      if (_supabase.auth.currentUser?.id == cuenta) {
+        _registrar(nuevo).catchError((_) {});
+      }
+    });
+  }
+
+  @override
+  Future<void> desactivar(String cuenta) async {
+    await _renovacion?.cancel();
+    _renovacion = null;
+    // El interruptor de Mi perfil arranca Firebase al abrirse; si no arrancó,
+    // este móvil no tiene avisos que quitar.
+    if (Firebase.apps.isEmpty) return;
+    final mensajeria = await _mensajeria();
+    final token = await mensajeria.getToken();
+    if (token != null && _supabase.auth.currentUser?.id == cuenta) {
+      await _supabase.rpc<void>(
+        'desactivar_push',
+        params: {'p_endpoint': 'fcm:$token'},
+      );
+    }
+    await mensajeria.deleteToken();
   }
 }
 

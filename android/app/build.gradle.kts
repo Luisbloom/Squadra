@@ -6,6 +6,12 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
+// Avisos push (FCM). google-services.json no está en git: sin él la APK se
+// compila igual, solo que sin avisos.
+if (file("google-services.json").exists()) {
+    apply(plugin = "com.google.gms.google-services")
+}
+
 val signingFile = rootProject.file("key.properties")
 val releaseKeys = Properties().apply {
     if (signingFile.exists()) signingFile.inputStream().use { load(it) }

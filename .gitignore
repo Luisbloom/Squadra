@@ -63,3 +63,6 @@ supabase/.temp/
 # Skills del agente: viven en el disco de cada uno, no en la entrega
 .agents/skills/
 .claude/skills/
+
+# Configuración de Firebase del proyecto (se descarga de la consola)
+android/app/google-services.json

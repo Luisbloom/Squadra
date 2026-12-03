@@ -52,7 +52,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   Uint8List? _fotoActual, _fotoPendiente;
   ServicioFoto get _fotos => widget.servicioFoto ?? FotosSupabase();
   late final ServicioAvisos _avisos =
-      widget.servicioAvisos ?? AvisosNavegador();
+      widget.servicioAvisos ?? avisosDeLaPlataforma();
   int _peticion = 0;
   late final Future<_Perfil> _perfil = _leerPerfil();
 

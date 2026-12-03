@@ -3,6 +3,7 @@
 import { rpc } from "../_compartido/servidor.ts";
 import { webSquadra } from "../_compartido/plantilla_correo.ts";
 import { cifrar, vapid } from "./web_push.ts";
+import { type CuentaServicio, enviarFcm, tokenAcceso } from "./fcm.ts";
 
 type Aviso = {
   id: number;
@@ -22,7 +23,23 @@ function admitido(url: URL) {
       .test(url.hostname);
 }
 
+// Firebase solo se configura para la APK; sin él, los avisos web siguen saliendo.
+const cuentaFcm = JSON.parse(Deno.env.get("FIREBASE_SERVICE_ACCOUNT") ?? "null") as CuentaServicio | null;
+let accesoFcm: Promise<string> | null = null;
+
+async function entregarAndroid(aviso: Aviso): Promise<number> {
+  if (!cuentaFcm) return 503;
+  try {
+    accesoFcm ??= tokenAcceso(cuentaFcm);
+    return await enviarFcm(cuentaFcm, await accesoFcm, aviso.endpoint.slice(4), aviso);
+  } catch {
+    accesoFcm = null;
+    return 503;
+  }
+}
+
 async function entregar(aviso: Aviso, jwk: JsonWebKey): Promise<number> {
+  if (aviso.endpoint.startsWith("fcm:")) return entregarAndroid(aviso);
   try {
     const url = new URL(aviso.endpoint);
     if (!admitido(url)) return 410;
@@ -58,6 +75,7 @@ Deno.serve(async (peticion) => {
   }
   const jwk = JSON.parse(Deno.env.get("SQUADRA_VAPID_JWK") ?? "null") as JsonWebKey | null;
   if (!jwk?.d) return new Response("Falta la clave VAPID.", { status: 503 });
+  accesoFcm = null; // un token de acceso por llamada; caduca en una hora
   const avisos = await rpc<Aviso[]>("reservar_push", {});
   let entregados = 0;
   // De cuatro en cuatro, para no pasar del límite de conexiones de la función.
