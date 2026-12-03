@@ -9,6 +9,7 @@ import 'package:squadra/agenda/formulario_actividad.dart';
 import 'package:squadra/agenda/proximo_partido.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/partido/acta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
@@ -43,6 +44,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
   StreamSubscription<EventoAgenda>? _suscripcion;
   Timer? _reconexion;
   List<Actividad> _actividades = [];
+  Map<String, String> _nombres = const {};
   DateTime? _dia;
   CategoriaActividad? _categoria;
   int _generacion = 0;
@@ -149,6 +151,21 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
             widget.temporada.id,
           );
           if (generacion != _generacion) return;
+          // Los nombres del MVP y de los goleadores salen de la plantilla.
+          final ids = {
+            for (final a in actividades) ...[
+              ...a.mvp,
+              ...?a.acta?.estadisticas.keys,
+            ],
+          };
+          if (ids.any((id) => !_nombres.containsKey(id))) {
+            final nombres = await _servicio.plantilla(
+              widget.cuenta,
+              widget.temporada.id,
+            );
+            if (generacion != _generacion) return;
+            _nombres = nombres;
+          }
           if (_pendiente) continue;
           setState(() {
             _actividades = actividades;
@@ -295,6 +312,100 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
       }
     }
   }
+
+  /// Ejecuta una acción del partido con el panel ocupado y avisa de los errores.
+  Future<void> _accionPartido(
+    Future<String?> Function(int generacion) cuerpo,
+  ) async {
+    if (_ocupado) return;
+    final generacion = _generacion;
+    setState(() {
+      _ocupado = true;
+      _aviso = null;
+    });
+    try {
+      final aviso = await cuerpo(generacion);
+      if (aviso != null && mounted && generacion == _generacion) {
+        await _cargar(aviso: aviso);
+      }
+    } catch (causa) {
+      if (!mounted || generacion != _generacion) return;
+      final error = interpretarErrorAgenda(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+      } else {
+        setState(() => _aviso = error.mensaje);
+        if (error is TemporadaSoloLectura) widget.alActualizarFicha();
+      }
+    } finally {
+      if (mounted && generacion == _generacion) {
+        setState(() => _ocupado = false);
+      }
+    }
+  }
+
+  Future<Map<String, String>> _convocadosConNombre(Actividad actividad) async {
+    _nombres = await _servicio.plantilla(widget.cuenta, widget.temporada.id);
+    final ids = actividad.convocados.toList()
+      ..sort((a, b) => _nombre(_nombres, a).compareTo(_nombre(_nombres, b)));
+    return {for (final id in ids) id: _nombre(_nombres, id)};
+  }
+
+  Future<void> _rellenarActa(Actividad actividad) =>
+      _accionPartido((generacion) async {
+        final convocados = await _convocadosConNombre(actividad);
+        if (!mounted || generacion != _generacion) return null;
+        final guardada = await showDialog<bool>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) => FormularioActa(
+            convocados: convocados,
+            anterior: actividad.acta,
+            guardar: (favor, contra, lineas) async {
+              try {
+                await _servicio.guardarActa(
+                  widget.cuenta,
+                  widget.temporada.id,
+                  actividad.id,
+                  favor,
+                  contra,
+                  lineas,
+                );
+                return null;
+              } catch (causa) {
+                final error = interpretarErrorAgenda(causa);
+                if (error is SesionCaducada) widget.alCaducar();
+                return error.mensaje;
+              }
+            },
+          ),
+        );
+        return guardada == true ? 'Acta guardada.' : null;
+      });
+
+  Future<void> _votarMvp(Actividad actividad) =>
+      _accionPartido((generacion) async {
+        final candidatos = await _convocadosConNombre(actividad)
+          ..remove(widget.cuenta);
+        if (!mounted || generacion != _generacion) return null;
+        final votado = await showDialog<String>(
+          context: context,
+          builder: (_) => DialogoVotoMvp(
+            candidatos: candidatos,
+            miVoto: actividad.miVoto,
+            cierre: actividad.acta!.votoHasta,
+          ),
+        );
+        if (votado == null || votado == actividad.miVoto) return null;
+        if (!mounted || generacion != _generacion) return null;
+        await _servicio.votarMvp(
+          widget.cuenta,
+          widget.temporada.id,
+          actividad.id,
+          votado,
+        );
+        return 'Voto registrado. Puedes cambiarlo mientras siga abierta.';
+      });
 
   Future<void> _eliminar(Actividad actividad) async {
     if (_ocupado) return;
@@ -498,6 +609,9 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
                 temporada: widget.temporada,
                 responder: (valor) => _participar(actividad, asistencia: valor),
                 convocatoria: () => _participar(actividad),
+                nombres: _nombres,
+                rellenarActa: () => _rellenarActa(actividad),
+                votarMvp: () => _votarMvp(actividad),
                 puedeModificar: puedeModificarActividad(
                   widget.temporada,
                   widget.cuenta,
@@ -521,6 +635,9 @@ class _FilaActividad extends StatelessWidget {
     required this.temporada,
     required this.responder,
     required this.convocatoria,
+    required this.nombres,
+    required this.rellenarActa,
+    required this.votarMvp,
     required this.puedeModificar,
     required this.ocupado,
     required this.editar,
@@ -531,7 +648,8 @@ class _FilaActividad extends StatelessWidget {
   final String cuenta;
   final Temporada temporada;
   final ValueChanged<bool> responder;
-  final VoidCallback convocatoria;
+  final VoidCallback convocatoria, rellenarActa, votarMvp;
+  final Map<String, String> nombres;
   final bool puedeModificar, ocupado;
   final VoidCallback editar, eliminar;
 
@@ -659,6 +777,26 @@ class _FilaActividad extends StatelessWidget {
             ],
           ),
         ],
+        if (actividad.categoria == CategoriaActividad.partido &&
+            !inicioDe(
+              actividad.fecha,
+              actividad.inicio,
+            ).isAfter(DateTime.now()))
+          ResumenActa(
+            acta: actividad.acta,
+            ahora: DateTime.now(),
+            nombres: nombres,
+            mvp: actividad.mvp,
+            miVoto: actividad.miVoto,
+            puedeVotar:
+                !temporada.archivada &&
+                actividad.convocados.contains(cuenta) &&
+                actividad.convocados.length > 1,
+            puedeEditar: temporada.puedeEscribir,
+            ocupado: ocupado,
+            editar: rellenarActa,
+            votar: votarMvp,
+          ),
       ],
     );
     final horario = Column(

@@ -1,3 +1,4 @@
+import 'package:squadra/partido/acta.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 
 enum CategoriaActividad {
@@ -21,6 +22,9 @@ class Actividad {
     this.respuestas = const {},
     this.convocados = const {},
     this.espera = const [],
+    this.acta,
+    this.mvp = const [],
+    this.miVoto,
     this.titulares = const {},
     this.fin,
     this.convocatoria,
@@ -34,6 +38,10 @@ class Actividad {
   final Set<String> convocados;
   // En orden: el primero entra cuando quede una plaza libre.
   final List<String> espera;
+  final Acta? acta;
+  // Vacío hasta que cierra la votación; con empate, varios.
+  final List<String> mvp;
+  final String? miVoto;
   final Map<String, String> titulares;
   final String id, autorId, titulo, inicio;
   final DateTime fecha;

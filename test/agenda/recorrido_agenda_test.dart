@@ -7,6 +7,7 @@ import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/partido/acta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -94,7 +95,89 @@ Future<void> _escribir(WidgetTester tester, String campo, String texto) async {
   await tester.pump();
 }
 
+Actividad _partidoJugado({Acta? acta, List<String> mvp = const []}) =>
+    Actividad(
+      id: 'Copa',
+      autorId: 'ana',
+      titulo: 'Copa',
+      fecha: DateTime(2026, 11, 8),
+      inicio: '17:00',
+      categoria: CategoriaActividad.partido,
+      respuestas: const {'ana': true, 'marcos': true},
+      convocados: const {'ana', 'marcos'},
+      acta: acta,
+      mvp: mvp,
+    );
+
 void main() {
+  testWidgets('la capitana rellena el acta, ve el error y reintenta', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([_partidoJugado()])
+      ..errorActa = const ErrorCuenta('El acta ya está cerrada.');
+    await _montar(tester, agenda);
+    await _pulsar(tester, find.text('Rellenar acta'));
+    await _pulsar(tester, find.byTooltip('Sumar goles a favor'));
+    await _pulsar(tester, find.byTooltip('Sumar goles de Marcos'));
+    await _pulsar(tester, find.byTooltip('Sumar goles de Marcos'));
+    expect(
+      find.text('Hay más goles o asistencias que goles a favor.'),
+      findsOneWidget,
+    );
+    await _pulsar(tester, find.byTooltip('Restar goles de Marcos'));
+    await _pulsar(tester, find.byTooltip('Sumar asistencias de Ana'));
+    await _pulsar(tester, find.text('Guardar acta'));
+    expect(find.text('El acta ya está cerrada.'), findsOneWidget);
+    agenda.errorActa = null;
+    await _pulsar(tester, find.text('Reintentar'));
+    expect(find.text('Guardar acta'), findsNothing);
+    final (partido, favor, contra, lineas) = agenda.actas.last;
+    expect((partido, favor, contra), ('Copa', 1, 0));
+    expect(lineas['marcos'], (goles: 1, asistencias: 0));
+    expect(lineas['ana'], (goles: 0, asistencias: 1));
+  });
+
+  testWidgets('el jugador convocado vota al MVP sin poder votarse', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([
+      _partidoJugado(
+        acta: Acta(
+          golesFavor: 2,
+          golesContra: 1,
+          votoHasta: DateTime.now().add(const Duration(hours: 5)),
+          estadisticas: const {'marcos': (goles: 2, asistencias: 0)},
+        ),
+      ),
+    ]);
+    await _montar(tester, agenda, cargo: 'jugador');
+    expect(find.text('RESULTADO  2 – 1'), findsOneWidget);
+    expect(find.text('Goles: Marcos (2)'), findsOneWidget);
+    expect(find.text('Corregir acta'), findsNothing);
+    await _pulsar(tester, find.text('Votar MVP'));
+    expect(find.widgetWithText(SimpleDialogOption, 'Ana'), findsNothing);
+    await _pulsar(tester, find.widgetWithText(SimpleDialogOption, 'Marcos'));
+    expect(agenda.votos.single, ('Copa', 'marcos'));
+  });
+
+  testWidgets('al cerrar la votación se ve el MVP y ya no se vota', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([
+      _partidoJugado(
+        acta: Acta(
+          golesFavor: 2,
+          golesContra: 1,
+          votoHasta: DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+        mvp: const ['marcos'],
+      ),
+    ]);
+    await _montar(tester, agenda, cargo: 'jugador');
+    expect(find.text('MVP · Marcos'), findsOneWidget);
+    expect(find.text('Votar MVP'), findsNothing);
+  });
+
   testWidgets('el jugador responde y la capitana convoca por partido', (
     tester,
   ) async {

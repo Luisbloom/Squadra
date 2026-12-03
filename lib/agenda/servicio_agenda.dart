@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/comun/identificador.dart';
+import 'package:squadra/partido/acta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -26,6 +27,20 @@ abstract interface class ServicioAgenda {
     String jugador, {
     required bool subir,
   });
+  Future<void> guardarActa(
+    String cuenta,
+    String temporada,
+    String partido,
+    int favor,
+    int contra,
+    Map<String, Linea> lineas,
+  );
+  Future<void> votarMvp(
+    String cuenta,
+    String temporada,
+    String partido,
+    String votado,
+  );
   Stream<EventoAgenda> vigilar(String cuenta, String temporada);
   Future<List<Actividad>> listar(String cuenta, String temporada);
   Future<void> guardar(
@@ -89,6 +104,55 @@ class AgendaSupabase implements ServicioAgenda {
         'p_actividad': actividad,
         'p_jugador': jugador,
         'p_subir': subir,
+      },
+    );
+    _comprobarCuenta(cuenta);
+  }
+
+  @override
+  Future<void> guardarActa(
+    String cuenta,
+    String temporada,
+    String partido,
+    int favor,
+    int contra,
+    Map<String, Linea> lineas,
+  ) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'guardar_acta',
+      params: {
+        'p_temporada': temporada,
+        'p_partido': partido,
+        'p_goles_favor': favor,
+        'p_goles_contra': contra,
+        'p_estadisticas': [
+          for (final MapEntry(:key, :value) in lineas.entries)
+            {
+              'usuario': key,
+              'goles': value.goles,
+              'asistencias': value.asistencias,
+            },
+        ],
+      },
+    );
+    _comprobarCuenta(cuenta);
+  }
+
+  @override
+  Future<void> votarMvp(
+    String cuenta,
+    String temporada,
+    String partido,
+    String votado,
+  ) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'votar_mvp',
+      params: {
+        'p_temporada': temporada,
+        'p_partido': partido,
+        'p_votado': votado,
       },
     );
     _comprobarCuenta(cuenta);
@@ -167,7 +231,7 @@ class AgendaSupabase implements ServicioAgenda {
       final pagina = await _cliente
           .from('actividades')
           .select(
-            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,lista_convocados,lista_espera,titulares_partido,asistencias(usuario_id,asiste)',
+            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,lista_convocados,lista_espera,titulares_partido,acta_partido,mvp_partido,mi_voto_mvp,asistencias(usuario_id,asiste)',
           )
           .eq('temporada_id', temporada)
           .order('fecha', ascending: true)
@@ -197,6 +261,12 @@ class AgendaSupabase implements ServicioAgenda {
                 .cast<String>()
                 .toSet(),
             espera: (fila['lista_espera'] as List? ?? const []).cast<String>(),
+            acta: switch (fila['acta_partido']) {
+              final Map acta => Acta.desdeJson(acta),
+              _ => null,
+            },
+            mvp: (fila['mvp_partido'] as List? ?? const []).cast<String>(),
+            miVoto: fila['mi_voto_mvp'] as String?,
             titulo: fila['titulo'] as String,
             fecha: DateTime.parse(fila['fecha'] as String),
             inicio: hora('hora_inicio')!,
@@ -263,6 +333,20 @@ ErrorCuenta interpretarErrorAgenda(Object causa) {
         'Solo puedes convocar a quien haya marcado Voy.',
         'Ese jugador ya no está convocado.',
         'Ese jugador ya no está en la lista de espera.',
+        'El acta se rellena cuando empieza el partido.',
+        'Indica un resultado entre 0 y 99.',
+        'Estadísticas no válidas.',
+        'El acta ya está cerrada.',
+        'Solo los convocados tienen estadísticas.',
+        'Hay más goles o asistencias que goles a favor.',
+        'El partido ya tiene acta: la convocatoria no se puede cambiar.',
+        'El partido ya tiene acta: no se puede cambiar su tipo ni su horario.',
+        'El partido ya no está disponible.',
+        'Este partido aún no tiene acta.',
+        'La votación ya está cerrada.',
+        'No puedes votarte a ti mismo.',
+        'Solo votan los convocados.',
+        'Solo se puede votar a un convocado.',
         'La actividad ya no existe.',
         'La fecha de la actividad debe estar dentro de la temporada.',
       }.contains(causa.message)) {
