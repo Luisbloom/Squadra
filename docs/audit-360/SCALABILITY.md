@@ -38,16 +38,16 @@ Hay tres tipos de cifra en este documento: **medida** (sale de una prueba), **es
   - tamaño de la respuesta: 8,4 KB por petición.
 - Supuestos:
   - el 30 % de los registrados entran algún día de la semana;
-  - cada usuario activo abre la app 3 veces al día, con unas 3,3 peticiones por sesión. Eso da unos 28 KB por sesión **sin contar las recargas por Realtime (H-12)**, que pueden multiplicarlo varias veces;
+  - cada usuario activo abre la app 3 veces al día, con unas 3,3 peticiones por sesión. Eso da unos 28 KB por sesión. Las recargas por Realtime, que antes podían multiplicarlo varias veces, ahora son de una actividad por aviso (H-12 corregido);
   - el pico es el 10 % de los activos del día en la misma hora (antes de los partidos).
 
-| Registrados | Activos/día | Pico de usuarios simultáneos | Tamaño de BD | Egress/mes (sin H-12) | Primer límite |
+| Registrados | Activos/día | Pico de usuarios simultáneos | Tamaño de BD | Egress/mes | Primer límite |
 |---|---|---|---|---|---|
 | 100 | 30 | 3 | ≈ 1 MB | ≈ 0,08 GB | Ninguno |
 | 1.000 | 300 | 30 | ≈ 8 MB | ≈ 0,8 GB | Ninguno |
 | 10.000 | 3.000 | 300 | ≈ 82 MB | ≈ 7,6 GB | **Egress** (5 GB) y **Realtime** (200 conexiones) → plan Pro |
 | 100.000 | 30.000 | 3.000 | ≈ 0,8 GB | ≈ 76 GB | Tamaño de BD (500 MB), MAU, egress → Pro con más disco. La CPU queda sin verificar |
-| 1.000.000 | 300.000 | 30.000 | ≈ 8 GB | ≈ 760 GB | Todo. Haría falta otra instancia, más réplicas de lectura y reducir H-12. Sin verificar y sin base para extrapolar |
+| 1.000.000 | 300.000 | 30.000 | ≈ 8 GB | ≈ 760 GB | Todo. Haría falta otra instancia, más réplicas de lectura y quitar el resto de H-12 (el menú). Sin verificar y sin base para extrapolar |
 
 **Cómo se calculan las columnas:**
 - **Tamaño de BD:** se multiplica el tamaño por usuario. Cada temporada nueva suma una cantidad parecida, porque las temporadas archivadas se conservan.
@@ -56,7 +56,7 @@ Hay tres tipos de cifra en este documento: **medida** (sale de una prueba), **es
 
 ## Qué haría falta para crecer
 
-1. **H-12** es lo que más ahorra: releer solo lo que cambió, y no la agenda entera en todos los clientes. Reduce a la vez el egress y la CPU.
+1. **H-12** era lo que más ahorraba: releer solo lo que cambió, y no la agenda entera en todos los clientes. **Ya está hecho y desplegado.** Falta el menú, que baja la agenda entera para el próximo partido.
 2. Plan Pro (25 $/mes, ver [COST_ANALYSIS.md](COST_ANALYSIS.md)) al acercarse a unos 5.000 registrados, o antes si Realtime llega a 150 conexiones.
 3. **H-11:** paginar tesorería antes de que una temporada pase de 1.000 movimientos.
 4. Medir el plan contratado de verdad con una prueba de carga autorizada en un proyecto de staging, nunca en producción.

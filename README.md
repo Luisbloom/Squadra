@@ -119,7 +119,7 @@ Importes en céntimos enteros. Crear temporada, aceptar invitación y guardar ga
 
 Una temporada tiene miembros, actividades, gastos, cuotas y documentos. La membresía vincula cada perfil con un cargo. El responsable administra el equipo, el entrenador y el capitán editan contenido y el jugador consulta y responde a sus propias convocatorias de asistencia. Archivar conserva las lecturas y bloquea las escrituras.
 
-Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. El responsable marca la cuota de cada miembro. El jugador autoriza el importe exacto en Stripe Checkout. Cuando llega el evento firmado de pago completado, Squadra confirma la cuota, actualiza la caja y programa el recibo. La caja y los movimientos anteriores son de consulta. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados.
+Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. El responsable marca la cuota de cada miembro. El jugador autoriza el importe exacto en Stripe Checkout. Cuando llega el evento firmado de pago completado, Squadra confirma la cuota, actualiza la caja y programa el recibo. La caja y los movimientos anteriores son de consulta. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados. Si la revisión dice qué actividad cambió y no se ha perdido ningún aviso, la agenda relee solo esa actividad.
 
 En Plantilla, «Equipo completo» muestra la lista de integrantes. En «Próximo partido», el responsable, el entrenador y el capitán pueden colocar a los convocados en la pista o el banquillo. Cada encuentro conserva sus puestos. Inicio muestra la convocatoria del próximo partido o, mientras esté pendiente, la del último encuentro jugado con convocados. Si todavía no hay ninguna, muestra el escudo y el número de integrantes con acceso a «Equipo completo».
 
@@ -153,6 +153,10 @@ Remove-Item Env:SQUADRA_SUPABASE
 ```
 
 Estos recorridos crean y archivan sus propias temporadas. Comprueban Realtime, pagos, permisos, lectura de documentos y descargas desde una cuenta ajena.
+
+Cada pasada crea 4 temporadas y una cuenta solo puede crear 5 al día, así que contra el proyecto real solo se pueden pasar una vez al día. Para repetirlos, pásalos contra la pila local con `SQUADRA_CONFIG_PRUEBAS=.dart_tool/demo-local`.
+
+La auditoría completa (seguridad, carga, concurrencia y costes) está en [`docs/audit-360/`](docs/audit-360/AUDIT_360.md), y las pruebas de carga en [`tests/performance/`](tests/performance/README.md).
 
 ### Recordatorios con resultado incierto
 

@@ -24,6 +24,8 @@
 | Equivalencia de RLS (80 usuarios × 15 tablas) | Idéntica antes y después de H-21 | Nueva |
 | Concurrencia de la convocatoria | 115 de 115 comprobaciones, en las bases de 1k y de 10k | Nueva |
 | Carga de 1.000 usuarios con 10k registrados | Todos los umbrales de k6 cumplidos | Nueva (ver LOAD_TESTS) |
+| Recargas por actividad (H-12) | Tests de widgets y del cliente Realtime simulado: cambio suelto, borrado, aviso duplicado y salto | Nueva |
+| `recorrido_real_test` contra la **pila local** (Realtime real) | 2 de 2 superados. Los avisos llegan con la actividad cambiada. Una pasada falló por un tiempo de espera; al repetirla pasó, y se atribuyó al arranque en frío de Realtime, que ya era conocido | Nueva. No se lanzó contra producción, porque crea temporadas e invitaciones |
 
 ## Revisiones independientes
 

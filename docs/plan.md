@@ -135,7 +135,7 @@ Orden: A1 → A2 → A3 → A4 → C1 → P1 → P2. Cada módulo es un commit. 
 ## Decisiones
 
 - Responsable = propietario. Entrenador y capitán = editores. Jugador = lector.
-- La agenda escucha `UPDATE` en su fila de `temporadas` (un disparador sube `revision_agenda` en cada alta, cambio o baja) y vuelve a consultar las actividades. Así Realtime respeta la RLS de `temporadas` sin publicar la tabla de actividades.
+- La agenda escucha `UPDATE` en su fila de `temporadas` (un disparador sube `revision_agenda` en cada alta, cambio o baja) y vuelve a consultar las actividades. Así Realtime respeta la RLS de `temporadas` sin publicar la tabla de actividades. Desde la auditoría 360 (H-12), `ultima_actividad` dice qué actividad cambió y, si no falta ningún aviso, se relee solo esa.
 - Escrituras solo por funciones de base de datos: validan rol, autoría, archivo y datos en la misma transacción.
 - Commits pequeños en español, uno o varios por módulo verificado.
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.

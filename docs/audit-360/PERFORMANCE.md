@@ -34,5 +34,5 @@ Ninguna optimización toca la seguridad: la visibilidad por usuario es idéntica
 
 ## Sin optimizar todavía
 
-- **H-12 (en la app):** cada «Voy» hace que todos los conectados a esa temporada recarguen la agenda entera, de unos 8,4 KB por petición. Esto multiplica el tráfico real, y el escenario de k6 no lo reproduce: cada usuario lee una vez por sesión.
+- **H-12, corregido después en la app:** cada «Voy» hacía que todos los conectados a esa temporada recargaran la agenda entera, de unos 8,4 KB por petición. Ahora releen solo la actividad que cambió. El escenario de k6 no reproducía estas recargas (cada usuario lee una vez por sesión), así que las cifras de arriba no cambian. Queda el menú, que baja la agenda entera para calcular el próximo partido.
 - La agenda sigue calculando 4 columnas por fila con funciones `SECURITY DEFINER`. Juntarlas en una sola columna cambiaría el contrato con la app.
