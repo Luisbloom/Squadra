@@ -52,8 +52,10 @@ Antes de aplicar las migraciones a un proyecto nuevo, sustituye la referencia de
 
 Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.env.example) como `supabase/functions/.env`, rellénala y súbela con `supabase secrets set --env-file supabase/functions/.env`. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe, el secreto del cron o el token privado del calendario en su propio código.
 
+Para los avisos push genera las claves VAPID con `deno run supabase/functions/push/generar_claves.ts`. La primera línea (`SQUADRA_VAPID_JWK`) va al `.env` de las funciones; la segunda es un `insert` con la clave pública que se ejecuta en el SQL Editor. Hasta entonces el interruptor de Mi perfil dice que los avisos aún no están configurados.
+
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }

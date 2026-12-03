@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
 import 'package:squadra/cuenta/servicio_foto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -21,6 +22,7 @@ class PantallaMiCuenta extends StatefulWidget {
     this.servicioTemporadas,
     this.servicioEquipo,
     this.servicioFoto,
+    this.servicioAvisos,
     this.elegirFoto = elegirFotoDePerfil,
   });
   final SesionCuenta sesion;
@@ -29,6 +31,7 @@ class PantallaMiCuenta extends StatefulWidget {
   final ServicioTemporadas? servicioTemporadas;
   final ServicioEquipo? servicioEquipo;
   final ServicioFoto? servicioFoto;
+  final ServicioAvisos? servicioAvisos;
   final Future<Uint8List?> Function(BuildContext) elegirFoto;
 
   @override
@@ -48,6 +51,8 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   String? _revisionFoto, _mensajeFoto;
   Uint8List? _fotoActual, _fotoPendiente;
   ServicioFoto get _fotos => widget.servicioFoto ?? FotosSupabase();
+  late final ServicioAvisos _avisos =
+      widget.servicioAvisos ?? AvisosNavegador();
   int _peticion = 0;
   late final Future<_Perfil> _perfil = _leerPerfil();
 
@@ -238,6 +243,13 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     });
     try {
       if (salir) {
+        // Quien use después este navegador no debe recibir tus avisos.
+        if (_avisos.disponible) {
+          await _avisos
+              .desactivar(widget.sesion.id)
+              .timeout(const Duration(seconds: 5))
+              .catchError((_) {});
+        }
         await widget.servicio.salir();
       } else {
         await widget.servicio.guardarNombre(
@@ -362,6 +374,11 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
               child: Semantics(liveRegion: true, child: Text(_aviso!)),
             ),
           const SizedBox(height: 24),
+          InterruptorAvisos(
+            cuenta: widget.sesion.id,
+            servicio: _avisos,
+            alCaducar: widget.alCaducar,
+          ),
           _TusTemporadas(perfil: _perfil),
           const SizedBox(height: 16),
           const Divider(),
