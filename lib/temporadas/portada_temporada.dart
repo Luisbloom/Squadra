@@ -34,6 +34,7 @@ typedef _Datos = (
   List<Gasto>,
   List<MiembroEquipo>,
   List<SaldoMiembro>,
+  Map<String, EstadisticasCarta>,
 );
 
 /// Portada de la temporada al estilo del menú de un juego de fútbol: cada
@@ -83,10 +84,12 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     final servicioGastos = widget.servicioGastos ?? GastosSupabase();
     final gastos = servicioGastos.listar(widget.cuenta, id)..ignore();
     final saldos = servicioGastos.saldos(widget.cuenta, id)..ignore();
-    final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
-      widget.cuenta,
-      id,
-    )..ignore();
+    final equipo = widget.servicioEquipo ?? EquipoSupabase();
+    final miembros = equipo.miembros(widget.cuenta, id)..ignore();
+    // Sin estadísticas las cartas siguen saliendo, en plata.
+    final estadisticas = Future.sync(
+      () => equipo.estadisticas(widget.cuenta, id),
+    ).then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
     final servicioAgenda = widget.servicioAgenda ?? AgendaSupabase();
     if (!widget.temporada.archivada) {
       _cambiosAgenda ??= servicioAgenda.vigilar(widget.cuenta, id).listen((
@@ -96,7 +99,13 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       }, onError: (Object _) => _recargar());
     }
     final agenda = await servicioAgenda.listar(widget.cuenta, id);
-    return (agenda, await gastos, await miembros, await saldos);
+    return (
+      agenda,
+      await gastos,
+      await miembros,
+      await saldos,
+      await estadisticas,
+    );
   }
 
   @override
@@ -111,7 +120,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       reintentar: _recargar,
     ),
     datos: (datos) {
-      final (agenda, gastos, miembros, saldos) = datos;
+      final (agenda, gastos, miembros, saldos, estadisticas) = datos;
       final ahora = DateTime.now();
       final cita = proximaActividad(agenda, ahora);
       final encuentro = partidoParaAlineacion(
@@ -213,7 +222,11 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
                 )
               : _Plantilla(
                   cartas: cartasDelPartido(
-                    cartasDelEquipo(miembros, escudo: widget.temporada.escudo),
+                    cartasDelEquipo(
+                      miembros,
+                      escudo: widget.temporada.escudo,
+                      estadisticas: estadisticas,
+                    ),
                     encuentro,
                   ),
                   encuentro: '$referencia · ${encuentro.titulo}',

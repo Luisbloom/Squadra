@@ -60,13 +60,15 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     final activa = temporadas.where((t) => !t.archivada).firstOrNull;
     if (activa == null) return (temporadas: temporadas, carta: null, en: null);
     try {
-      final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
-        id,
-        activa.id,
-      )..ignore();
-      final mia = cartasDelEquipo(await miembros)
-          .where((c) => c.$1.usuarioId == id)
-          .firstOrNull;
+      final equipo = widget.servicioEquipo ?? EquipoSupabase();
+      final miembros = equipo.miembros(id, activa.id)..ignore();
+      // Sin estadísticas la carta sigue saliendo, en plata.
+      final estadisticas = Future.sync(() => equipo.estadisticas(id, activa.id))
+          .then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
+      final mia = cartasDelEquipo(
+        await miembros,
+        estadisticas: await estadisticas,
+      ).where((c) => c.$1.usuarioId == id).firstOrNull;
       return (temporadas: temporadas, carta: mia, en: activa);
     } catch (_) {
       return (temporadas: temporadas, carta: null, en: activa);

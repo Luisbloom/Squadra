@@ -20,6 +20,16 @@ typedef MiembroEquipo = ({
   /// Puesto en el que juega ahora en la pista; `null` si está en el banquillo.
   String? puesto,
 });
+
+/// Lo que el jugador lleva de temporada en partidos con acta.
+typedef EstadisticasCarta = ({
+  int partidos,
+  int goles,
+  int asistencias,
+  int mvps,
+  bool mvpUltimo,
+});
+
 typedef InvitacionEquipo = ({
   String id,
   String correo,
@@ -31,6 +41,12 @@ typedef InvitacionEquipo = ({
 abstract interface class ServicioEquipo {
   Future<List<MiembroEquipo>> miembros(String cuenta, String temporada);
   Future<List<InvitacionEquipo>> invitaciones(String cuenta, String temporada);
+
+  /// Partidos, goles, asistencias y MVP de cada miembro, para su carta.
+  Future<Map<String, EstadisticasCarta>> estadisticas(
+    String cuenta,
+    String temporada,
+  );
   Future<String> crear(
     String cuenta,
     String temporada,
@@ -133,6 +149,30 @@ class EquipoSupabase implements ServicioEquipo {
           puesto: fila['puesto'] as String?,
         ),
     ];
+  }
+
+  @override
+  Future<Map<String, EstadisticasCarta>> estadisticas(
+    String cuenta,
+    String temporada,
+  ) async {
+    final filas = await _listar(
+      cuenta,
+      _cliente.rpc<PostgrestList>(
+        'estadisticas_carta',
+        params: {'p_temporada': temporada},
+      ),
+    );
+    return {
+      for (final fila in filas)
+        fila['usuario_id'] as String: (
+          partidos: fila['partidos'] as int,
+          goles: fila['goles'] as int,
+          asistencias: fila['asistencias'] as int,
+          mvps: fila['mvps'] as int,
+          mvpUltimo: fila['mvp_ultimo'] as bool,
+        ),
+    };
   }
 
   @override

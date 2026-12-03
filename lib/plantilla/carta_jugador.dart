@@ -15,6 +15,7 @@ class DatosCarta {
     this.usuarioId,
     this.fotoRevision,
     this.escudo,
+    this.estadisticas,
   });
 
   final String nombre;
@@ -24,6 +25,7 @@ class DatosCarta {
   final int? dorsal;
   final Uint8List? escudo;
   final String? usuarioId, fotoRevision;
+  final EstadisticasCarta? estadisticas;
 }
 
 /// El nombre entero de una abreviatura de [abreviaturaPosicion].
@@ -52,17 +54,28 @@ class CartaJugador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Todas iguales, en plata, hasta que haya estadísticas de juego.
-    const claro = Color(0xFFFFFFFF), medio = Color(0xFFCFD5DD);
-    const oscuro = Color(0xFF8F98A5), tinta = Color(0xFF22262C);
+    // En plata; quien ha sido MVP alguna vez pasa a oro.
+    final stats = datos.estadisticas;
+    final oro = (stats?.mvps ?? 0) > 0;
+    final claro = oro ? const Color(0xFFFFF4CF) : const Color(0xFFFFFFFF);
+    final medio = oro ? const Color(0xFFE8C25A) : const Color(0xFFCFD5DD);
+    final oscuro = oro ? const Color(0xFFA9822A) : const Color(0xFF8F98A5);
+    const tinta = Color(0xFF22262C);
+    final jugados = stats != null && stats.partidos > 0;
     final imagen = foto ?? fotoDeCarta(datos.usuarioId, datos.fotoRevision);
     final silueta = CustomPaint(
       painter: _Silueta(camiseta: Color.lerp(oscuro, tinta, .45)!),
     );
     return Semantics(
-      label:
-          '${datos.nombre}, ${nombrePosicion(datos.posicion)}'
-          '${datos.dorsal == null ? '' : ', dorsal ${datos.dorsal}'}',
+      label: [
+        '${datos.nombre}, ${nombrePosicion(datos.posicion)}'
+            '${datos.dorsal == null ? '' : ', dorsal ${datos.dorsal}'}',
+        if (jugados)
+          '${stats.partidos} ${stats.partidos == 1 ? 'partido' : 'partidos'}, '
+              '${stats.goles} goles, ${stats.asistencias} asistencias',
+        if (oro) 'MVP ${stats!.mvps == 1 ? 'una vez' : '${stats.mvps} veces'}',
+        if (stats?.mvpUltimo ?? false) 'MVP del último partido',
+      ].join(', '),
       excludeSemantics: true,
       child: SizedBox(
         width: ancho,
@@ -186,6 +199,31 @@ class CartaJugador extends StatelessWidget {
                         top: 159,
                         child: _Puesto(datos, tinta),
                       ),
+                      if (jugados)
+                        Positioned(
+                          left: 18,
+                          right: 18,
+                          top: 175,
+                          height: 18,
+                          child: FittedBox(
+                            child: Row(
+                              spacing: 10,
+                              children: [
+                                _Cifra('PJ', stats.partidos),
+                                _Cifra('G', stats.goles),
+                                _Cifra('A', stats.asistencias),
+                              ],
+                            ),
+                          ),
+                        ),
+                      if (stats?.mvpUltimo ?? false)
+                        const Positioned(
+                          right: 4,
+                          top: 10,
+                          width: 46,
+                          height: 20,
+                          child: FittedBox(child: _DistintivoMvp()),
+                        ),
                     ],
                   ),
                 ),
@@ -196,6 +234,63 @@ class CartaJugador extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Una estadística de la carta: la cifra grande y su sigla al lado.
+class _Cifra extends StatelessWidget {
+  const _Cifra(this.sigla, this.valor);
+  final String sigla;
+  final int valor;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Text(
+        '$valor',
+        style: const TextStyle(fontSize: 17, fontFeatures: TemaSquadra.cifras),
+      ),
+      const SizedBox(width: 2),
+      Text(
+        sigla,
+        style: const TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w800,
+          fontSize: 8,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Insignia dorada del MVP del último partido.
+class _DistintivoMvp extends StatelessWidget {
+  const _DistintivoMvp();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFF1A1405),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: TemaSquadra.acento, width: 1.5),
+    ),
+    child: const Padding(
+      padding: EdgeInsets.fromLTRB(4, 2, 6, 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star, size: 11, color: TemaSquadra.acento),
+          SizedBox(width: 2),
+          Text(
+            'MVP',
+            style: TextStyle(fontSize: 12, color: TemaSquadra.acento),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Debajo del nombre, el puesto con todas sus letras.
@@ -292,6 +387,7 @@ String abreviaturaPosicion(String? posicion, String cargo) =>
 List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
   List<MiembroEquipo> miembros, {
   Uint8List? escudo,
+  Map<String, EstadisticasCarta> estadisticas = const {},
 }) => [
   for (final m in miembros)
     (
@@ -303,6 +399,7 @@ List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
         dorsal: m.dorsal,
         usuarioId: m.usuarioId,
         fotoRevision: m.fotoRevision,
+        estadisticas: estadisticas[m.usuarioId],
       ),
     ),
 ];

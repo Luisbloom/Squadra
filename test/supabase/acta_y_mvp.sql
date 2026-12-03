@@ -169,6 +169,19 @@ begin
            <> array(select x from unnest(array[u[1],u[2]]) x order by x) then
         raise exception 'Un empate debe dar un MVP compartido';
     end if;
+    -- La carta: estadísticas de la temporada y MVP del último partido cerrado.
+    if (select row(partidos,goles,asistencias,mvps,mvp_ultimo)::text
+        from public.estadisticas_carta(temporada) where usuario_id=u[2]) <> '(1,1,1,1,t)'
+       or (select row(partidos,goles,asistencias,mvps,mvp_ultimo)::text
+        from public.estadisticas_carta(temporada) where usuario_id=u[3]) <> '(1,2,0,0,f)'
+       or (select row(partidos,goles,asistencias,mvps,mvp_ultimo)::text
+        from public.estadisticas_carta(temporada) where usuario_id=u[4]) <> '(0,0,0,0,f)' then
+        raise exception 'Estadísticas de la carta incorrectas';
+    end if;
+    perform set_config('request.jwt.claim.sub',gen_random_uuid()::text,true);
+    if exists(select 1 from public.estadisticas_carta(temporada)) then
+        raise exception 'Alguien ajeno ve las estadísticas';
+    end if;
     reset role;
 end $$;
 rollback;

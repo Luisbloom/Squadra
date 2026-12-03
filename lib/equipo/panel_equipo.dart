@@ -90,10 +90,19 @@ class _PanelEquipoState extends State<PanelEquipo> {
     () => _servicio.invitaciones(widget.usuarioId, widget.temporada.id),
   );
 
+  // Sin estadísticas las cartas siguen saliendo, en plata.
+  late final Future<Map<String, EstadisticasCarta>> _estadisticas = Future.sync(
+    () => _servicio.estadisticas(widget.usuarioId, widget.temporada.id),
+  ).then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
+
   /// Las cartas de la plantilla.
   late final _cartas = _miembros.then(
-    (miembros) => porOrdenDeAlta(
-      cartasDelEquipo(miembros, escudo: widget.temporada.escudo),
+    (miembros) async => porOrdenDeAlta(
+      cartasDelEquipo(
+        miembros,
+        escudo: widget.temporada.escudo,
+        estadisticas: await _estadisticas,
+      ),
       miembros,
     ),
   );

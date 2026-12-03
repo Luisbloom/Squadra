@@ -81,4 +81,69 @@ void main() {
       const Size(90, 127.2),
     );
   });
+
+  testWidgets(
+    'la carta evoluciona: cifras de temporada, oro y distintivo MVP',
+    (tester) async {
+      tester.view.physicalSize = const Size(900, 600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      const plata = DatosCarta(
+        nombre: 'Lucía',
+        posicion: 'ALA',
+        estadisticas: (
+          partidos: 3,
+          goles: 2,
+          asistencias: 4,
+          mvps: 0,
+          mvpUltimo: false,
+        ),
+      );
+      const oro = DatosCarta(
+        nombre: 'Maximiliano Fernández',
+        posicion: 'PIV',
+        dorsal: 9,
+        estadisticas: (
+          partidos: 12,
+          goles: 15,
+          asistencias: 3,
+          mvps: 2,
+          mvpUltimo: true,
+        ),
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: TemaSquadra.tema,
+          home: MediaQuery(
+            // Texto al 200 %: la carta escala entera y no debe desbordar.
+            data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+            child: Scaffold(
+              body: Wrap(
+                children: [
+                  CartaJugador(_datos('Ana', dorsal: 10)),
+                  const CartaJugador(plata),
+                  const CartaJugador(oro),
+                  const CartaJugador(oro, ancho: 90),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      expect(find.text('PJ'), findsNWidgets(3));
+      expect(find.text('15'), findsNWidgets(2));
+      expect(find.text('MVP'), findsNWidgets(2));
+      expect(
+        find.bySemanticsLabel('Lucía, Ala, 3 partidos, 2 goles, 4 asistencias'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel(RegExp(r'MVP 2 veces, MVP del último partido$')),
+        findsNWidgets(2),
+      );
+      // Sin partidos jugados la carta queda como estaba.
+      expect(find.bySemanticsLabel('Ana, Pívot, dorsal 10'), findsOneWidget);
+    },
+  );
 }
