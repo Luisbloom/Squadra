@@ -110,6 +110,10 @@ Historia de la demo: me apunto → entro desde la lista de espera → me llega e
 
 La carta pasa de plata a oro cuando el jugador ha sido MVP alguna vez, muestra partidos (PJ), goles (G) y asistencias (A) y lleva el distintivo «MVP» si lo fue del último partido cerrado. Se ve en Inicio, Plantilla y Mi perfil; si las estadísticas no se pueden leer, la carta sale igual en plata.
 
+Añadido el 03/12 a petición del usuario:
+
+- [x] **S1. Compartir tu carta como imagen.** En Mi perfil, «Compartir mi carta» abre un póster 4:5 (1080 × 1350) con la carta, el equipo, la temporada y PJ/G/A/MVP; en oro si fue MVP. Se comparte con el menú del sistema (en la web, el del navegador o una descarga). De paso, la carta de Mi perfil recibe ya sus estadísticas y su foto. Test: el botón genera un PNG de 1080 × 1350; probado en un Android real hasta el menú de compartir.
+
 Orden: A1 → A2 → A3 → A4 → C1 → P1 → P2. Cada módulo es un commit. Aplicado en el Supabase alojado con permiso del usuario el 03/12.
 
 ## Criterios de aceptación → módulo

@@ -6,6 +6,7 @@ import 'package:squadra/cuenta/servicio_foto.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
+import 'package:squadra/plantilla/compartir_carta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
@@ -379,6 +380,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
             servicio: _avisos,
             alCaducar: widget.alCaducar,
           ),
+          const SizedBox(height: 16),
           _TusTemporadas(perfil: _perfil),
           const SizedBox(height: 16),
           const Divider(),
@@ -444,8 +446,27 @@ class _TuCarta extends StatelessWidget {
         nombre: nombre.isEmpty ? carta?.$2.nombre ?? 'Tu carta' : nombre,
         posicion: carta?.$2.posicion ?? 'JUG',
         dorsal: carta?.$2.dorsal,
+        usuarioId: carta?.$2.usuarioId,
+        fotoRevision: carta?.$2.fotoRevision,
+        estadisticas: carta?.$2.estadisticas,
       );
       final nota = datos?.en?.datos.nombre;
+      final en = datos?.en;
+      final compartir = carta == null || en == null
+          ? null
+          : TextButton.icon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => DialogoCompartirCarta(
+                  datos: modelo,
+                  equipo: en.datos.equipo,
+                  temporada: en.datos.nombre,
+                  foto: foto,
+                ),
+              ),
+              icon: const Icon(Icons.ios_share),
+              label: const Text('Compartir mi carta'),
+            );
       const estilo = TextStyle(
         fontFamily: TemaSquadra.mano,
         fontSize: 17,
@@ -461,6 +482,7 @@ class _TuCarta extends StatelessWidget {
             const TituloHoja('Tu carta'),
             if (nota != null)
               Text(nota, textAlign: TextAlign.center, style: estilo),
+            ?compartir,
           ],
         );
       }
@@ -474,6 +496,7 @@ class _TuCarta extends StatelessWidget {
               children: [
                 const TituloHoja('Tu carta', tamano: 24),
                 if (nota != null) Text(nota, style: estilo),
+                ?compartir,
               ],
             ),
           ),
