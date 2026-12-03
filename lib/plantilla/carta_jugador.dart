@@ -70,132 +70,123 @@ class CartaJugador extends StatelessWidget {
         child: FittedBox(
           child: SizedBox.fromSize(
             size: _base,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x73000000),
-                    blurRadius: 18,
-                    offset: Offset(0, 10),
+            // La sombra sigue el escudo; una caja asomaba por las esquinas.
+            child: PhysicalShape(
+              clipper: const _Escudo(),
+              color: medio,
+              elevation: 12,
+              clipBehavior: Clip.antiAlias,
+              shadowColor: const Color(0xFF000000),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [claro, medio, oscuro, medio],
+                    stops: const [0, .3, .7, 1],
                   ),
-                ],
-              ),
-              child: ClipPath(
-                clipper: const _Escudo(),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [claro, medio, oscuro, medio],
-                      stops: const [0, .3, .7, 1],
-                    ),
+                ),
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    color: tinta,
+                    fontFamily: TemaSquadra.marcador,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
                   ),
-                  child: DefaultTextStyle(
-                    style: TextStyle(
-                      color: tinta,
-                      fontFamily: TemaSquadra.marcador,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          left: 7,
-                          top: 19,
-                          width: 35,
-                          child: Column(
-                            children: [
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 7,
+                        top: 19,
+                        width: 35,
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              child: Text(
+                                datos.posicion,
+                                style: const TextStyle(fontSize: 28),
+                              ),
+                            ),
+                            if (datos.dorsal case final numero?)
                               FittedBox(
                                 child: Text(
-                                  datos.posicion,
-                                  style: const TextStyle(fontSize: 28),
+                                  '$numero',
+                                  style: const TextStyle(fontSize: 34),
                                 ),
                               ),
-                              if (datos.dorsal case final numero?)
-                                FittedBox(
-                                  child: Text(
-                                    '$numero',
-                                    style: const TextStyle(fontSize: 34),
-                                  ),
+                            const SizedBox(height: 5),
+                            if (datos.escudo case final imagen?)
+                              Image.memory(
+                                imagen,
+                                width: 20,
+                                height: 20,
+                                fit: BoxFit.contain,
+                              )
+                            else
+                              Container(
+                                width: 20,
+                                height: 20,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: tinta, width: 1.5),
                                 ),
-                              const SizedBox(height: 5),
-                              if (datos.escudo case final imagen?)
-                                Image.memory(
-                                  imagen,
-                                  width: 20,
-                                  height: 20,
-                                  fit: BoxFit.contain,
-                                )
-                              else
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: tinta,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'SQ',
-                                    style: TextStyle(fontSize: 10),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          right: 7,
-                          top: 17,
-                          width: 98,
-                          height: 98,
-                          child: imagen == null
-                              ? silueta
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image(
-                                    image: imagen,
-                                    fit: BoxFit.cover,
-                                    frameBuilder: (_, child, frame, _) =>
-                                        frame == null ? silueta : child,
-                                    errorBuilder: (_, _, _) => silueta,
-                                  ),
-                                ),
-                        ),
-                        Positioned(
-                          left: 14,
-                          right: 14,
-                          top: 124,
-                          height: 27,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border.symmetric(
-                                horizontal: BorderSide(
-                                  color: tinta.withValues(alpha: .25),
+                                child: const Text(
+                                  'SQ',
+                                  style: TextStyle(fontSize: 10),
                                 ),
                               ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                datos.nombre.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 22),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        right: 7,
+                        top: 17,
+                        width: 98,
+                        height: 98,
+                        child: imagen == null
+                            ? silueta
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image(
+                                  image: imagen,
+                                  fit: BoxFit.cover,
+                                  frameBuilder: (_, child, frame, _) =>
+                                      frame == null ? silueta : child,
+                                  errorBuilder: (_, _, _) => silueta,
+                                ),
+                              ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        top: 124,
+                        height: 27,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.symmetric(
+                              horizontal: BorderSide(
+                                color: tinta.withValues(alpha: .25),
                               ),
                             ),
                           ),
+                          child: Center(
+                            child: Text(
+                              datos.nombre.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 22),
+                            ),
+                          ),
                         ),
-                        Positioned(
-                          left: 14,
-                          right: 14,
-                          top: 159,
-                          child: _Puesto(datos, tinta),
-                        ),
-                      ],
-                    ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        top: 159,
+                        child: _Puesto(datos, tinta),
+                      ),
+                    ],
                   ),
                 ),
               ),
