@@ -15,6 +15,7 @@ class AgendaDePrueba implements ServicioAgenda {
   Object? errorLectura, errorEscritura;
   int eliminaciones = 0;
   int lecturas = 0;
+  final lecturasSueltas = <Set<String>>[];
   final participaciones = <(String, bool, String?)>[];
   final sustituciones = <String?>[];
   final movimientos = <(String, bool)>[];
@@ -94,14 +95,20 @@ class AgendaDePrueba implements ServicioAgenda {
       eventos.stream;
 
   @override
-  Future<List<Actividad>> listar(String cuenta, String temporada) async {
+  Future<List<Actividad>> listar(
+    String cuenta,
+    String temporada, {
+    Set<String>? solo,
+  }) async {
     lecturas++;
+    if (solo != null) lecturasSueltas.add(solo);
     if (errorLectura case final error?) throw error;
-    final resultado = filas.values.toList()
-      ..sort((a, b) {
-        final dia = a.fecha.compareTo(b.fecha);
-        return dia != 0 ? dia : a.inicio.compareTo(b.inicio);
-      });
+    final resultado =
+        filas.values.where((a) => solo == null || solo.contains(a.id)).toList()
+          ..sort((a, b) {
+            final dia = a.fecha.compareTo(b.fecha);
+            return dia != 0 ? dia : a.inicio.compareTo(b.inicio);
+          });
     await esperaLectura?.future;
     return resultado;
   }

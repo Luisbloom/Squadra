@@ -8,7 +8,44 @@ import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
-enum EventoAgenda { conectada, desconectada, revision }
+/// Lo que avisa [ServicioAgenda.vigilar].
+final class EventoAgenda {
+  const EventoAgenda._(this._tipo, [this.actividad]);
+  static const conectada = EventoAgenda._(0);
+  static const desconectada = EventoAgenda._(1);
+
+  /// Puede haber cambiado cualquier cosa: hay que releer la agenda entera.
+  static const revision = EventoAgenda._(2);
+
+  /// Solo cambió [actividad]: sus datos o las respuestas a ella.
+  const EventoAgenda.actividad(String actividad) : this._(2, actividad);
+
+  final int _tipo;
+  final String? actividad;
+
+  @override
+  bool operator ==(Object other) =>
+      other is EventoAgenda &&
+      other._tipo == _tipo &&
+      other.actividad == actividad;
+
+  @override
+  int get hashCode => Object.hash(_tipo, actividad);
+}
+
+/// [actual] con las actividades [ids] sustituidas por [leidas]; las que no
+/// vienen en [leidas] se han borrado. En el orden de [ServicioAgenda.listar].
+List<Actividad> conCambios(
+  List<Actividad> actual,
+  Set<String> ids,
+  List<Actividad> leidas,
+) => [...actual.where((a) => !ids.contains(a.id)), ...leidas]
+  ..sort((a, b) {
+    final dia = a.fecha.compareTo(b.fecha);
+    if (dia != 0) return dia;
+    final hora = a.inicio.compareTo(b.inicio);
+    return hora != 0 ? hora : a.id.compareTo(b.id);
+  });
 
 abstract interface class ServicioAgenda {
   Future<Map<String, String>> plantilla(String cuenta, String temporada);
@@ -50,7 +87,13 @@ abstract interface class ServicioAgenda {
     bool renovar = false,
   });
   Stream<EventoAgenda> vigilar(String cuenta, String temporada);
-  Future<List<Actividad>> listar(String cuenta, String temporada);
+
+  /// Toda la agenda o, con [solo], esas actividades (las que sigan existiendo).
+  Future<List<Actividad>> listar(
+    String cuenta,
+    String temporada, {
+    Set<String>? solo,
+  });
   Future<void> guardar(
     String cuenta,
     String temporada,
@@ -220,8 +263,14 @@ class AgendaSupabase implements ServicioAgenda {
               callback: (cambio) {
                 final siguiente = cambio.newRecord['revision_agenda'];
                 if (siguiente is int && revision != siguiente) {
+                  final actividad = cambio.newRecord['ultima_actividad'];
+                  // Si falta un aviso entre medias, no se sabe qué cambió.
+                  emitir(
+                    revision == siguiente - 1 && actividad is String
+                        ? EventoAgenda.actividad(actividad)
+                        : EventoAgenda.revision,
+                  );
                   revision = siguiente;
-                  emitir(EventoAgenda.revision);
                 }
               },
             )
@@ -248,17 +297,24 @@ class AgendaSupabase implements ServicioAgenda {
   }
 
   @override
-  Future<List<Actividad>> listar(String cuenta, String temporada) async {
+  Future<List<Actividad>> listar(
+    String cuenta,
+    String temporada, {
+    Set<String>? solo,
+  }) async {
+    if (solo != null && solo.isEmpty) return [];
     const limite = 100;
     final actividades = <Actividad>[];
     for (var desde = 0; ; desde += limite) {
       _comprobarCuenta(cuenta);
-      final pagina = await _cliente
+      var consulta = _cliente
           .from('actividades')
           .select(
             'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,lista_convocados,lista_espera,titulares_partido,acta_partido,mvp_partido,mi_voto_mvp,asistencias(usuario_id,asiste)',
           )
-          .eq('temporada_id', temporada)
+          .eq('temporada_id', temporada);
+      if (solo != null) consulta = consulta.inFilter('id', [...solo]);
+      final pagina = await consulta
           .order('fecha', ascending: true)
           .order('hora_inicio', ascending: true)
           .order('id', ascending: true)

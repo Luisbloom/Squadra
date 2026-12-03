@@ -65,6 +65,33 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
   late Future<_Datos> _datos = _leer();
   StreamSubscription<EventoAgenda>? _cambiosAgenda;
 
+  late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
+
+  /// Tras un «Voy» basta con releer esa actividad; lo demás no cambia.
+  void _actualizar(String actividad) {
+    if (!mounted) return;
+    final previos = _datos;
+    setState(() {
+      _datos = previos
+          .then((datos) async {
+            final (agenda, gastos, miembros, saldos, estadisticas) = datos;
+            final leidas = await _agenda.listar(
+              widget.cuenta,
+              widget.temporada.id,
+              solo: {actividad},
+            );
+            return (
+              conCambios(agenda, {actividad}, leidas),
+              gastos,
+              miembros,
+              saldos,
+              estadisticas,
+            );
+          })
+          .catchError((Object _) => _leer());
+    });
+  }
+
   void _recargar() {
     if (mounted) {
       setState(() {
@@ -90,15 +117,17 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     final estadisticas = Future.sync(
       () => equipo.estadisticas(widget.cuenta, id),
     ).then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
-    final servicioAgenda = widget.servicioAgenda ?? AgendaSupabase();
     if (!widget.temporada.archivada) {
-      _cambiosAgenda ??= servicioAgenda.vigilar(widget.cuenta, id).listen((
-        evento,
-      ) {
-        if (evento != EventoAgenda.desconectada) _recargar();
+      _cambiosAgenda ??= _agenda.vigilar(widget.cuenta, id).listen((evento) {
+        if (evento == EventoAgenda.desconectada) return;
+        if (evento.actividad case final cambiada?) {
+          _actualizar(cambiada);
+        } else {
+          _recargar();
+        }
       }, onError: (Object _) => _recargar());
     }
-    final agenda = await servicioAgenda.listar(widget.cuenta, id);
+    final agenda = await _agenda.listar(widget.cuenta, id);
     return (
       agenda,
       await gastos,

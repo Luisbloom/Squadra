@@ -84,21 +84,22 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
         .vigilar(widget.cuenta, widget.temporada.id)
         .listen(
           (evento) {
-            switch (evento) {
-              case EventoAgenda.desconectada:
-                _alDesconectar();
-              case EventoAgenda.conectada:
-                _reconexion?.cancel();
-                _reconexion = null;
-                final recuperada = _sinDirecto;
-                setState(() => _sinDirecto = false);
-                _cargar(
-                  aviso: recuperada
-                      ? 'Conexión recuperada. Agenda actualizada.'
-                      : null,
-                );
-              case EventoAgenda.revision:
-                _cargar();
+            if (evento == EventoAgenda.desconectada) {
+              _alDesconectar();
+            } else if (evento == EventoAgenda.conectada) {
+              _reconexion?.cancel();
+              _reconexion = null;
+              final recuperada = _sinDirecto;
+              setState(() => _sinDirecto = false);
+              _cargar(
+                aviso: recuperada
+                    ? 'Conexión recuperada. Agenda actualizada.'
+                    : null,
+              );
+            } else if (evento.actividad case final id?) {
+              _actualizar(id);
+            } else {
+              _cargar();
             }
           },
           onError: (Object causa) {
@@ -124,6 +125,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
       _generacion++;
       _lectura = null;
       _pendiente = _sinDirecto = _leida = _ocupado = false;
+      _cambiadas.clear();
       _actividades = [];
       _dia = null;
       _categoria = null;
@@ -141,17 +143,32 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
     return _lectura ??= _leerPendientes(_generacion);
   }
 
+  /// Relee solo una actividad: un «Voy» no obliga a bajar la agenda entera.
+  Future<void> _actualizar(String actividad) {
+    _cambiadas.add(actividad);
+    return _lectura ??= _leerPendientes(_generacion);
+  }
+
+  final _cambiadas = <String>{};
+
   Future<void> _leerPendientes(int generacion) async {
     setState(() => _cargando = !_leida);
     try {
-      while (_pendiente) {
+      while (_pendiente || _cambiadas.isNotEmpty) {
+        // Una lectura completa ya incluye las actividades cambiadas.
+        final solo = _pendiente || !_leida ? null : {..._cambiadas};
         _pendiente = false;
+        _cambiadas.clear();
         try {
-          final actividades = await _servicio.listar(
+          final leidas = await _servicio.listar(
             widget.cuenta,
             widget.temporada.id,
+            solo: solo,
           );
           if (generacion != _generacion) return;
+          final actividades = solo == null
+              ? leidas
+              : conCambios(_actividades, solo, leidas);
           // Los nombres del MVP y de los goleadores salen de la plantilla.
           final ids = {
             for (final a in actividades) ...[
@@ -297,7 +314,9 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
             );
         }
       }
-      if (mounted && generacion == _generacion) await _cargar();
+      if (mounted && generacion == _generacion) {
+        await _actualizar(actividad.id);
+      }
     } catch (causa) {
       if (!mounted || generacion != _generacion) return;
       final error = interpretarErrorAgenda(causa);

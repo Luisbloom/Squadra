@@ -46,15 +46,14 @@ class _PanelEquipoState extends State<PanelEquipo> {
   _VistaPlantilla? _vista;
   late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
   StreamSubscription<EventoAgenda>? _cambiosAgenda;
-  late Future<Actividad?> _partido = _leerPartido();
-  Future<Actividad?> _leerPartido() => _leer(() async {
-    if (widget.temporada.archivada) return null;
-    final actividades = await _agenda.listar(
-      widget.usuarioId,
-      widget.temporada.id,
-    );
-    return partidoParaAlineacion(actividades, DateTime.now());
+  late Future<List<Actividad>> _actividades = _leerAgenda();
+  late Future<Actividad?> _partido = _partidoDe(_actividades);
+  Future<List<Actividad>> _leerAgenda([Set<String>? solo]) => _leer(() async {
+    if (widget.temporada.archivada) return const [];
+    return _agenda.listar(widget.usuarioId, widget.temporada.id, solo: solo);
   });
+  Future<Actividad?> _partidoDe(Future<List<Actividad>> actividades) =>
+      actividades.then((a) => partidoParaAlineacion(a, DateTime.now()));
   @override
   void initState() {
     super.initState();
@@ -63,11 +62,25 @@ class _PanelEquipoState extends State<PanelEquipo> {
           .vigilar(widget.usuarioId, widget.temporada.id)
           .listen(
             (evento) {
-              if (mounted && evento != EventoAgenda.desconectada) {
-                setState(() {
-                  _partido = _leerPartido();
-                });
-              }
+              if (!mounted || evento == EventoAgenda.desconectada) return;
+              final previas = _actividades;
+              setState(() {
+                _actividades = switch (evento.actividad) {
+                  // Tras un «Voy» basta con releer esa actividad.
+                  final id? =>
+                    previas
+                        .then(
+                          (lista) async =>
+                              conCambios(lista, {id}, await _leerAgenda({id})),
+                        )
+                        .catchError(
+                          (Object _) => _leerAgenda(),
+                          test: (error) => error is! SesionCaducada,
+                        ),
+                  null => _leerAgenda(),
+                };
+                _partido = _partidoDe(_actividades);
+              });
             },
             onError: (Object error) {
               if (mounted && error is SesionCaducada) widget.alCaducar();
@@ -315,7 +328,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
       if (!mounted) return;
       setState(() {
         _avisoAlineacion = (partido, hecho);
-        _partido = _leerPartido();
+        _partido = _partidoDe(_actividades = _leerAgenda());
       });
     } catch (causa) {
       if (!mounted) return;
@@ -330,7 +343,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
         widget.alActualizar();
       } else {
         setState(() {
-          _partido = _leerPartido();
+          _partido = _partidoDe(_actividades = _leerAgenda());
         });
       }
     } finally {

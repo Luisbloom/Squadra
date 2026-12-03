@@ -334,9 +334,13 @@ void main() {
         pabellon: 'El Prado',
         direccion: 'Calle León & Sol, 2',
       );
-      agenda.eventos.add(EventoAgenda.revision);
+      // Un cambio en una sola actividad relee solo esa.
+      final lecturas = agenda.lecturas;
+      agenda.eventos.add(EventoAgenda.actividad(sesion.id));
       await tester.pumpAndSettle();
       expect(find.text('Entrenamiento · El Prado'), findsOneWidget);
+      expect(agenda.lecturas, lecturas + 1);
+      expect(agenda.lecturasSueltas.last, {sesion.id});
       await _pulsar(tester, find.text('Cómo llegar'));
       expect(rutas.last.scheme, 'https');
       expect(rutas.last.host, 'www.google.com');
@@ -346,9 +350,13 @@ void main() {
         'destination': 'El Prado, Calle León & Sol, 2',
       });
       agenda.filas.remove(sesion.id);
-      agenda.eventos.add(EventoAgenda.revision);
+      agenda.eventos.add(EventoAgenda.actividad(sesion.id));
       await tester.pumpAndSettle();
       expect(find.text('Presión alta'), findsNothing);
+      expect(agenda.lecturasSueltas, [
+        {sesion.id},
+        {sesion.id},
+      ]);
       expect(
         find.textContaining('No hay actividades de entrenamiento'),
         findsOneWidget,
