@@ -1,6 +1,6 @@
 # Cambios
 
-Todos están en la rama `auditoria-360`. **Ninguno está en producción todavía** (ver [PENDING.md](PENDING.md)).
+Todos están en la rama `auditoria-360`. **Están en producción** (migraciones, `pagar-con-tarjeta` y web) desde el 2026-12-03. Solo falta la APK (ver [PENDING.md](PENDING.md)).
 
 | Archivo | Cambio | Hallazgo |
 |---|---|---|
@@ -12,6 +12,10 @@ Todos están en la rama `auditoria-360`. **Ninguno está en producción todavía
 | `lib/equipo/servicio_equipo.dart` | Se traduce el mensaje de límite de invitaciones | H-03 |
 | `lib/cuenta/avisos_push.dart` | Se sigue la renovación del token FCM también cuando los avisos se activaron en otra sesión | H-09 |
 | `lib/cuenta/pantalla_mi_cuenta.dart` | No se ofrece compartir el póster si fallaron las estadísticas | H-10 |
+| `supabase/migrations/20261204110000_agenda_por_actividad.sql` (nuevo) | `temporadas.ultima_actividad`: cada cambio de la agenda dice qué actividad cambió | H-12 |
+| `lib/agenda/servicio_agenda.dart` | `EventoAgenda.actividad(id)` si no falta ningún aviso; `listar(solo:)`; `conCambios()` para fusionar | H-12 |
+| `lib/agenda/panel_agenda.dart`, `lib/temporadas/portada_temporada.dart`, `lib/equipo/panel_equipo.dart` | Releen solo la actividad cambiada, por la misma cola que la recarga completa | H-12 |
+| `test/agenda/*`, `test/supabase/recorrido_real_test.dart` | Cambio suelto, borrado, aviso duplicado y salto de revisión; eventos reales por actividad | H-12 |
 | `test/supabase/limites_antispam.sql` (nuevo) | Límites, reintento idempotente e id ajeno | H-03, H-07 |
 | `test/correo/checkout.test.mjs` | Test de `vuelta()` | H-08 |
 | `test/temporadas/mis_temporadas_test.dart` | El doble comprueba que llega un id | H-07 |

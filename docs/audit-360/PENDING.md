@@ -1,18 +1,17 @@
 # Pendiente y acciones que necesitan autorización
 
-## Necesita tu permiso (afecta a producción)
+## Desplegado en producción (2026-12-03, con tu autorización)
 
-1. **Aplicar las 2 migraciones nuevas en el Supabase real.**
-   - `20261204090000_limites_e_indices.sql`: H-03, H-04, H-05 y H-07.
-   - `20261204100000_rls_por_conjunto.sql`: H-21.
-   - Están probadas en local con todos los tests SQL y con la comprobación de equivalencia de RLS.
-   - Comando: `npx supabase db push`.
-   - No borran datos, pero `crear_temporada` se sustituye. Las apps instaladas siguen funcionando porque `p_id` es opcional.
-2. **Desplegar la Edge Function `pagar-con-tarjeta`** (H-08): `npx supabase functions deploy pagar-con-tarjeta`.
-3. **Publicar la web** con `web/_headers` (H-06) y el cambio de `crear_temporada` (H-07). Después, comprobar las cabeceras con `curl -I https://squadra.lmpablos.com/`.
-4. **APK nueva** con H-07, H-09 y H-10, si quieres esas mejoras en el móvil.
+1. **Las 3 migraciones:** `20261204090000_limites_e_indices`, `20261204100000_rls_por_conjunto` y `20261204110000_agenda_por_actividad`.
+   - Antes y después se sacó la huella de visibilidad de cada usuario real en las 15 tablas (`equivalencia_rls.sql` dentro de una transacción con `rollback`).
+   - Las 14 tablas son idénticas. `temporadas` solo cambia por la columna nueva `ultima_actividad`, con las mismas 17 filas.
+   - Antes de sustituir funciones se comprobó que eran idénticas en local y en producción (salvo saltos de línea).
+2. **La Edge Function `pagar-con-tarjeta`** (H-08).
+3. **La web** (Cloudflare Pages `squadra-club`, commit 678148b). El `main.dart.js` publicado tiene el mismo md5 que el local, y `X-Frame-Options`, `frame-ancestors` y HSTS ya se sirven.
 
-Orden recomendado: 1 → 2 → 3. La web nueva manda `p_id`, así que necesita antes la migración.
+**Falta, si quieres:** una APK nueva con H-07, H-09, H-10 y H-12. La APK instalada sigue funcionando, sin esas mejoras.
+
+**Efecto del límite de H-03 en tus pruebas:** cada pasada de `test/supabase/recorrido_real_test.dart` crea 4 temporadas con la cuenta `prueba.responsable`. Contra producción solo podrá pasarse **una vez al día**. En la pila local se puede repetir envejeciendo esas altas (`update miembros set incorporado_el = incorporado_el - interval '1 day'` de las cuentas `prueba.*`).
 
 ## Lo haces tú en un panel
 
@@ -24,7 +23,7 @@ Orden recomendado: 1 → 2 → 3. La web nueva manda `p_id`, así que necesita a
 
 | Id | Por qué no se ha corregido ya | Qué haría falta |
 |---|---|---|
-| H-12 | Cambia cómo se refrescan 4 paneles. Con el uso previsto (15–25 personas por equipo) el coste es asumible, y hoy es el mayor riesgo de regresión de la app | Que la revisión de Realtime diga qué actividad cambió y se relea solo esa. Ignorar el primer `conectada` si hay una lectura en curso. En el menú, filtrar el próximo partido en el servidor (`fecha >= hoy`, `limit 1`) |
+| H-12 (resto) | Lo principal está corregido. Esto es menor | En el menú, filtrar el próximo partido en el servidor (`fecha >= hoy`, `limit 1`). Ignorar el primer `conectada` si hay una lectura en curso |
 | H-11 | Con una temporada normal no se llega a 1.000 filas. Exige paginar 5 consultas y probarlo con datos grandes | Bucle `.range()` como `AgendaSupabase.listar`, o mover el cálculo del balance al servidor |
 | H-13 | Bajo impacto | `useRootNavigator: false` en los 11 diálogos que lista el revisor |
 | H-14 | Bajo impacto: el botón «Actualizar» lo resuelve | El mismo `Timer` de reconexión que ya usan `PanelAgenda` y `PanelBalance` |

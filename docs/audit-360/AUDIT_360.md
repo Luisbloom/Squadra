@@ -3,7 +3,7 @@
 **Proyecto:** Flutter 3.47 (web y APK) + Supabase (Postgres, RLS, Auth, Storage, Realtime, pg_cron y 6 Edge Functions en Deno) + Stripe en modo prueba + Resend + Firebase Cloud Messaging + Cloudflare Pages.
 
 - Rama: `auditoria-360`, que parte de `continuacion-squadra` en 5166604.
-- **No se ha desplegado nada en producción.** En producción solo se hicieron lecturas: 5 consultas `--read-only` y 2 ejecuciones del advisor.
+- Durante la auditoría en producción solo se hicieron lecturas. Después, **con tu autorización**, se desplegaron las 3 migraciones, `pagar-con-tarjeta` y la web, comprobando antes y después la visibilidad de cada usuario real ([PENDING.md](PENDING.md)).
 
 ## Resumen
 
@@ -16,7 +16,8 @@
 - **Escalabilidad:**
   - las dos causas de lentitud estaban en la base de datos (H-05 y H-21);
   - con 1.000 usuarios simultáneos, el p95 pasó de **4,61 s a 60 ms**, con 10 veces más datos y 0 % de errores;
-  - una consulta que cualquiera podía lanzar y que crecía con el tamaño de la base de datos pasó de 254 a 4,9 ms.
+  - una consulta que cualquiera podía lanzar y que crecía con el tamaño de la base de datos pasó de 254 a 4,9 ms;
+  - tras un «Voy», los conectados releen solo esa actividad y no la agenda entera (H-12).
 - **Integridad:**
   - la convocatoria resiste a todo un equipo pulsando a la vez y con doble toque;
   - crear una temporada ya es idempotente (H-07);

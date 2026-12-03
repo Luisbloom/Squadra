@@ -11,7 +11,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 | H-08 | MEDIO | Seguridad | `functions/pagar-con-tarjeta/index.ts` | La vuelta de Stripe aceptaba cualquier web (redirección abierta) | Corregido |
 | H-06 | MEDIO | Seguridad web | `web/_headers` (nuevo) | Sin `X-Frame-Options`/`frame-ancestors` ni HSTS | Corregido (falta desplegar) |
 | H-11 | MEDIO | Escalabilidad / corrección | `lib/gastos/servicio_gastos.dart:120-394`, `servicio_documentos.dart:53` | Tesorería y documentos sin paginar; el tope de filas de PostgREST cortaría sin avisar | Pendiente |
-| H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Pendiente |
+| H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Corregido lo principal (el menú y las lecturas dobles, pendientes) |
 | H-02 | MEDIO | Autenticación | Supabase Auth (hosted) | Protección de contraseñas filtradas desactivada | Pendiente (panel / plan) |
 | H-04 | BAJO | Rendimiento BD | `votos_mvp`, `privado.cola_push` | Claves ajenas sin índice | Corregido |
 | H-09 | BAJO | Funcional | `lib/cuenta/avisos_push.dart` | Token FCM renovado no se guardaba si los avisos se activaron en otra sesión | Corregido |
@@ -74,10 +74,16 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 - Con el uso previsto (≈25 miembros, una temporada) no se llega, pero no hay ninguna protección.
 - Arreglo propuesto: paginar como ya hace `AgendaSupabase.listar`.
 
-### H-12 · Recargas completas por Realtime (MEDIO) · Pendiente
-- Cada cambio de `revision_agenda` (cualquier «Voy») hace que todos los clientes conectados a esa temporada vuelvan a bajar la agenda entera.
-- El menú también baja la agenda completa solo para calcular el próximo partido.
-- Es el multiplicador de tráfico más grande en el uso real. Arreglarlo exige cambiar cómo se refrescan los paneles. Ver PENDING.
+### H-12 · Recargas completas por Realtime (MEDIO) · Corregido lo principal
+- Cada cambio de `revision_agenda` (cualquier «Voy») hacía que todos los clientes conectados a esa temporada volvieran a bajar la agenda entera.
+- **Corrección** (`20261204110000_agenda_por_actividad.sql` y commit 678148b):
+  - cada cambio guarda en `temporadas.ultima_actividad` qué actividad cambió;
+  - la agenda, la portada y el equipo releen solo esa (una fila en vez de toda la temporada), o la quitan si se borró;
+  - si falta un aviso entre medias (salto en `revision_agenda`), si cambió el acta (también cambian las estadísticas) o es el primer aviso tras conectar, releen todo como antes;
+  - quien pulsa «Voy» también relee solo esa actividad;
+  - las apps ya instaladas ignoran la columna y siguen recargando todo.
+- Probado con tests de widgets, con el cliente Realtime simulado (saltos y duplicados) y de extremo a extremo con Realtime real en la pila local (`recorrido_real_test`).
+- **Sigue pendiente:** el menú baja la agenda completa solo para calcular el próximo partido, y hay lecturas dobles al abrir.
 
 ### H-02 · Contraseñas filtradas (MEDIO) · Pendiente
 Aviso del Security Advisor. Se activa en *Authentication → Policies*. Según la documentación de Supabase, requiere plan Pro.
