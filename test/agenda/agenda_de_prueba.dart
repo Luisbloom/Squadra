@@ -15,6 +15,8 @@ class AgendaDePrueba implements ServicioAgenda {
   int eliminaciones = 0;
   int lecturas = 0;
   final participaciones = <(String, bool, String?)>[];
+  final sustituciones = <String?>[];
+  final movimientos = <(String, bool)>[];
   @override
   Future<Map<String, String>> plantilla(
     String cuenta,
@@ -27,8 +29,21 @@ class AgendaDePrueba implements ServicioAgenda {
     String actividad,
     bool valor, {
     String? convocado,
+    String? sustituye,
   }) async {
     participaciones.add((actividad, valor, convocado));
+    sustituciones.add(sustituye);
+  }
+
+  @override
+  Future<void> moverEnEspera(
+    String cuenta,
+    String temporada,
+    String actividad,
+    String jugador, {
+    required bool subir,
+  }) async {
+    movimientos.add((jugador, subir));
   }
 
   @override

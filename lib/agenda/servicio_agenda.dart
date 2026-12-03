@@ -17,6 +17,14 @@ abstract interface class ServicioAgenda {
     String actividad,
     bool valor, {
     String? convocado,
+    String? sustituye,
+  });
+  Future<void> moverEnEspera(
+    String cuenta,
+    String temporada,
+    String actividad,
+    String jugador, {
+    required bool subir,
   });
   Stream<EventoAgenda> vigilar(String cuenta, String temporada);
   Future<List<Actividad>> listar(String cuenta, String temporada);
@@ -49,6 +57,7 @@ class AgendaSupabase implements ServicioAgenda {
     String actividad,
     bool valor, {
     String? convocado,
+    String? sustituye,
   }) async {
     _comprobarCuenta(cuenta);
     await _cliente.rpc(
@@ -58,6 +67,28 @@ class AgendaSupabase implements ServicioAgenda {
         'p_actividad': actividad,
         'p_valor': valor,
         'p_convocado': convocado,
+        'p_sustituye': sustituye,
+      },
+    );
+    _comprobarCuenta(cuenta);
+  }
+
+  @override
+  Future<void> moverEnEspera(
+    String cuenta,
+    String temporada,
+    String actividad,
+    String jugador, {
+    required bool subir,
+  }) async {
+    _comprobarCuenta(cuenta);
+    await _cliente.rpc(
+      'mover_en_espera',
+      params: {
+        'p_temporada': temporada,
+        'p_actividad': actividad,
+        'p_jugador': jugador,
+        'p_subir': subir,
       },
     );
     _comprobarCuenta(cuenta);
@@ -136,7 +167,7 @@ class AgendaSupabase implements ServicioAgenda {
       final pagina = await _cliente
           .from('actividades')
           .select(
-            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,lista_convocados,titulares_partido,asistencias(usuario_id,asiste)',
+            'id,autor_id,titulo,fecha,hora_inicio,hora_fin,categoria,pabellon,direccion,hora_convocatoria,notas,notas_equipamiento,lista_convocados,lista_espera,titulares_partido,asistencias(usuario_id,asiste)',
           )
           .eq('temporada_id', temporada)
           .order('fecha', ascending: true)
@@ -165,6 +196,7 @@ class AgendaSupabase implements ServicioAgenda {
             convocados: (fila['lista_convocados'] as List)
                 .cast<String>()
                 .toSet(),
+            espera: (fila['lista_espera'] as List? ?? const []).cast<String>(),
             titulo: fila['titulo'] as String,
             fecha: DateTime.parse(fila['fecha'] as String),
             inicio: hora('hora_inicio')!,
@@ -229,6 +261,8 @@ ErrorCuenta interpretarErrorAgenda(Object causa) {
       const {
         'Ya hay 14 convocados.',
         'Solo puedes convocar a quien haya marcado Voy.',
+        'Ese jugador ya no está convocado.',
+        'Ese jugador ya no está en la lista de espera.',
         'La actividad ya no existe.',
         'La fecha de la actividad debe estar dentro de la temporada.',
       }.contains(causa.message)) {

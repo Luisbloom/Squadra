@@ -50,6 +50,7 @@ void main() {
                 'notas': 'Pista 4',
                 'notas_equipamiento': 'Petos rojos',
                 'lista_convocados': ['marcos'],
+                'lista_espera': ['ana'],
                 'titulares_partido': {'marcos': 'ala'},
                 'asistencias': [],
               },
@@ -104,6 +105,7 @@ void main() {
       expect(uri.pathSegments.last, 'actividades');
       expect(uri.queryParameters['temporada_id'], 'eq.liga');
       expect(uri.queryParameters['select'], contains('titulares_partido'));
+      expect(uri.queryParameters['select'], contains('lista_espera'));
       expect(
         uri.queryParameters['order'],
         'fecha.asc.nullslast,hora_inicio.asc.nullslast,id.asc.nullslast',
@@ -111,6 +113,7 @@ void main() {
     }
     final actividad = actividades.first;
     expect(actividad.convocados, {'marcos'});
+    expect(actividad.espera, ['ana']);
     expect(actividad.titulares, {'marcos': 'ala'});
     expect(actividad.respuestas, isEmpty);
     expect(actividad.autorId, 'capitana');

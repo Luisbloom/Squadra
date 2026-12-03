@@ -217,49 +217,68 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
     try {
       final cuenta = widget.cuenta;
       final temporada = widget.temporada;
-      String? convocado;
-      var valor = asistencia;
-      if (valor == null) {
+      if (asistencia != null) {
+        await _servicio.participar(
+          cuenta,
+          temporada.id,
+          actividad.id,
+          asistencia,
+        );
+      } else {
         final miembros = await _servicio.plantilla(cuenta, temporada.id);
         if (!mounted || generacion != _generacion) return;
-        convocado = await showDialog<String>(
+        final orden = await showDialog<_Orden>(
           context: context,
-          builder: (context) => SimpleDialog(
-            title: Text('Convocatoria · ${actividad.convocados.length}/14'),
-            children: [
-              for (final m in miembros.entries)
-                CheckboxListTile(
-                  title: Text(m.value),
-                  subtitle: Text(switch (actividad.respuestas[m.key]) {
-                    true => 'Voy',
-                    false => 'No voy',
-                    null => 'Sin respuesta',
-                  }),
-                  value: actividad.convocados.contains(m.key),
-                  onChanged:
-                      actividad.convocados.contains(m.key) ||
-                          (actividad.convocados.length < 14 &&
-                              actividad.respuestas[m.key] == true)
-                      ? (_) => Navigator.pop(context, m.key)
-                      : null,
-                ),
-              TextButton(
-                onPressed: () => Navigator.pop(context),
-                child: const Text('Cerrar'),
-              ),
-            ],
-          ),
+          builder: (context) =>
+              _DialogoConvocatoria(actividad: actividad, nombres: miembros),
         );
-        if (convocado == null || !mounted || generacion != _generacion) return;
-        valor = !actividad.convocados.contains(convocado);
+        if (orden == null || !mounted || generacion != _generacion) return;
+        String? sustituye;
+        if (orden.accion == _Accion.convocar &&
+            actividad.convocados.length >= 14) {
+          sustituye = await showDialog<String>(
+            context: context,
+            builder: (context) => SimpleDialog(
+              title: Text(
+                '¿Quién deja su plaza a ${miembros[orden.jugador] ?? 'este jugador'}?',
+              ),
+              children: [
+                for (final id in actividad.convocados)
+                  SimpleDialogOption(
+                    onPressed: () => Navigator.pop(context, id),
+                    child: Text(_nombre(miembros, id)),
+                  ),
+                TextButton(
+                  onPressed: () => Navigator.pop(context),
+                  child: const Text('Cancelar'),
+                ),
+              ],
+            ),
+          );
+          if (sustituye == null || !mounted || generacion != _generacion) {
+            return;
+          }
+        }
+        switch (orden.accion) {
+          case _Accion.convocar || _Accion.quitar:
+            await _servicio.participar(
+              cuenta,
+              temporada.id,
+              actividad.id,
+              orden.accion == _Accion.convocar,
+              convocado: orden.jugador,
+              sustituye: sustituye,
+            );
+          case _Accion.subir || _Accion.bajar:
+            await _servicio.moverEnEspera(
+              cuenta,
+              temporada.id,
+              actividad.id,
+              orden.jugador,
+              subir: orden.accion == _Accion.subir,
+            );
+        }
       }
-      await _servicio.participar(
-        cuenta,
-        temporada.id,
-        actividad.id,
-        valor,
-        convocado: convocado,
-      );
       if (mounted && generacion == _generacion) await _cargar();
     } catch (causa) {
       if (!mounted || generacion != _generacion) return;
@@ -621,13 +640,22 @@ class _FilaActividad extends StatelessWidget {
                 TextButton(
                   onPressed: ocupado ? null : convocatoria,
                   child: Text(
-                    'Convocatoria (${actividad.convocados.length}/14)',
+                    [
+                      'Convocatoria (${actividad.convocados.length}/14)',
+                      if (actividad.espera.isNotEmpty)
+                        '${actividad.espera.length} en espera',
+                    ].join(' · '),
                   ),
                 ),
               if (actividad.categoria == CategoriaActividad.partido &&
-                  !temporada.puedeEscribir &&
-                  actividad.convocados.contains(cuenta))
-                const Text('Estás en la convocatoria'),
+                  actividad.respuestas[cuenta] == true)
+                Text(
+                  actividad.convocados.contains(cuenta)
+                      ? 'Estás en la convocatoria'
+                      : actividad.espera.contains(cuenta)
+                      ? 'Lista de espera · puesto ${actividad.espera.indexOf(cuenta) + 1}'
+                      : 'No estás convocado',
+                ),
             ],
           ),
         ],
@@ -706,3 +734,92 @@ class _FilaActividad extends StatelessWidget {
 
 String _capitalizar(String texto) =>
     texto.isEmpty ? texto : texto[0].toUpperCase() + texto.substring(1);
+
+enum _Accion { convocar, quitar, subir, bajar }
+
+typedef _Orden = ({_Accion accion, String jugador});
+
+String _nombre(Map<String, String> nombres, String id) =>
+    nombres[id] ?? 'Antiguo miembro';
+
+class _DialogoConvocatoria extends StatelessWidget {
+  const _DialogoConvocatoria({required this.actividad, required this.nombres});
+
+  final Actividad actividad;
+  final Map<String, String> nombres;
+
+  Widget _fila(
+    BuildContext context,
+    String id,
+    String estado,
+    List<(_Accion, String)> acciones,
+  ) {
+    final nombre = _nombre(nombres, id);
+    return ListTile(
+      title: Text(nombre),
+      subtitle: Text(estado),
+      trailing: PopupMenuButton<_Accion>(
+        tooltip: 'Opciones de $nombre',
+        itemBuilder: (_) => [
+          for (final (accion, texto) in acciones)
+            PopupMenuItem(value: accion, child: Text(texto)),
+        ],
+        onSelected: (accion) =>
+            Navigator.pop(context, (accion: accion, jugador: id)),
+      ),
+    );
+  }
+
+  Widget _titulo(BuildContext context, String texto) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 12, 24, 4),
+    child: Semantics(
+      header: true,
+      child: Text(texto, style: Theme.of(context).textTheme.titleSmall),
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final espera = actividad.espera;
+    final sinConvocar = [
+      for (final entrada in actividad.respuestas.entries)
+        if (entrada.value &&
+            !actividad.convocados.contains(entrada.key) &&
+            !espera.contains(entrada.key))
+          entrada.key,
+    ];
+    return SimpleDialog(
+      title: Text('Convocatoria · ${actividad.convocados.length}/14'),
+      children: [
+        _titulo(context, 'Convocados'),
+        if (actividad.convocados.isEmpty)
+          const ListTile(title: Text('Todavía no hay nadie convocado.')),
+        for (final id in actividad.convocados)
+          _fila(context, id, 'Convocado', const [
+            (_Accion.quitar, 'Quitar de la convocatoria'),
+          ]),
+        if (espera.isNotEmpty) ...[
+          _titulo(context, 'Lista de espera'),
+          for (final (puesto, id) in espera.indexed)
+            _fila(context, id, 'Puesto ${puesto + 1}', [
+              (_Accion.convocar, 'Convocar'),
+              if (puesto > 0) (_Accion.subir, 'Subir en la lista'),
+              if (puesto < espera.length - 1)
+                (_Accion.bajar, 'Bajar en la lista'),
+            ]),
+        ],
+        if (sinConvocar.isNotEmpty) ...[
+          _titulo(context, 'Han dicho Voy, sin convocar'),
+          for (final id in sinConvocar)
+            _fila(context, id, 'Fuera de la lista', const [
+              (_Accion.convocar, 'Convocar'),
+            ]),
+        ],
+        TextButton(
+          onPressed: () => Navigator.pop(context),
+          child: const Text('Cerrar'),
+        ),
+      ],
+    );
+  }
+}

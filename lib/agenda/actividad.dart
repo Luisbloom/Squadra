@@ -20,6 +20,7 @@ class Actividad {
     required this.categoria,
     this.respuestas = const {},
     this.convocados = const {},
+    this.espera = const [],
     this.titulares = const {},
     this.fin,
     this.convocatoria,
@@ -31,6 +32,8 @@ class Actividad {
 
   final Map<String, bool> respuestas;
   final Set<String> convocados;
+  // En orden: el primero entra cuando quede una plaza libre.
+  final List<String> espera;
   final Map<String, String> titulares;
   final String id, autorId, titulo, inicio;
   final DateTime fecha;

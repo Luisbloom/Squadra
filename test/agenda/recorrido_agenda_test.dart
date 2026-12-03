@@ -114,9 +114,47 @@ void main() {
     expect(find.text('Marcos'), findsNothing);
     await _montar(tester, agenda);
     await _pulsar(tester, find.text('Convocatoria (0/14)'));
-    await _pulsar(tester, find.text('Marcos'));
+    await _pulsar(tester, find.byTooltip('Opciones de Marcos'));
+    await _pulsar(tester, find.text('Convocar'));
     expect(agenda.participaciones.last, ('Copa', true, 'marcos'));
   });
+  testWidgets(
+    'con la convocatoria llena el cuerpo técnico reordena la espera y convoca por otro',
+    (tester) async {
+      final llena = {for (var i = 0; i < 14; i++) 'j$i'};
+      final agenda = AgendaDePrueba([
+        Actividad(
+          id: 'Copa',
+          autorId: 'ana',
+          titulo: 'Copa',
+          fecha: DateTime(2026, 11, 8),
+          inicio: '17:00',
+          categoria: CategoriaActividad.partido,
+          respuestas: {
+            for (final id in llena) id: true,
+            'ana': true,
+            'marcos': true,
+          },
+          convocados: llena,
+          espera: const ['ana', 'marcos'],
+        ),
+      ]);
+      await _montar(tester, agenda);
+      expect(find.text('Lista de espera · puesto 1'), findsOneWidget);
+      await _pulsar(tester, find.text('Convocatoria (14/14) · 2 en espera'));
+      await _pulsar(tester, find.byTooltip('Opciones de Marcos'));
+      expect(find.text('Bajar en la lista'), findsNothing);
+      await _pulsar(tester, find.text('Subir en la lista'));
+      expect(agenda.movimientos.single, ('marcos', true));
+      await _pulsar(tester, find.text('Convocatoria (14/14) · 2 en espera'));
+      await _pulsar(tester, find.byTooltip('Opciones de Marcos'));
+      await _pulsar(tester, find.text('Convocar'));
+      expect(find.text('¿Quién deja su plaza a Marcos?'), findsOneWidget);
+      await _pulsar(tester, find.text('Antiguo miembro').first);
+      expect(agenda.participaciones.single, ('Copa', true, 'marcos'));
+      expect(agenda.sustituciones.single, 'j0');
+    },
+  );
   testWidgets(
     'el jugador ve altas, cambios y bajas de otro día sin refrescar y mantiene el filtro',
     (tester) async {
