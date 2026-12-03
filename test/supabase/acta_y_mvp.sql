@@ -99,6 +99,50 @@ begin
         if sqlerrm <> 'El partido ya tiene acta: no se puede cambiar su tipo ni su horario.' then raise; end if;
     end;
 
+    -- Voto al MVP mientras sigue abierto.
+    set local role authenticated;
+    perform set_config('request.jwt.claim.sub',u[2]::text,true);
+    begin
+        perform public.votar_mvp(temporada,jugado,u[2]);
+        raise exception 'Se admitió un autovoto';
+    exception when raise_exception then
+        if sqlerrm <> 'No puedes votarte a ti mismo.' then raise; end if;
+    end;
+    begin
+        perform public.votar_mvp(temporada,jugado,u[4]);
+        raise exception 'Se admitió votar a un no convocado';
+    exception when raise_exception then
+        if sqlerrm <> 'Solo se puede votar a un convocado.' then raise; end if;
+    end;
+    begin
+        perform public.votar_mvp(temporada,futuro,u[3]);
+        raise exception 'Se votó un partido sin acta';
+    exception when raise_exception then
+        if sqlerrm <> 'Este partido aún no tiene acta.' then raise; end if;
+    end;
+    perform public.votar_mvp(temporada,jugado,u[3]);
+    perform public.votar_mvp(temporada,jugado,u[1]);
+    perform set_config('request.jwt.claim.sub',u[4]::text,true);
+    begin
+        perform public.votar_mvp(temporada,jugado,u[2]);
+        raise exception 'Votó un no convocado';
+    exception when raise_exception then
+        if sqlerrm <> 'Solo votan los convocados.' then raise; end if;
+    end;
+    perform set_config('request.jwt.claim.sub',u[1]::text,true);
+    perform public.votar_mvp(temporada,jugado,u[2]);
+    perform set_config('request.jwt.claim.sub',u[3]::text,true);
+    perform public.votar_mvp(temporada,jugado,u[2]);
+    perform set_config('request.jwt.claim.sub',u[2]::text,true);
+    if (select count(*) from public.votos_mvp) <> 1
+       or (select public.mi_voto_mvp(a) from public.actividades a where id=jugado) is distinct from u[1] then
+        raise exception 'El voto cambiado debe quedar en una sola fila y ser secreto';
+    end if;
+    if (select cardinality(public.mvp_partido(a)) from public.actividades a where id=jugado) <> 0 then
+        raise exception 'El recuento no debe verse antes del cierre';
+    end if;
+    reset role;
+
     update public.actas set voto_hasta=now()-interval '1 second' where actividad_id=jugado;
     set local role authenticated;
     perform set_config('request.jwt.claim.sub',u[1]::text,true);
@@ -108,6 +152,23 @@ begin
     exception when raise_exception then
         if sqlerrm <> 'El acta ya está cerrada.' then raise; end if;
     end;
+    begin
+        perform public.votar_mvp(temporada,jugado,u[3]);
+        raise exception 'Se votó con la votación cerrada';
+    exception when raise_exception then
+        if sqlerrm <> 'La votación ya está cerrada.' then raise; end if;
+    end;
+    perform set_config('request.jwt.claim.sub',u[4]::text,true);
+    if (select public.mvp_partido(a) from public.actividades a where id=jugado) <> array[u[2]] then
+        raise exception 'El MVP debe ser el más votado y verlo todo el equipo';
+    end if;
+    reset role;
+    delete from public.votos_mvp where actividad_id=jugado and votante=u[3];
+    set local role authenticated;
+    if (select public.mvp_partido(a) from public.actividades a where id=jugado)
+           <> array(select x from unnest(array[u[1],u[2]]) x order by x) then
+        raise exception 'Un empate debe dar un MVP compartido';
+    end if;
     reset role;
 end $$;
 rollback;
