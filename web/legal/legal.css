@@ -19,3 +19,5 @@ a:focus-visible { outline: 2px solid #e8c25a; outline-offset: 2px; }
 table { border-collapse: collapse; width: 100%; font-size: .95rem; }
 th, td { border-bottom: 1px solid #2c313a; padding: .5rem .4rem; text-align: left; vertical-align: top; }
 th { color: #9aa1ad; font-weight: 600; }
+.pie { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #2c313a; }
+.pie p { color: #9aa1ad; font-size: .9rem; }
