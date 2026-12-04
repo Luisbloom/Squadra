@@ -189,6 +189,13 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 ## Pendiente del usuario
 
+- **Pendiente (2026-12-04): SMTP propio para los correos de Supabase Auth, gratis con Resend.** Sin él, Supabase usa su servicio por defecto, que solo entrega a los miembros del equipo del proyecto y unos 2 correos por hora. Quien se registre con correo y contraseña no recibe la confirmación, y la recuperación de contraseña no le llega a nadie ajeno. Entrar con Google no se ve afectado. Pasos:
+  1. Resend → API Keys → Create API Key: nombre `Supabase Auth`, permiso **Sending access**, dominio `avisos.lmpablos.com`. Copiar la clave; solo se muestra una vez.
+  2. Supabase → Authentication → Emails → SMTP Settings → Enable custom SMTP. Sender email `no-responder@avisos.lmpablos.com`, sender name `Squadra`, host `smtp.resend.com`, port `465`, username `resend`, password la clave del paso 1. Guardar.
+  3. En la pestaña Templates: «Confirm signup» con el asunto `Confirma tu cuenta de Squadra` y el contenido de `supabase/templates/confirmacion.html`; «Reset password» con el asunto `Restablece tu contraseña de Squadra` y el contenido de `supabase/templates/recuperacion.html`.
+  4. Comprobarlo con un registro a `delivered@resend.dev` (que aparezca en Resend → Emails) y borrar después esa cuenta de prueba.
+  Comparte con los correos de la app el límite gratuito de Resend: 100 al día.
+
 - La confirmación por correo quedó activada el 27/11 en Supabase alojado. Auth informa de que el registro está abierto y la confirmación automática está desactivada. Para admitir destinatarios externos con normalidad queda configurar SMTP. Las plantillas de alta y recuperación están preparadas en `supabase/templates/`; el proyecto gratuito con el proveedor predeterminado rechazó su publicación.
 
 - El proyecto alojado envió dos correos de recuperación al buzón controlado. El enlace web contenía `http://localhost:5301/` y el de Android contenía `squadra://auth/callback`. Es lo esperado: la app pide volver a la dirección desde la que se abrió, y aquella prueba se hizo en local. El 01/12 se comprobó que el proyecto alojado ya tiene como Site URL `https://squadra.lmpablos.com/` y esa dirección en las redirecciones permitidas.
