@@ -4,10 +4,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/cuenta/textos_legales.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
 import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/tema/tema_squadra.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 enum _Paso { entrar, alta, pedirEnlace, cambiarClave }
 
@@ -19,12 +21,14 @@ class FormularioAcceso extends StatefulWidget {
     this.avisoInicial,
     required this.alCambiarClave,
     required this.alCaducar,
+    this.abrirEnlace = launchUrl,
   });
   final ServicioCuenta servicio;
   final SesionCuenta? recuperacion;
   final String? avisoInicial;
   final VoidCallback alCambiarClave;
   final VoidCallback alCaducar;
+  final Future<bool> Function(Uri) abrirEnlace;
 
   @override
   State<FormularioAcceso> createState() => _FormularioAccesoState();
@@ -42,6 +46,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
   late bool _esError = _mensaje != null;
   bool _enviando = false;
   bool _oculta = true;
+  bool _acepta = false;
 
   void _ir(_Paso paso, {String? mensaje}) {
     FocusManager.instance.primaryFocus?.unfocus();
@@ -51,6 +56,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
       _clave.clear();
       _nombre.clear();
       _oculta = true;
+      _acepta = false;
       _mensaje = mensaje;
       _esError = false;
     });
@@ -288,6 +294,45 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                   child: const Text('¿Olvidaste tu contraseña?'),
                 ),
               ),
+            if (_paso == _Paso.alta) ...[
+              const SizedBox(height: 12),
+              FormField<bool>(
+                // Lo exige el RGPD: 14 años es la edad del consentimiento
+                // digital en España (art. 7 LOPDGDD).
+                validator: (_) => _acepta
+                    ? null
+                    : 'Para crear la cuenta tienes que aceptarlo.',
+                builder: (campo) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    CheckboxListTile(
+                      value: _acepta,
+                      onChanged: _enviando
+                          ? null
+                          : (valor) {
+                              setState(() => _acepta = valor ?? false);
+                              campo.didChange(_acepta);
+                            },
+                      controlAffinity: ListTileControlAffinity.leading,
+                      contentPadding: EdgeInsets.zero,
+                      title: const Text(
+                        'Tengo 14 años o más y acepto los Términos de uso y la Política de privacidad.',
+                        style: TextStyle(fontSize: 15),
+                      ),
+                    ),
+                    if (campo.errorText != null)
+                      Text(
+                        campo.errorText!,
+                        style: TextStyle(
+                          fontSize: 13,
+                          color: Theme.of(context).colorScheme.error,
+                        ),
+                      ),
+                    EnlacesLegales(abrir: widget.abrirEnlace),
+                  ],
+                ),
+              ),
+            ],
             if (_mensaje != null) ...[
               const SizedBox(height: 10),
               Semantics(
@@ -360,6 +405,13 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                 ),
                 label: const Text('Continuar con Google'),
               ),
+              const SizedBox(height: 8),
+              const Text(
+                'Si continúas con Google, confirmas que tienes 14 años o más y aceptas los Términos de uso y la Política de privacidad.',
+                style: TextStyle(fontSize: 13, color: TemaSquadra.tenue),
+              ),
+              if (_paso == _Paso.entrar)
+                EnlacesLegales(abrir: widget.abrirEnlace),
             ],
             if (_paso != _Paso.cambiarClave) ...[
               const SizedBox(height: 8),

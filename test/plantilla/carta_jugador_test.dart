@@ -15,6 +15,7 @@ void main() {
         posicion: 'pivot',
         dorsal: 10,
         puesto: null,
+        eliminado: false,
         cargo: 'capitan',
         fotoRevision: 'retrato-2',
       ),

@@ -263,9 +263,12 @@ class _Gastos implements ServicioGastos {
 }
 
 class _Equipo implements ServicioEquipo {
+  _Equipo({this.conEliminado = false});
+  final bool conEliminado;
+
   @override
   Future<List<MiembroEquipo>> miembros(String cuenta, String temporada) async =>
-      const [
+      [
         (
           usuarioId: 'lucia',
           nombre: 'Lucía',
@@ -273,6 +276,7 @@ class _Equipo implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          eliminado: false,
           fotoRevision: null,
         ),
         (
@@ -282,6 +286,7 @@ class _Equipo implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          eliminado: false,
           fotoRevision: null,
         ),
         (
@@ -291,8 +296,20 @@ class _Equipo implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          eliminado: false,
           fotoRevision: null,
         ),
+        if (conEliminado)
+          (
+            usuarioId: 'leo',
+            nombre: 'Usuario eliminado',
+            cargo: 'jugador',
+            posicion: null,
+            dorsal: null,
+            puesto: null,
+            eliminado: true,
+            fotoRevision: null,
+          ),
       ];
   @override
   dynamic noSuchMethod(Invocation llamada) => super.noSuchMethod(llamada);
@@ -303,6 +320,7 @@ Widget _panel(
   _Gastos gastos, {
   bool archivada = false,
   String cargo = 'jugador',
+  bool conEliminado = false,
 }) => MaterialApp(
   theme: TemaSquadra.tema,
   home: Scaffold(
@@ -324,7 +342,7 @@ Widget _panel(
           ),
         ),
         servicio: gastos,
-        servicioEquipo: _Equipo(),
+        servicioEquipo: _Equipo(conEliminado: conEliminado),
         alCaducar: () {},
         avisar: (tipo, id) async {
           gastos.avisos.add((tipo, id));
@@ -686,6 +704,19 @@ void main() {
       expect(find.text('Lo he recibido'), findsNothing);
     },
   );
+
+  testWidgets('un cobro nuevo no se puede pedir a una cuenta eliminada', (
+    tester,
+  ) async {
+    await _ver(
+      tester,
+      _panel('lucia', _Gastos(), cargo: 'responsable', conEliminado: true),
+    );
+    await tester.tap(find.text('Nuevo cobro'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Marcos'), findsWidgets);
+    expect(find.textContaining('Usuario eliminado'), findsNothing);
+  });
 
   testWidgets('en una temporada archivada no se puede pagar ni confirmar', (
     tester,

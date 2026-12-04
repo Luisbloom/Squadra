@@ -67,6 +67,7 @@ MiembroEquipo _m(String id, String cargo, String? posicion, String? puesto) => (
   posicion: posicion,
   dorsal: null,
   puesto: puesto,
+  eliminado: false,
   fotoRevision: null,
 );
 

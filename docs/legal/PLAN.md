@@ -1,6 +1,6 @@
 # Plan: parte legal de Squadra
 
-Estado: **pendiente de implementar** (2026-12-03). Rama de trabajo: `legal`, que sale de `preproduccion` y vuelve a ella con un PR.
+Estado: **implementado, probado en local y en el Supabase alojado (sin desplegar)** (2026-12-04). Falta el PR, desplegar y la APK (punto 4). Rama de trabajo: `legal`, que sale de `preproduccion` y vuelve a ella con un PR.
 
 ## Decisiones del usuario
 
@@ -36,6 +36,16 @@ Instaladas con `find-skills`. Antes de instalarlas comprobé que solo tienen tex
   - Cloudflare Pages: la web.
   - Stripe, Resend y Google (Firebase y acceso con Google). Puede haber transferencias a EE. UU. bajo el Marco de Privacidad UE-EE. UU. o cláusulas contractuales tipo.
 - **Sin analítica ni publicidad.** La web solo guarda la sesión en `localStorage`. Es técnicamente necesario y por eso **no hace falta banner de cookies**; basta la política de cookies informativa.
+
+## Decisiones al implementar (2026-12-04)
+
+- **Ceder el cargo de responsable.** Squadra no tenía forma de hacerlo y sin ella un responsable con equipo nunca podría borrar su cuenta. El usuario eligió añadirla: función `ceder_responsable` (intercambia los cargos) y botón en el panel del equipo. Funciona también en temporadas archivadas.
+- **Archivos.** Supabase no borra los bytes de un archivo si se elimina por SQL. Por eso el borrado pasa por la Edge Function `eliminar-cuenta`: primero `eliminar_cuenta(usuario, comprobar => true)` rechaza si hay que ceder el cargo y devuelve los archivos. Después la función los borra con la API de Storage. Por último, `eliminar_cuenta(usuario, false)` borra y anonimiza en una transacción. Solo `service_role` puede llamar a la función SQL.
+- **`auth.users`:** si tras borrar las temporadas en solitario no le queda ningún equipo, la fila se borra entera. Si no, se conserva anonimizada para mantener las claves: sin correo, teléfono, contraseña, metadatos, identidades, sesiones ni factores, y bloqueada (`banned_until`, `deleted_at`). Comprobado contra el Auth local: no puede entrar ni renovar la sesión, el panel de usuarios sigue funcionando y el correo se puede volver a registrar.
+- **Asistencias:** se borran las de actividades de hoy en adelante que aún no tienen acta. Los votos y las estadísticas de partidos jugados se conservan (no hay votos de partidos futuros).
+- Las invitaciones ya usadas se conservan con el correo sustituido por `<id>@eliminado.invalid`.
+- **«Usuario eliminado» en la plantilla:** sigue en sus equipos por la tesorería, marcado con `perfiles.eliminado_el`. La app no lo ofrece para convocar, ni en cobros nuevos, ni en gastos nuevos (en un gasto antiguo donde ya estaba, sí). En el historial de la agenda sale como «Antiguo miembro». En el panel del equipo no tiene acciones. La base de datos es la red de seguridad: rechaza convocarlo y omite sus cargos de cuota (así «Cobrar saldos» no falla).
+- **Probado en el Supabase alojado (2026-12-04)** sin dejar cambios: migración y prueba SQL ejecutadas en una transacción que acaba en error forzado. Pasó entera, así que el rol `postgres` puede modificar `auth.*` desde la función. Después se comprobó que no quedó ni la columna, ni las funciones, ni los usuarios de prueba.
 
 ## Qué se va a hacer
 
@@ -90,6 +100,8 @@ Las tablas de tesorería (`pagos`, `gastos`, `repartos`, `cargos_cuota`, `salida
 4. Generar una APK nueva.
 
 ## Lo que debe hacer el usuario
+
+- Desplegar la migración `20261204120000_eliminar_cuenta.sql`, la Edge Function `eliminar-cuenta` (`supabase functions deploy eliminar-cuenta --no-verify-jwt`) y la web.
 
 - Crear el buzón `privacidad@squadra.lmpablos.com` en IONOS.
 - Revisar los textos. **No son asesoramiento jurídico.** Antes de abrir Squadra a usuarios reales, o si deja de ser académico, conviene que los revise un profesional. En ese caso habría que añadir titular, NIF y domicilio.
