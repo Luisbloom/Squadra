@@ -2,6 +2,7 @@ import 'dart:math';
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:squadra/comun/paginas.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/documentos/documento.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -52,14 +53,17 @@ class DocumentosSupabase implements ServicioDocumentos {
   @override
   Future<List<Documento>> listar(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
-    final filas = await _cliente
-        .from('documentos')
-        .select(
-          'id,autor_id,titulo,categoria,ruta,tipo_mime,tamano_bytes,subido_el',
-        )
-        .eq('temporada_id', temporada)
-        .order('subido_el', ascending: false)
-        .order('id');
+    final filas = await leerTodo(
+      (desde, hasta) => _cliente
+          .from('documentos')
+          .select(
+            'id,autor_id,titulo,categoria,ruta,tipo_mime,tamano_bytes,subido_el',
+          )
+          .eq('temporada_id', temporada)
+          .order('subido_el', ascending: false)
+          .order('id')
+          .range(desde, hasta),
+    );
     _comprobarCuenta(cuenta);
     return [
       for (final fila in filas)
