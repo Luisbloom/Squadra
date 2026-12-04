@@ -22,7 +22,7 @@
 
 - **H-02: descartado.** La protección de contraseñas filtradas requiere el plan Pro de Supabase y el proyecto no usará planes de pago.
 - ~~**Resend:** verificar un dominio propio~~. Hecho: `avisos.lmpablos.com` tiene SPF y DKIM verificados y el DMARC de `lmpablos.com`. Desde 2026-12-04 también recibe `privacidad@avisos.lmpablos.com`.
-- **Firebase:** restringir la clave de API de `google-services.json` al paquete `com.lmpablos.squadra` en *Google Cloud Console → Credenciales*.
+- ~~**Firebase:** restringir la clave de API~~. Hecho el 2026-12-04: en el proyecto `squadra-3f03d`, la clave de Android solo admite `com.lmpablos.squadra` con la SHA-1 del certificado de firma. Falta comprobar en la APK que los avisos siguen llegando. Si fallan, se vuelve a «Ninguno» en *Credenciales*.
 
 ## Problemas confirmados sin corregir
 
