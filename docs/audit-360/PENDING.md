@@ -14,13 +14,13 @@
 - la web desde `main` (`7ec2058`);
 - una APK nueva con H-07, H-09, H-10 y H-12.
 
-**Corregido después en la rama `repaso-docs`, sin desplegar:** H-11, H-13, H-14 y el resto de H-12. Solo cambian la app: hace falta publicar la web y otra APK, pero no tocar la base de datos.
+**También el 2026-12-04, en la web (`c7fe883`) y en otra APK:** H-11, H-13, H-14 y el resto de H-12.
 
 **Efecto del límite de H-03 en tus pruebas:** cada pasada de `test/supabase/recorrido_real_test.dart` crea 4 temporadas con la cuenta `prueba.responsable`. Contra producción solo podrá pasarse **una vez al día**. En la pila local se puede repetir envejeciendo esas altas (`update miembros set incorporado_el = incorporado_el - interval '1 day'` de las cuentas `prueba.*`).
 
 ## Lo haces tú en un panel
 
-- **H-02:** *Supabase → Authentication → Policies →* activar la protección de contraseñas filtradas. Según la documentación de Supabase, requiere plan Pro.
+- **H-02: descartado.** La protección de contraseñas filtradas requiere el plan Pro de Supabase y el proyecto no usará planes de pago.
 - ~~**Resend:** verificar un dominio propio~~. Hecho: `avisos.lmpablos.com` tiene SPF y DKIM verificados y el DMARC de `lmpablos.com`. Desde 2026-12-04 también recibe `privacidad@avisos.lmpablos.com`.
 - **Firebase:** restringir la clave de API de `google-services.json` al paquete `com.lmpablos.squadra` en *Google Cloud Console → Credenciales*.
 
@@ -28,8 +28,8 @@
 
 | Id | Por qué no se ha corregido ya | Qué haría falta |
 |---|---|---|
-| ~~H-12 (resto), H-11, H-13, H-14~~ | Corregidos el 2026-12-04 (ver FINDINGS) | Publicar la web y una APK con estos cambios |
-| H-03 (residual) | El plan gratuito de Resend (100/día) es menor que lo que permiten los límites por cuenta | Límite global diario de invitaciones, o pasar a Resend Pro |
+| ~~H-12 (resto), H-11, H-13, H-14~~ | Corregidos y publicados el 2026-12-04 (ver FINDINGS) | — |
+| H-03 (residual) | Aceptado. El plan gratuito de Resend (100 correos al día) es menor que lo que permiten los límites por cuenta. Si se llega al tope, los correos de ese día quedan `rechazado` y la app sigue funcionando. No se pasará a un plan de pago | — |
 
 ## Pruebas que no se han ejecutado
 
