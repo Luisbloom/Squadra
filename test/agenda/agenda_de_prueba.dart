@@ -91,20 +91,38 @@ class AgendaDePrueba implements ServicioAgenda {
   }
 
   @override
-  Stream<EventoAgenda> vigilar(String cuenta, String temporada) =>
-      eventos.stream;
+  Stream<EventoAgenda> vigilar(String cuenta, String temporada) {
+    vigilancias++;
+    return eventos.stream;
+  }
+
+  final lecturasDesde = <DateTime>[];
+
+  /// Cuántas veces se ha suscrito una pantalla a los cambios.
+  int vigilancias = 0;
 
   @override
   Future<List<Actividad>> listar(
     String cuenta,
     String temporada, {
     Set<String>? solo,
+    DateTime? desdeDia,
   }) async {
     lecturas++;
+    if (desdeDia != null) lecturasDesde.add(desdeDia);
     if (solo != null) lecturasSueltas.add(solo);
     if (errorLectura case final error?) throw error;
     final resultado =
-        filas.values.where((a) => solo == null || solo.contains(a.id)).toList()
+        filas.values
+            .where((a) => solo == null || solo.contains(a.id))
+            .where(
+              (a) =>
+                  desdeDia == null ||
+                  !a.fecha.isBefore(
+                    DateTime(desdeDia.year, desdeDia.month, desdeDia.day),
+                  ),
+            )
+            .toList()
           ..sort((a, b) {
             final dia = a.fecha.compareTo(b.fecha);
             return dia != 0 ? dia : a.inicio.compareTo(b.inicio);

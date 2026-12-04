@@ -243,6 +243,30 @@ void main() {
     expect(find.text('Ana, al banquillo.'), findsNothing);
   });
 
+  testWidgets('si el canal se cierra del todo, vuelve a suscribirse y relee', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([
+      Actividad(
+        id: 'liga-norte',
+        autorId: 'lucia',
+        titulo: 'Liga norte',
+        fecha: DateTime.now().add(const Duration(days: 1)),
+        inicio: '18:00',
+        categoria: CategoriaActividad.partido,
+      ),
+    ]);
+    await _montar(tester, agenda: agenda);
+    expect(agenda.vigilancias, 1);
+    agenda.eventos.add(EventoAgenda.desconectada);
+    await tester.pump(const Duration(seconds: 10));
+    expect(agenda.vigilancias, 2);
+    final lecturas = agenda.lecturas;
+    agenda.eventos.add(EventoAgenda.conectada);
+    await tester.pumpAndSettle();
+    expect(agenda.lecturas, greaterThan(lecturas));
+  });
+
   testWidgets('cambia un titular por un suplente desde su carta', (
     tester,
   ) async {

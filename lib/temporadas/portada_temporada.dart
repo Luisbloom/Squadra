@@ -64,6 +64,7 @@ class PortadaTemporada extends StatefulWidget {
 class _PortadaTemporadaState extends State<PortadaTemporada> {
   late Future<_Datos> _datos = _leer();
   StreamSubscription<EventoAgenda>? _cambiosAgenda;
+  Timer? _reconexion;
 
   late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
 
@@ -100,8 +101,38 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     }
   }
 
+  void _escuchar() {
+    _reconexion = null;
+    _cambiosAgenda?.cancel();
+    _cambiosAgenda = _agenda
+        .vigilar(widget.cuenta, widget.temporada.id)
+        .listen(
+          (evento) {
+            if (evento == EventoAgenda.desconectada) return _alDesconectar();
+            _reconexion?.cancel();
+            _reconexion = null;
+            if (evento.actividad case final cambiada?) {
+              _actualizar(cambiada);
+            } else {
+              _recargar();
+            }
+          },
+          onError: (Object _) {
+            _recargar();
+            _alDesconectar();
+          },
+        );
+  }
+
+  // El SDK reintenta los cortes de red; un canal cerrado del todo necesita
+  // una suscripción nueva. Al volver, «conectada» relee la portada.
+  void _alDesconectar() {
+    if (mounted) _reconexion ??= Timer(const Duration(seconds: 10), _escuchar);
+  }
+
   @override
   void dispose() {
+    _reconexion?.cancel();
     _cambiosAgenda?.cancel();
     super.dispose();
   }
@@ -117,16 +148,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     final estadisticas = Future.sync(
       () => equipo.estadisticas(widget.cuenta, id),
     ).then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
-    if (!widget.temporada.archivada) {
-      _cambiosAgenda ??= _agenda.vigilar(widget.cuenta, id).listen((evento) {
-        if (evento == EventoAgenda.desconectada) return;
-        if (evento.actividad case final cambiada?) {
-          _actualizar(cambiada);
-        } else {
-          _recargar();
-        }
-      }, onError: (Object _) => _recargar());
-    }
+    if (!widget.temporada.archivada && _cambiosAgenda == null) _escuchar();
     final agenda = await _agenda.listar(widget.cuenta, id);
     return (
       agenda,
