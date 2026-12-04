@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 /// Textos legales publicados como páginas estáticas en `web/legal/`.
-const correoPrivacidad = 'privacidad@squadra.lmpablos.com';
+const correoPrivacidad = 'privacidad@avisos.lmpablos.com';
 final _webLegal = Uri.parse('https://squadra.lmpablos.com/legal/');
 
 Uri textoLegal(String pagina) => _webLegal.resolve('$pagina.html');

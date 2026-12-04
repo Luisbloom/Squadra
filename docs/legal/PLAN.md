@@ -6,7 +6,7 @@ Estado: **implementado, probado en local y en el Supabase alojado (sin desplegar
 
 - **Titular:** proyecto académico, sin actividad comercial. No hay razón social ni NIF. Se identifica como «el autor del proyecto», con un correo de contacto.
 - **Edad mínima: 14 años.** Es la edad del consentimiento digital en España (art. 7 LOPDGDD). Un menor de 14 necesita que su padre, madre o tutor gestione la cuenta.
-- **Contacto:** `privacidad@squadra.lmpablos.com`. **Hay que crear ese buzón o redirigirlo en IONOS.** El correo estará en una sola constante para poder cambiarlo.
+- **Contacto:** `privacidad@avisos.lmpablos.com`. **Hay que crear ese buzón o redirigirlo en IONOS.** El correo estará en una sola constante para poder cambiarlo.
 - **Borrar la cuenta** desde «Mi cuenta». Lo exige el derecho de supresión del RGPD.
 
 ## Skills
@@ -103,5 +103,9 @@ Las tablas de tesorería (`pagos`, `gastos`, `repartos`, `cargos_cuota`, `salida
 
 - Desplegar la migración `20261204120000_eliminar_cuenta.sql`, la Edge Function `eliminar-cuenta` (`supabase functions deploy eliminar-cuenta --no-verify-jwt`) y la web.
 
-- Crear el buzón `privacidad@squadra.lmpablos.com` en IONOS.
+- **Buzón de privacidad, gratis con Resend:** `privacidad@avisos.lmpablos.com`. Recepción activada en Resend en `avisos.lmpablos.com`. Falta:
+  - en IONOS, el registro `MX` `avisos` → `receive-euw1.forge.rmta.net`, prioridad 10. El subdominio no tenía correo, así que no afecta a `lmpablos.com`;
+  - desplegar `correo-entrante` (`--no-verify-jwt`), que comprueba la firma del webhook y reenvía el correo con «Responder a» al remitente;
+  - el webhook `email.received` de Resend hacia esa función;
+  - los secretos `RESEND_WEBHOOK_SECRET`, `RESEND_LECTURA_KEY` (clave de acceso completo, porque la de envío no puede leer los correos recibidos) y `CORREO_REENVIO`.
 - Revisar los textos. **No son asesoramiento jurídico.** Antes de abrir Squadra a usuarios reales, o si deja de ser académico, conviene que los revise un profesional. En ese caso habría que añadir titular, NIF y domicilio.
