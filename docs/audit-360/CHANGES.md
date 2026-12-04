@@ -1,6 +1,6 @@
 # Cambios
 
-Todos están en la rama `auditoria-360`. **Están en producción** (migraciones, `pagar-con-tarjeta` y web) desde el 2026-12-03. Solo falta la APK (ver [PENDING.md](PENDING.md)).
+Todos están en la rama `auditoria-360`. **Están en producción** (migraciones, `pagar-con-tarjeta` y web) desde el 2026-12-03. La APK con estos cambios se generó el 2026-12-04. Las correcciones posteriores (H-11, H-13, H-14 y el resto de H-12) están en [FINDINGS.md](FINDINGS.md).
 
 | Archivo | Cambio | Hallazgo |
 |---|---|---|
