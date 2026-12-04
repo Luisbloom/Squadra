@@ -60,6 +60,7 @@ class _DialogoCalendarioState extends State<DialogoCalendario> {
 
   Future<void> _renovar() async {
     final confirma = await showDialog<bool>(
+      useRootNavigator: false,
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Cambiar el enlace?'),

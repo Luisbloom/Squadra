@@ -300,6 +300,7 @@ class _FormularioCuotaState extends State<FormularioCuota> {
   Future<void> _elegirLimite() async {
     final hoy = DateTime.now();
     final elegida = await showDatePicker(
+      useRootNavigator: false,
       context: context,
       initialDate: _limite ?? hoy.add(const Duration(days: 7)),
       firstDate: DateTime(hoy.year, hoy.month, hoy.day),

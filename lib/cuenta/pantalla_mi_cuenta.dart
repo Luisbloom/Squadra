@@ -207,6 +207,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   Future<void> _quitarFoto() async {
     if (_guardando) return;
     final quitar = await showDialog<bool>(
+      useRootNavigator: false,
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('¿Quitar tu foto?'),
@@ -295,6 +296,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   Future<void> _eliminarCuenta() async {
     if (_guardando) return;
     final confirmado = await showDialog<bool>(
+      useRootNavigator: false,
       context: context,
       builder: (context) => const _DialogoEliminarCuenta(),
     );
@@ -517,6 +519,7 @@ class _TuCarta extends StatelessWidget {
           ? null
           : TextButton.icon(
               onPressed: () => showDialog<void>(
+                useRootNavigator: false,
                 context: context,
                 builder: (_) => DialogoCompartirCarta(
                   datos: modelo,

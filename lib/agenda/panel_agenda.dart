@@ -263,6 +263,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
         final miembros = await _servicio.plantilla(cuenta, temporada.id);
         if (!mounted || generacion != _generacion) return;
         final orden = await showDialog<_Orden>(
+          useRootNavigator: false,
           context: context,
           builder: (context) =>
               _DialogoConvocatoria(actividad: actividad, nombres: miembros),
@@ -272,6 +273,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
         if (orden.accion == _Accion.convocar &&
             actividad.convocados.length >= 14) {
           sustituye = await showDialog<String>(
+            useRootNavigator: false,
             context: context,
             builder: (context) => SimpleDialog(
               title: Text(
@@ -376,6 +378,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
         final convocados = await _convocadosConNombre(actividad);
         if (!mounted || generacion != _generacion) return null;
         final guardada = await showDialog<bool>(
+          useRootNavigator: false,
           context: context,
           barrierDismissible: false,
           builder: (_) => FormularioActa(
@@ -409,6 +412,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
           ..remove(widget.cuenta);
         if (!mounted || generacion != _generacion) return null;
         final votado = await showDialog<String>(
+          useRootNavigator: false,
           context: context,
           builder: (_) => DialogoVotoMvp(
             candidatos: candidatos,
@@ -584,6 +588,7 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
             ),
             TextButton.icon(
               onPressed: () => showDialog<void>(
+                useRootNavigator: false,
                 context: context,
                 builder: (_) => DialogoCalendario(
                   cuenta: widget.cuenta,
