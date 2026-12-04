@@ -9,7 +9,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 | H-05 | ALTO | Escalabilidad | `public.lista_convocados` y 3 más | La agenda era el 99,9 % del tiempo de BD bajo carga | Corregido (parcial, ver H-12) |
 | H-07 | MEDIO | Integridad | `crear_temporada` + `formulario_temporada.dart` | Reintento tras perder la respuesta duplicaba la temporada | Corregido |
 | H-08 | MEDIO | Seguridad | `functions/pagar-con-tarjeta/index.ts` | La vuelta de Stripe aceptaba cualquier web (redirección abierta) | Corregido |
-| H-06 | MEDIO | Seguridad web | `web/_headers` (nuevo) | Sin `X-Frame-Options`/`frame-ancestors` ni HSTS | Corregido (falta desplegar) |
+| H-06 | MEDIO | Seguridad web | `web/_headers` (nuevo) | Sin `X-Frame-Options`/`frame-ancestors` ni HSTS | Corregido |
 | H-11 | MEDIO | Escalabilidad / corrección | `lib/gastos/servicio_gastos.dart:120-394`, `servicio_documentos.dart:53` | Tesorería y documentos sin paginar; el tope de filas de PostgREST cortaría sin avisar | Corregido |
 | H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Corregido (la lectura doble al abrir se mantiene a propósito) |
 | H-02 | MEDIO | Autenticación | Supabase Auth (hosted) | Protección de contraseñas filtradas desactivada | Descartado (requiere plan de pago) |
@@ -64,7 +64,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 - **Solución:** solo se acepta el origen de `squadra.lmpablos.com` o `localhost`/`127.0.0.1` por http (desarrollo). Cualquier otra dirección vuelve a la página del servidor.
 - **Prueba:** `test/correo/checkout.test.mjs`, que cubre dominios parecidos, `javascript:`, http sin cifrar y valores no válidos.
 
-### H-06 · Cabeceras de seguridad (MEDIO) · Corregido, falta desplegar
+### H-06 · Cabeceras de seguridad (MEDIO) · Corregido (en producción desde 2026-12-03)
 - **Evidencia:** `curl -I https://squadra.lmpablos.com/` solo devuelve `nosniff` y `referrer-policy`.
 - **Solución:** `web/_headers` con `X-Frame-Options: DENY`, `frame-ancestors 'none'` y HSTS. No se añade una CSP completa porque Flutter web carga fuentes y wasm externos; necesitaría su propio ensayo.
 
