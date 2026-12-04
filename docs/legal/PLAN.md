@@ -103,9 +103,5 @@ Las tablas de tesorería (`pagos`, `gastos`, `repartos`, `cargos_cuota`, `salida
 
 - Desplegar la migración `20261204120000_eliminar_cuenta.sql`, la Edge Function `eliminar-cuenta` (`supabase functions deploy eliminar-cuenta --no-verify-jwt`) y la web.
 
-- **Buzón de privacidad, gratis con Resend:** `privacidad@avisos.lmpablos.com`. Recepción activada en Resend en `avisos.lmpablos.com`. Falta:
-  - en IONOS, el registro `MX` `avisos` → `receive-euw1.forge.rmta.net`, prioridad 10. El subdominio no tenía correo, así que no afecta a `lmpablos.com`;
-  - desplegar `correo-entrante` (`--no-verify-jwt`), que comprueba la firma del webhook y reenvía el correo con «Responder a» al remitente;
-  - el webhook `email.received` de Resend hacia esa función;
-  - los secretos `RESEND_WEBHOOK_SECRET`, `RESEND_LECTURA_KEY` (clave de acceso completo, porque la de envío no puede leer los correos recibidos) y `CORREO_REENVIO`.
+- **Buzón de privacidad, gratis con Resend:** `privacidad@avisos.lmpablos.com`. Recepción activada en Resend y registro `MX` `avisos` → `receive-euw1.forge.rmta.net` en IONOS, verificado el 2026-12-04. Los correos se leen en Resend → Emails → Receiving; hay que mirarlo de vez en cuando, porque la ley da un mes para responder. Se decidió no reenviarlos a Gmail para no guardar en producción una clave de Resend de acceso completo.
 - Revisar los textos. **No son asesoramiento jurídico.** Antes de abrir Squadra a usuarios reales, o si deja de ser académico, conviene que los revise un profesional. En ese caso habría que añadir titular, NIF y domicilio.
