@@ -317,7 +317,10 @@ class _PanelBalanceState extends State<PanelBalance> {
       barrierDismissible: false,
       builder: (_) => FormularioCuota(
         cuenta: widget.cuenta,
-        miembros: miembros,
+        miembros: [
+          for (final m in miembros)
+            if (!m.eliminado) m,
+        ],
         guardar: (id, concepto, usuarios, importes, limite) async {
           creadaId = id;
           try {

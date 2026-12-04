@@ -133,8 +133,14 @@ class _PanelEquipoState extends State<PanelEquipo> {
     }
   }
 
-  Future<void> _gestionar(Future<void> Function() abrir) async {
-    if (_gestionando || !_permiteCambios) return;
+  Future<void> _gestionar(
+    Future<void> Function() abrir, {
+    bool enArchivada = false,
+  }) async {
+    final permitido = enArchivada
+        ? widget.temporada.esResponsable
+        : _permiteCambios;
+    if (_gestionando || !permitido) return;
     setState(() => _gestionando = true);
     try {
       await abrir();
@@ -172,6 +178,30 @@ class _PanelEquipoState extends State<PanelEquipo> {
           widget.temporada.id,
           miembro.usuarioId,
           cargo!,
+        ),
+      ),
+    ),
+  );
+
+  // También en temporadas archivadas: sin ceder el cargo, el responsable no
+  // podría eliminar su cuenta.
+  Future<void> _cederResponsable(MiembroEquipo miembro) => _gestionar(
+    enArchivada: true,
+    () => showDialog<void>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _ConfirmarGestion(
+        titulo: '¿Ceder el cargo de responsable?',
+        detalle:
+            '${miembro.nombre} pasará a ser responsable y tú pasarás a '
+            '${nombreCargoEquipo(miembro.cargo).toLowerCase()}. Ya no podrás '
+            'administrar el equipo, salvo que te devuelva el cargo.',
+        accion: 'Ceder el cargo',
+        alCaducar: widget.alCaducar,
+        guardar: (_) => _servicio.cederResponsable(
+          widget.usuarioId,
+          widget.temporada.id,
+          miembro.usuarioId,
         ),
       ),
     ),
@@ -225,7 +255,10 @@ class _PanelEquipoState extends State<PanelEquipo> {
   Widget _miembro(MiembroEquipo miembro) {
     final propio = miembro.usuarioId == widget.usuarioId;
     final editable =
-        _permiteCambios && !propio && miembro.cargo != 'responsable';
+        _permiteCambios &&
+        !propio &&
+        !miembro.eliminado &&
+        miembro.cargo != 'responsable';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -255,7 +288,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
               ],
             ),
           ),
-          if (_puedeEditarFicha(miembro))
+          if (_puedeEditarFicha(miembro) && !miembro.eliminado)
             IconButton(
               onPressed: _gestionando ? null : () => _editarFicha(miembro),
               tooltip: 'Editar ficha de ${miembro.nombre}',
@@ -266,6 +299,12 @@ class _PanelEquipoState extends State<PanelEquipo> {
               onPressed: _gestionando ? null : () => _cambiarCargo(miembro),
               tooltip: 'Cambiar cargo de ${miembro.nombre}',
               icon: const Icon(Icons.manage_accounts_outlined),
+            ),
+          if (widget.temporada.esResponsable && !propio && !miembro.eliminado)
+            IconButton(
+              onPressed: _gestionando ? null : () => _cederResponsable(miembro),
+              tooltip: 'Ceder el cargo de responsable a ${miembro.nombre}',
+              icon: const Icon(Icons.workspace_premium_outlined),
             ),
         ],
       ),
@@ -855,8 +894,10 @@ class _ConfirmarGestion extends StatefulWidget {
     required this.guardar,
     required this.alCaducar,
     this.cargoActual,
+    this.accion = 'Revocar',
   });
   final String titulo;
+  final String accion;
   final String detalle;
   final String? cargoActual;
   final Future<void> Function(String?) guardar;
@@ -935,7 +976,7 @@ class _ConfirmarGestionState extends State<_ConfirmarGestion> {
                       _cargo != null && _cargo == widget.cargoActual
                   ? null
                   : _guardar,
-              child: Text(_cargo == null ? 'Revocar' : 'Guardar cargo'),
+              child: Text(_cargo == null ? widget.accion : 'Guardar cargo'),
             ),
         ],
       ),

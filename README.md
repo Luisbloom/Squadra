@@ -57,7 +57,7 @@ Para los avisos push genera las claves VAPID con `deno run supabase/functions/pu
 Para los avisos en la APK hace falta un proyecto de Firebase con la app `com.lmpablos.squadra`. Su `google-services.json` va a `android/app/` (no se sube a git; sin él la APK compila sin avisos). La clave de su cuenta de servicio se guarda como secreto `FIREBASE_SERVICE_ACCOUNT` (el JSON en una línea, con `project_id`, `client_email` y `private_key`).
 
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }
@@ -155,6 +155,10 @@ Remove-Item Env:SQUADRA_SUPABASE
 Estos recorridos crean y archivan sus propias temporadas. Comprueban Realtime, pagos, permisos, lectura de documentos y descargas desde una cuenta ajena.
 
 Cada pasada crea 4 temporadas y una cuenta solo puede crear 5 al día, así que contra el proyecto real solo se pueden pasar una vez al día. Para repetirlos, pásalos contra la pila local con `SQUADRA_CONFIG_PRUEBAS=.dart_tool/demo-local`.
+
+## Textos legales y borrado de cuenta
+
+Los textos legales son páginas estáticas en [`web/legal/`](web/legal/) y se publican con la web en `https://squadra.lmpablos.com/legal/`: privacidad, términos, aviso legal, cookies y cómo eliminar la cuenta. Se pueden leer sin iniciar sesión. El registro exige marcar «Tengo 14 años o más y acepto…». Desde «Mi perfil», la Edge Function `eliminar-cuenta` borra los archivos con la API de Storage y después llama a `eliminar_cuenta`, que borra lo personal y anonimiza lo que comparten los equipos. Los movimientos de tesorería se conservan para que los saldos no cambien. Un responsable cede antes su cargo desde el panel del equipo, también en una temporada archivada. El detalle está en [`docs/legal/PLAN.md`](docs/legal/PLAN.md) y la prueba, en [`test/supabase/eliminar_cuenta.sql`](test/supabase/eliminar_cuenta.sql).
 
 ## Ramas
 

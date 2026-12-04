@@ -113,7 +113,12 @@ class AgendaSupabase implements ServicioAgenda {
   Future<Map<String, String>> plantilla(String cuenta, String temporada) async {
     final equipo = await EquipoSupabase(cliente: _cliente)
         .miembros(cuenta, temporada);
-    return {for (final miembro in equipo) miembro.usuarioId: miembro.nombre};
+    // Sin las cuentas eliminadas: no se convocan y su historial sale como
+    // «Antiguo miembro».
+    return {
+      for (final miembro in equipo)
+        if (!miembro.eliminado) miembro.usuarioId: miembro.nombre,
+    };
   }
 
   @override

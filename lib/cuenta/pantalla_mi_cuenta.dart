@@ -3,6 +3,8 @@ import 'dart:typed_data';
 import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
 import 'package:squadra/cuenta/servicio_foto.dart';
+import 'package:squadra/cuenta/textos_legales.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
@@ -25,6 +27,7 @@ class PantallaMiCuenta extends StatefulWidget {
     this.servicioFoto,
     this.servicioAvisos,
     this.elegirFoto = elegirFotoDePerfil,
+    this.abrirEnlace = launchUrl,
   });
   final SesionCuenta sesion;
   final ServicioCuenta servicio;
@@ -34,6 +37,7 @@ class PantallaMiCuenta extends StatefulWidget {
   final ServicioFoto? servicioFoto;
   final ServicioAvisos? servicioAvisos;
   final Future<Uint8List?> Function(BuildContext) elegirFoto;
+  final Future<bool> Function(Uri) abrirEnlace;
 
   @override
   State<PantallaMiCuenta> createState() => _PantallaMiCuentaState();
@@ -288,6 +292,37 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     }
   }
 
+  Future<void> _eliminarCuenta() async {
+    if (_guardando) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => const _DialogoEliminarCuenta(),
+    );
+    if (!mounted || confirmado != true) return;
+    setState(() {
+      _guardando = true;
+      _aviso = null;
+    });
+    final mensajero = ScaffoldMessenger.of(context);
+    try {
+      await widget.servicio.eliminarCuenta(widget.sesion.id);
+      // La sesión se cierra y la puerta vuelve al acceso; el aviso queda.
+      mensajero.showSnackBar(
+        const SnackBar(content: Text('Tu cuenta se ha eliminado.')),
+      );
+    } catch (causa) {
+      if (!mounted) return;
+      final error = interpretarErrorCuenta(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+      } else {
+        setState(() => _aviso = error.mensaje);
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) => PopScope(
     canPop: !_guardando,
@@ -392,6 +427,21 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
           ),
           const SizedBox(height: 16),
           _TusTemporadas(perfil: _perfil),
+          const SizedBox(height: 24),
+          const TituloHoja('Privacidad', tamano: 24),
+          const SizedBox(height: 4),
+          EnlacesLegales(abrir: widget.abrirEnlace, completos: true),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _guardando ? null : _eliminarCuenta,
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              icon: const Icon(Icons.delete_forever_outlined),
+              label: const Text('Eliminar mi cuenta'),
+            ),
+          ),
           const SizedBox(height: 16),
           const Divider(),
           Align(
@@ -571,5 +621,79 @@ class _TusTemporadas extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+/// Confirmación fuerte: hay que escribir ELIMINAR.
+class _DialogoEliminarCuenta extends StatefulWidget {
+  const _DialogoEliminarCuenta();
+
+  @override
+  State<_DialogoEliminarCuenta> createState() => _DialogoEliminarCuentaState();
+}
+
+class _DialogoEliminarCuentaState extends State<_DialogoEliminarCuenta> {
+  final _texto = TextEditingController();
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    super.dispose();
+  }
+
+  bool get _listo => _texto.text.trim() == 'ELIMINAR';
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('¿Eliminar tu cuenta?'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          const Text(
+            'Se borran tu correo, tu acceso, tu foto, tus avisos y tus '
+            'respuestas a actividades futuras, y las temporadas en las que '
+            'estás solo. En tus equipos aparecerás como «Usuario eliminado» '
+            'y se conservan los gastos y pagos, porque de ellos dependen los '
+            'saldos de tus compañeros. No se puede deshacer.',
+          ),
+          const Text(
+            'Si eres responsable de una temporada con más miembros, antes '
+            'cede el cargo desde el panel del equipo. ¿Dudas? Escribe a '
+            '$correoPrivacidad.',
+            style: TextStyle(color: TemaSquadra.tenue),
+          ),
+          TextField(
+            controller: _texto,
+            autofocus: true,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Escribe ELIMINAR para confirmar',
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (_listo) Navigator.pop(context, true);
+            },
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _listo ? () => Navigator.pop(context, true) : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          foregroundColor: Theme.of(context).colorScheme.onError,
+        ),
+        child: const Text('Eliminar cuenta'),
+      ),
+    ],
   );
 }

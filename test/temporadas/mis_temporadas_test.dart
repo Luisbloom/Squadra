@@ -43,6 +43,7 @@ class _EquipoLectura implements ServicioEquipo {
           posicion: null,
           dorsal: null,
           puesto: null,
+          eliminado: false,
           fotoRevision: null,
         ),
       ];

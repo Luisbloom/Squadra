@@ -20,6 +20,7 @@ const List<MiembroEquipo> _miembros = [
     posicion: null,
     dorsal: null,
     puesto: null,
+    eliminado: false,
     fotoRevision: null,
   ),
   (
@@ -29,6 +30,7 @@ const List<MiembroEquipo> _miembros = [
     posicion: null,
     dorsal: null,
     puesto: null,
+    eliminado: false,
     fotoRevision: null,
   ),
   (
@@ -38,6 +40,7 @@ const List<MiembroEquipo> _miembros = [
     posicion: null,
     dorsal: null,
     puesto: null,
+    eliminado: false,
     fotoRevision: null,
   ),
 ];
