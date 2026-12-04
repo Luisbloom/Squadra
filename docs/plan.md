@@ -87,9 +87,34 @@ Stripe reenvió el evento de prueba `evt_1UgNnlGy90Rd3oNI1Bc1Hoho` al webhook de
 
 Ampliación opcional elegida (01/12): **exportar gastos a CSV**. En Gastos, «Exportar CSV» guarda una fila por participante y el resumen de saldos: el saldo de los gastos, lo pendiente tras los cobros de saldo y devoluciones de la caja (mismo cálculo que Tesorería) y el estado «Pagado», «Devuelto», «Al día» o «Pendiente» (`lib/gastos/exportar_csv.dart`, `test/gastos/exportar_csv_test.dart`: ejemplo de Lisboa, pagos y devoluciones parciales, escape de fórmulas). Verificado en Android el 01/12.
 
+Ampliación del profesor para Temporada de Club (03/12): **convocatoria con lista de espera y promoción automática**. Marcar «Voy» en un partido convoca si quedan plazas (14) y, si no, pone al jugador al final de la lista de espera. Una baja, o quitar a un convocado sin sustituto, da la plaza al primero de la lista. Responsables y editores pueden reordenar la lista (para que el primero sea quien elijan) y convocar directamente a quien marcó «Voy»; con la convocatoria llena eligen a quién sustituye, y el sustituido no vuelve solo a la lista. Los entrenadores no entran en la lista. Los partidos ya jugados conservan su convocatoria. Todas las operaciones bloquean la temporada, así que dos peticiones a la vez por la última plaza dejan a una convocada y a la otra en espera (`supabase/migrations/20261203090000_lista_de_espera.sql`, `test/supabase/recordatorios_y_convocatoria.sql`, `test/agenda/recorrido_agenda_test.dart`).
+
 En la web, la temporada y la sección abiertas se guardan en la URL (`#/temporada/<id>/<seccion>`, `lib/comun/ubicacion.dart`) y se restauran al recargar. Comprobado por el usuario en Chrome el 01/12.
 
 Ideas para después, sin orden: agenda sin conexión, recordatorios antes de los partidos, encuestas para elegir fecha.
+
+## Ampliación propia · 03/12 (aprobada)
+
+Historia de la demo: me apunto → entro desde la lista de espera → me llega el aviso → juego → me votan MVP → mi carta sube.
+
+| Hecho | Módulo | Depende de | Comprobación |
+| --- | --- | --- | --- |
+| [x] | A1. Acta del partido (SQL). Tablas `actas` (resultado, fin de la votación = acta + 24 h) y `estadisticas_partido` (goles y asistencias por convocado). `guardar_acta`: solo responsable y editores, solo partidos ya empezados, solo convocados, sin negativos; se puede corregir hasta que cierre la votación | — | SQL: lector rechazado, no convocado rechazado, partido futuro rechazado, corrección conserva una fila por jugador |
+| [x] | A2. Voto MVP (SQL). `votos_mvp` con clave (partido, votante): un voto por cabeza. `votar_mvp`: solo convocados, no a uno mismo, solo a convocados, solo dentro de las 24 h; se puede cambiar el voto mientras siga abierta. El recuento (`mvp_partido`) solo se ve al cerrar; empate = MVP compartido | A1 | SQL: autovoto, no convocado y fuera de plazo rechazados; dos votos simultáneos del mismo jugador dejan uno (dos sesiones reales); recuento y empate |
+| [x] | A3. Pantallas de acta y voto (`lib/partido/`). En la tarjeta de un partido jugado: «Acta» para el cuerpo técnico (resultado, goles y asistencias de cada convocado) y «Votar MVP» con cuenta atrás para los convocados; al cerrar, el MVP y el resultado | A1, A2 | Widget: rellenar y corregir acta, votar y cambiar voto, plazo vencido, error con «Reintentar» (hecho); capturas a 390 y 1440 px en `documentacion/capturas/ampliacion/` |
+| [x] | A4. Cartas que evolucionan. `estadisticas_temporada` (partidos, goles, asistencias, MVP) en la carta de Plantilla y Mi perfil; distintivo dorado para el MVP del último partido cerrado | A2 | Widget de la carta con y sin estadísticas y con distintivo; texto al 200 %; capturas |
+| [x] | C1. Agenda en el calendario (.ics). Enlace privado por miembro (token aleatorio, regenerable, se anula al salir de la temporada). Edge Function `calendario` sin JWT que, con el token, devuelve la agenda de la temporada en iCalendar. En Mi perfil: «Suscribirme al calendario» (webcal://) y «Cambiar enlace» | — | SQL (`test/supabase/calendario.sql`): enlace estable, renovado, ajeno y anulado al salir. Deno (`supabase/functions/calendario/ics_test.ts`): zona de Madrid, partido que cruza la medianoche, escapes y líneas de 75 octetos. Función servida en local: 200 con `text/calendar` y 404 con un token inventado. **Pendiente**: suscripción real desde Google Calendar, que necesita la función desplegada |
+| [x] | P1. Avisos push en la web. Claves VAPID en los secretos de Supabase, tabla de suscripciones por dispositivo, service worker en `web/`, activación voluntaria en Mi perfil. Avisos: «Has entrado en la convocatoria» (también por promoción), «Eres el 1.º en espera» y el recordatorio de la víspera del partido con pg_cron | lista de espera | SQL (`test/supabase/avisos_push.sql`): validación de la suscripción, nadie recibe aviso por lo que hace él mismo, promoción y 1.º en espera sin repetir, víspera una vez, 2xx/500/410 y desactivar. Deno (`supabase/functions/push/web_push_test.ts`): el aviso cifrado se descifra como en el navegador y la firma VAPID se verifica. En local: la función rechaza llamadas sin secreto (401), el cron la llama por pg_net y FCM real responde 404/410 a un endpoint inventado, que se borra. Al cerrar sesión se desactivan los avisos del navegador. Real (03/12): activado en Zen (Firefox, servicio de Mozilla) desde squadra.lmpablos.com y llegó el aviso de prueba |
+
+| [x] | P2. Avisos push en la APK con Firebase Cloud Messaging. **Necesita del usuario**: proyecto de Firebase, `google-services.json` y la cuenta de servicio como secreto de Supabase. Mismos avisos que P1, enviados por la misma función según el tipo de dispositivo | P1 | SQL: token `fcm:` validado y con la misma cola. Deno (`push/fcm_test.ts`): JWT RS256 de la cuenta de servicio verificado y traducción de respuestas de FCM. Real: Google da el token de acceso con la cuenta de servicio y FCM responde «token no válido» (410) a uno inventado. APK debug compila con `google-services.json`. Aplicado en el Supabase alojado (migración, secreto `FIREBASE_SERVICE_ACCOUNT`, función `push`). Real (03/12): aviso recibido en un Android con la app cerrada (barra de notificaciones) y abierta (mensaje dentro de la app) |
+
+La carta pasa de plata a oro cuando el jugador ha sido MVP alguna vez, muestra partidos (PJ), goles (G) y asistencias (A) y lleva el distintivo «MVP» si lo fue del último partido cerrado. Se ve en Inicio, Plantilla y Mi perfil; si las estadísticas no se pueden leer, la carta sale igual en plata.
+
+Añadido el 03/12 a petición del usuario:
+
+- [x] **S1. Compartir tu carta como imagen.** En Mi perfil, «Compartir mi carta» abre un póster 4:5 (1080 × 1350) con la carta, el equipo, la temporada y PJ/G/A/MVP; en oro si fue MVP. Se comparte con el menú del sistema (en la web, el del navegador o una descarga). De paso, la carta de Mi perfil recibe ya sus estadísticas y su foto. Test: el botón genera un PNG de 1080 × 1350; probado en un Android real hasta el menú de compartir.
+
+Orden: A1 → A2 → A3 → A4 → C1 → P1 → P2. Cada módulo es un commit. Aplicado en el Supabase alojado con permiso del usuario el 03/12.
 
 ## Criterios de aceptación → módulo
 
@@ -110,7 +135,7 @@ Ideas para después, sin orden: agenda sin conexión, recordatorios antes de los
 ## Decisiones
 
 - Responsable = propietario. Entrenador y capitán = editores. Jugador = lector.
-- La agenda escucha `UPDATE` en su fila de `temporadas` (un disparador sube `revision_agenda` en cada alta, cambio o baja) y vuelve a consultar las actividades. Así Realtime respeta la RLS de `temporadas` sin publicar la tabla de actividades.
+- La agenda escucha `UPDATE` en su fila de `temporadas` (un disparador sube `revision_agenda` en cada alta, cambio o baja) y vuelve a consultar las actividades. Así Realtime respeta la RLS de `temporadas` sin publicar la tabla de actividades. Desde la auditoría 360 (H-12), `ultima_actividad` dice qué actividad cambió y, si no falta ningún aviso, se relee solo esa.
 - Escrituras solo por funciones de base de datos: validan rol, autoría, archivo y datos en la misma transacción.
 - Commits pequeños en español, uno o varios por módulo verificado.
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.

@@ -1,0 +1,64 @@
+# Seguridad
+
+## Producción revisada en solo lectura
+
+Todo se consultó con `supabase db query --remote --read-only` y `supabase db advisors --remote`. Ninguna consulta modificó producción.
+
+| Comprobación | Resultado |
+|---|---|
+| Tablas sin RLS en `public` y `storage` | Ninguna |
+| Permisos de `anon` sobre tablas o funciones de `public` | Ninguno |
+| Tablas de `privado` accesibles para `anon` o `authenticated` | Ninguna |
+| Funciones `SECURITY DEFINER` sin `search_path` fijo | Ninguna |
+| `SECURITY DEFINER` en `public` | Las 5 de avisos push, para `authenticated` (comprueban `auth.uid()`, aceptado: H-01). `agenda_por_token`, `reservar_push` y `finalizar_push` solo para `service_role`. `rls_auto_enable` para nadie |
+| Buckets | `documentos-temporada` privado, 10 MB, PDF/JPEG/PNG. `fotos-perfil` privado, 96 KB, solo JPEG |
+| Políticas de Storage | Fotos: cada usuario solo escribe `<su uid>.jpg` y lee las de perfiles que puede ver. Documentos: subir y borrar pasan por `privado.permitir_cambio_archivo`, y descargar exige una ficha visible |
+| Security Advisor | 1 aviso de contraseñas filtradas (H-02) y 5 de `SECURITY DEFINER` (H-01) |
+
+### Separación entre equipos
+
+- Todas las políticas `SELECT` filtran por `privado.mi_rol(temporada_id)`. Es una función `SECURITY DEFINER` que lee `miembros` con `auth.uid()`.
+- `leer_perfiles` y `leer_foto_perfil` usan `EXISTS` sobre `miembros` y `perfiles`. Como esa subconsulta también pasa por RLS, solo se ven los perfiles de quien comparte temporada contigo.
+- **Comprobado con tráfico real.** En las pruebas de carga, el perfil `curioso_sin_permiso` intentó leer la agenda de otro equipo y crear actividades en él. Solo en la carga de 1.000 usuarios fueron 1.110 escrituras ajenas.
+  - **0 filas filtradas y 0 escrituras aceptadas**: la métrica `acceso_indebido` dio 0 en todas las ejecuciones.
+  - Las escrituras recibieron `403` («No perteneces a esta temporada»). Las 4 que no fueron `403` recibieron `504` porque el pool de conexiones estaba agotado y se rechazaron antes de ejecutarse.
+
+## Edge Functions
+
+| Función | Autenticación | Observaciones |
+|---|---|---|
+| `pagar-con-tarjeta` | JWT del usuario (`quienLlama`) | El importe se valida en la BD contra el mostrado al jugador. Solo acepta claves `sk_test_`/`rk_test_`. Usa `Idempotency-Key`. **H-08 corregido** (vuelta) |
+| `stripe-webhook` | Firma HMAC de Stripe | Comparación en tiempo constante, tolerancia de 5 min, solo `eur` con importe entero positivo. La confirmación es idempotente (`recibo_tarjeta.sql`) |
+| `avisos` | JWT | Los destinatarios los calcula la BD y solo se envía si quien llama es el autor o el responsable. Sin límite propio: **H-03** se corrige en la BD |
+| `push`, `recordatorios` | Secreto del cron en Vault (`x-squadra-cron`) | Sin el secreto devuelve 401 (comprobado en producción). Solo se envía a una lista cerrada de servicios push (evita SSRF) |
+| `calendario` | Token aleatorio de 64 caracteres hexadecimales | Formato validado; si no, 404. Se puede regenerar y se borra al salir del equipo |
+
+## Correo (Resend)
+
+- La clave solo existe en los secretos de las Edge Functions.
+- La `Idempotency-Key` es estable por aviso, destinatario y asunto.
+- El HTML escapa `&`, `<` y `>`. El contenido dinámico (nombres, conceptos) sale de la BD.
+- Que Resend acepte el envío no significa que llegue: el estado se guarda como `aceptado`, `rechazado` o `incierto` y la app nunca dice «entregado».
+- Sin dominio propio verificado, el remitente es `onboarding@resend.dev` y Resend solo entrega a la cuenta dueña de la clave. SPF, DKIM y DMARC no aplican hasta que se configure un dominio (ver PENDING).
+
+## Secretos
+
+- **En el código** (`git grep`): `sk_`, `whsec_`, `re_`, JWT de `service_role`, `AIza…` y claves PEM. Solo aparecen plantillas `REEMPLAZAR` en `.env.example` y una clave RSA que `fcm_test.ts` genera al vuelo.
+- **En todo el historial** (`git log -p --all -G`): lo mismo, sin ningún secreto real.
+- **Ficheros sensibles que alguna vez hayan estado en Git** (`.env`, `google-services.json`, `adminsdk`, `.jks`, `cuentas_prueba`): ninguno.
+- **Dependencias:** OSV-Scanner sobre `pubspec.lock` no encuentra ninguna vulnerabilidad conocida en los 127 paquetes.
+- **App:** solo lleva la clave publicable de Supabase.
+  - `google-services.json` está en `.gitignore`. Sus claves de Firebase son públicas por diseño, aunque conviene restringirlas en la consola de Google Cloud.
+
+## Web
+
+- **Antes** (`curl -I`): solo `nosniff` y `strict-origin-when-cross-origin`.
+- **Después de desplegar `web/_headers`:** además `X-Frame-Options: DENY`, `frame-ancestors 'none'` y HSTS de un año.
+
+## Riesgos residuales
+
+1. Resend gratuito tiene un tope de 100 correos al día. Con los límites de H-03, una sola cuenta aún podría agotarlo (3 temporadas × 40 invitaciones).
+2. Sin CSP completa en la web.
+3. H-02: se puede usar una contraseña filtrada.
+4. El JWT de Supabase dura lo configurado en el proyecto. Sacar a alguien de un equipo no cierra su sesión, pero RLS corta su acceso en la siguiente petición, porque `mi_rol` se consulta cada vez.
+5. No se ha hecho prueba de intrusión manual de la web ni de la APK. Esta revisión es de código, configuración y tráfico simulado.

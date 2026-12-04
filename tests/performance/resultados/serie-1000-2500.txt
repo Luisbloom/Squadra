@@ -1,0 +1,51 @@
+    ✓ 'count==0' count=0
+    ✓ 'rate>0.99' rate=99.77%
+    ✗ 'p(95)<800' p(95)=4.66s
+    ✗ 'p(99)<2000' p(99)=7.85s
+    ✗ 'p(95)<500' p(95)=4.61s
+    ✗ 'p(99)<1500' p(99)=7.64s
+    ✓ 'rate<0.01' rate=0.26%
+    checks_failed......: 0.22%  57 out of 25269
+    ✗ mis temporadas 200
+      ↳  99% — ✓ 10817 / ✗ 23
+    ✓ RLS: agenda ajena vacía
+    ✗ RLS: escritura ajena rechazada (403)
+      ↳  99% — ✓ 1106 / ✗ 4
+    ✗ agenda 200
+      ↳  99% — ✓ 8529 / ✗ 20
+    ✗ responder asistencia 2xx
+      ↳  99% — ✓ 2519 / ✗ 10
+    ✓ crear actividad 2xx
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=1.25s  med=646.76ms p(90)=3.35s  p(95)=4.66s  p(99)=7.85s  max=10.05s
+      { tipo:lectura }.............: avg=1.27s  med=685.4ms  p(90)=3.34s  p(95)=4.61s  p(99)=7.64s  max=10.22s
+    http_reqs......................: 36788  187.589539/s
+    vus_max........................: 1000   min=1000        max=1000
+supabase_rest_squadra-demo-local 0.13% 178MiB / 11.53GiB
+supabase_kong_squadra-demo-local 0.01% 194.8MiB / 11.53GiB
+supabase_db_squadra-demo-local 0.61% 197MiB / 11.53GiB
+=== pico 2500
+    ✓ 'count==0' count=0
+    ✗ 'rate>0.99' rate=82.90%
+    ✗ 'p(95)<800' p(95)=10.46s
+    ✗ 'p(99)<2000' p(99)=11.49s
+    ✗ 'p(95)<500' p(95)=10.57s
+    ✗ 'p(99)<1500' p(99)=11.66s
+    ✗ 'rate<0.01' rate=17.40%
+    checks_failed......: 17.09% 3379 out of 19769
+    ✗ mis temporadas 200
+      ↳  84% — ✓ 7941 / ✗ 1480
+    ✓ RLS: agenda ajena vacía
+    ✗ RLS: escritura ajena rechazada (403)
+      ↳  84% — ✓ 577 / ✗ 109
+    ✗ agenda 200
+      ↳  76% — ✓ 5166 / ✗ 1587
+    ✗ responder asistencia 2xx
+      ↳  86% — ✓ 1306 / ✗ 200
+    ✗ crear actividad 2xx
+      ↳  57% — ✓ 4 / ✗ 3
+    acceso_indebido................: 0      0/s
+      { tipo:escritura }...........: avg=3.74s  med=2.39s p(90)=10.07s p(95)=10.46s p(99)=11.49s max=13.25s
+      { tipo:lectura }.............: avg=4.38s  med=3.32s p(90)=10.25s p(95)=10.57s p(99)=11.66s max=13.48s
+    http_reqs......................: 28720  188.557015/s
+    vus_max........................: 2500   min=2500          max=2500

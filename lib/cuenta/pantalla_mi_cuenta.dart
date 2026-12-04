@@ -1,10 +1,14 @@
 import 'dart:typed_data';
 
+import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
 import 'package:squadra/cuenta/servicio_foto.dart';
+import 'package:squadra/cuenta/textos_legales.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/plantilla/carta_jugador.dart';
+import 'package:squadra/plantilla/compartir_carta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
@@ -21,7 +25,9 @@ class PantallaMiCuenta extends StatefulWidget {
     this.servicioTemporadas,
     this.servicioEquipo,
     this.servicioFoto,
+    this.servicioAvisos,
     this.elegirFoto = elegirFotoDePerfil,
+    this.abrirEnlace = launchUrl,
   });
   final SesionCuenta sesion;
   final ServicioCuenta servicio;
@@ -29,7 +35,9 @@ class PantallaMiCuenta extends StatefulWidget {
   final ServicioTemporadas? servicioTemporadas;
   final ServicioEquipo? servicioEquipo;
   final ServicioFoto? servicioFoto;
+  final ServicioAvisos? servicioAvisos;
   final Future<Uint8List?> Function(BuildContext) elegirFoto;
+  final Future<bool> Function(Uri) abrirEnlace;
 
   @override
   State<PantallaMiCuenta> createState() => _PantallaMiCuentaState();
@@ -48,6 +56,8 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   String? _revisionFoto, _mensajeFoto;
   Uint8List? _fotoActual, _fotoPendiente;
   ServicioFoto get _fotos => widget.servicioFoto ?? FotosSupabase();
+  late final ServicioAvisos _avisos =
+      widget.servicioAvisos ?? avisosDeLaPlataforma();
   int _peticion = 0;
   late final Future<_Perfil> _perfil = _leerPerfil();
 
@@ -58,18 +68,30 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     final temporadas = await (widget.servicioTemporadas ?? TemporadasSupabase())
         .listar(id);
     final activa = temporadas.where((t) => !t.archivada).firstOrNull;
-    if (activa == null) return (temporadas: temporadas, carta: null, en: null);
+    if (activa == null) {
+      return (temporadas: temporadas, carta: null, en: null, cifras: false);
+    }
     try {
-      final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
-        id,
-        activa.id,
-      )..ignore();
-      final mia = cartasDelEquipo(await miembros)
-          .where((c) => c.$1.usuarioId == id)
-          .firstOrNull;
-      return (temporadas: temporadas, carta: mia, en: activa);
+      final equipo = widget.servicioEquipo ?? EquipoSupabase();
+      final miembros = equipo.miembros(id, activa.id)..ignore();
+      // Sin estadísticas la carta sigue saliendo, en plata, pero no se
+      // comparte: el póster enseñaría ceros como si fueran reales.
+      var cifras = true;
+      final estadisticas = Future.sync(() => equipo.estadisticas(id, activa.id))
+          .then(
+            (v) => v,
+            onError: (_) {
+              cifras = false;
+              return const <String, EstadisticasCarta>{};
+            },
+          );
+      final mia = cartasDelEquipo(
+        await miembros,
+        estadisticas: await estadisticas,
+      ).where((c) => c.$1.usuarioId == id).firstOrNull;
+      return (temporadas: temporadas, carta: mia, en: activa, cifras: cifras);
     } catch (_) {
-      return (temporadas: temporadas, carta: null, en: activa);
+      return (temporadas: temporadas, carta: null, en: activa, cifras: false);
     }
   }
 
@@ -236,6 +258,13 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     });
     try {
       if (salir) {
+        // Quien use después este navegador no debe recibir tus avisos.
+        if (_avisos.disponible) {
+          await _avisos
+              .desactivar(widget.sesion.id)
+              .timeout(const Duration(seconds: 5))
+              .catchError((_) {});
+        }
         await widget.servicio.salir();
       } else {
         await widget.servicio.guardarNombre(
@@ -250,6 +279,37 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
           });
         }
       }
+    } catch (causa) {
+      if (!mounted) return;
+      final error = interpretarErrorCuenta(causa);
+      if (error is SesionCaducada) {
+        widget.alCaducar();
+      } else {
+        setState(() => _aviso = error.mensaje);
+      }
+    } finally {
+      if (mounted) setState(() => _guardando = false);
+    }
+  }
+
+  Future<void> _eliminarCuenta() async {
+    if (_guardando) return;
+    final confirmado = await showDialog<bool>(
+      context: context,
+      builder: (context) => const _DialogoEliminarCuenta(),
+    );
+    if (!mounted || confirmado != true) return;
+    setState(() {
+      _guardando = true;
+      _aviso = null;
+    });
+    final mensajero = ScaffoldMessenger.of(context);
+    try {
+      await widget.servicio.eliminarCuenta(widget.sesion.id);
+      // La sesión se cierra y la puerta vuelve al acceso; el aviso queda.
+      mensajero.showSnackBar(
+        const SnackBar(content: Text('Tu cuenta se ha eliminado.')),
+      );
     } catch (causa) {
       if (!mounted) return;
       final error = interpretarErrorCuenta(causa);
@@ -360,7 +420,28 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
               child: Semantics(liveRegion: true, child: Text(_aviso!)),
             ),
           const SizedBox(height: 24),
+          InterruptorAvisos(
+            cuenta: widget.sesion.id,
+            servicio: _avisos,
+            alCaducar: widget.alCaducar,
+          ),
+          const SizedBox(height: 16),
           _TusTemporadas(perfil: _perfil),
+          const SizedBox(height: 24),
+          const TituloHoja('Privacidad', tamano: 24),
+          const SizedBox(height: 4),
+          EnlacesLegales(abrir: widget.abrirEnlace, completos: true),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: _guardando ? null : _eliminarCuenta,
+              style: TextButton.styleFrom(
+                foregroundColor: Theme.of(context).colorScheme.error,
+              ),
+              icon: const Icon(Icons.delete_forever_outlined),
+              label: const Text('Eliminar mi cuenta'),
+            ),
+          ),
           const SizedBox(height: 16),
           const Divider(),
           Align(
@@ -399,6 +480,7 @@ typedef _Perfil = ({
   List<Temporada> temporadas,
   (MiembroEquipo, DatosCarta)? carta,
   Temporada? en,
+  bool cifras,
 });
 
 /// Tu carta en la temporada activa.
@@ -425,8 +507,27 @@ class _TuCarta extends StatelessWidget {
         nombre: nombre.isEmpty ? carta?.$2.nombre ?? 'Tu carta' : nombre,
         posicion: carta?.$2.posicion ?? 'JUG',
         dorsal: carta?.$2.dorsal,
+        usuarioId: carta?.$2.usuarioId,
+        fotoRevision: carta?.$2.fotoRevision,
+        estadisticas: carta?.$2.estadisticas,
       );
       final nota = datos?.en?.datos.nombre;
+      final en = datos?.en;
+      final compartir = carta == null || en == null || !datos!.cifras
+          ? null
+          : TextButton.icon(
+              onPressed: () => showDialog<void>(
+                context: context,
+                builder: (_) => DialogoCompartirCarta(
+                  datos: modelo,
+                  equipo: en.datos.equipo,
+                  temporada: en.datos.nombre,
+                  foto: foto,
+                ),
+              ),
+              icon: const Icon(Icons.ios_share),
+              label: const Text('Compartir mi carta'),
+            );
       const estilo = TextStyle(
         fontFamily: TemaSquadra.mano,
         fontSize: 17,
@@ -442,6 +543,7 @@ class _TuCarta extends StatelessWidget {
             const TituloHoja('Tu carta'),
             if (nota != null)
               Text(nota, textAlign: TextAlign.center, style: estilo),
+            ?compartir,
           ],
         );
       }
@@ -455,6 +557,7 @@ class _TuCarta extends StatelessWidget {
               children: [
                 const TituloHoja('Tu carta', tamano: 24),
                 if (nota != null) Text(nota, style: estilo),
+                ?compartir,
               ],
             ),
           ),
@@ -518,5 +621,79 @@ class _TusTemporadas extends StatelessWidget {
         ],
       );
     },
+  );
+}
+
+/// Confirmación fuerte: hay que escribir ELIMINAR.
+class _DialogoEliminarCuenta extends StatefulWidget {
+  const _DialogoEliminarCuenta();
+
+  @override
+  State<_DialogoEliminarCuenta> createState() => _DialogoEliminarCuentaState();
+}
+
+class _DialogoEliminarCuentaState extends State<_DialogoEliminarCuenta> {
+  final _texto = TextEditingController();
+
+  @override
+  void dispose() {
+    _texto.dispose();
+    super.dispose();
+  }
+
+  bool get _listo => _texto.text.trim() == 'ELIMINAR';
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('¿Eliminar tu cuenta?'),
+    content: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        spacing: 12,
+        children: [
+          const Text(
+            'Se borran tu correo, tu acceso, tu foto, tus avisos y tus '
+            'respuestas a actividades futuras, y las temporadas en las que '
+            'estás solo. En tus equipos aparecerás como «Usuario eliminado» '
+            'y se conservan los gastos y pagos, porque de ellos dependen los '
+            'saldos de tus compañeros. No se puede deshacer.',
+          ),
+          const Text(
+            'Si eres responsable de una temporada con más miembros, antes '
+            'cede el cargo desde el panel del equipo. ¿Dudas? Escribe a '
+            '$correoPrivacidad.',
+            style: TextStyle(color: TemaSquadra.tenue),
+          ),
+          TextField(
+            controller: _texto,
+            autofocus: true,
+            autocorrect: false,
+            textCapitalization: TextCapitalization.characters,
+            decoration: const InputDecoration(
+              labelText: 'Escribe ELIMINAR para confirmar',
+            ),
+            onChanged: (_) => setState(() {}),
+            onSubmitted: (_) {
+              if (_listo) Navigator.pop(context, true);
+            },
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _listo ? () => Navigator.pop(context, true) : null,
+        style: FilledButton.styleFrom(
+          backgroundColor: Theme.of(context).colorScheme.error,
+          foregroundColor: Theme.of(context).colorScheme.onError,
+        ),
+        child: const Text('Eliminar cuenta'),
+      ),
+    ],
   );
 }

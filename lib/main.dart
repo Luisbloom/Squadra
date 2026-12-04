@@ -3,11 +3,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:squadra/configuracion/pantalla_arranque.dart';
 import 'package:squadra/configuracion/servicio_arranque.dart';
+import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/cuenta/puerta_cuenta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 void main() {
+  WidgetsFlutterBinding.ensureInitialized();
   UbicacionWeb.iniciar();
+  mostrarAvisosConLaAppAbierta();
   runApp(const Squadra());
 }
 
@@ -25,6 +28,7 @@ class Squadra extends StatelessWidget {
   Widget build(BuildContext context) => MaterialApp(
     title: 'Squadra',
     debugShowCheckedModeBanner: false,
+    scaffoldMessengerKey: mensajesDeLaApp,
     locale: const Locale('es', 'ES'),
     supportedLocales: const [Locale('es', 'ES')],
     localizationsDelegates: GlobalMaterialLocalizations.delegates,

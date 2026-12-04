@@ -53,6 +53,7 @@ List<(MiembroEquipo, DatosCarta)> cartasDelPartido(
           posicion: miembro.posicion,
           dorsal: miembro.dorsal,
           puesto: partido.titulares[miembro.usuarioId],
+          eliminado: miembro.eliminado,
         ),
         carta,
       ),

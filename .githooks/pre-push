@@ -1,0 +1,10 @@
+#!/bin/sh
+# A main solo se llega con un PR desde preproduccion. Activar una vez por clon:
+#   git config core.hooksPath .githooks
+while read -r _ _ remoto _; do
+  if [ "$remoto" = "refs/heads/main" ]; then
+    echo "No se sube directo a main: abre un PR de preproduccion a main." >&2
+    exit 1
+  fi
+done
+exit 0

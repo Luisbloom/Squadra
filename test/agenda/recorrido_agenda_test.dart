@@ -7,6 +7,7 @@ import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/panel_agenda.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
+import 'package:squadra/partido/acta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:squadra/temporadas/modelo_temporada.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -94,7 +95,137 @@ Future<void> _escribir(WidgetTester tester, String campo, String texto) async {
   await tester.pump();
 }
 
+Actividad _partidoJugado({Acta? acta, List<String> mvp = const []}) =>
+    Actividad(
+      id: 'Copa',
+      autorId: 'ana',
+      titulo: 'Copa',
+      fecha: DateTime(2026, 11, 8),
+      inicio: '17:00',
+      categoria: CategoriaActividad.partido,
+      respuestas: const {'ana': true, 'marcos': true},
+      convocados: const {'ana', 'marcos'},
+      acta: acta,
+      mvp: mvp,
+    );
+
 void main() {
+  testWidgets(
+    'la agenda se suscribe al calendario y el enlace se puede cambiar',
+    (tester) async {
+      final agenda = AgendaDePrueba()
+        ..errorEnlace = const ErrorCuenta('No se pudo preparar el enlace.');
+      final abiertos = <Uri>[];
+      await _montar(
+        tester,
+        agenda,
+        cargo: 'jugador',
+        abrirMapa: (uri) async {
+          abiertos.add(uri);
+          return true;
+        },
+      );
+      await _pulsar(tester, find.text('Añadir a mi calendario'));
+      expect(find.text('No se pudo preparar el enlace.'), findsOneWidget);
+      agenda.errorEnlace = null;
+      await _pulsar(tester, find.text('Reintentar'));
+      expect(
+        find.text('https://demo.supabase.co/functions/v1/calendario?t=token0'),
+        findsOneWidget,
+      );
+      await _pulsar(tester, find.text('Abrir en mi calendario'));
+      await _pulsar(tester, find.text('Google Calendar'));
+      expect(
+        abiertos.first.toString(),
+        'webcal://demo.supabase.co/functions/v1/calendario?t=token0',
+      );
+      expect(abiertos.last.host, 'calendar.google.com');
+      expect(abiertos.last.queryParameters['cid'], abiertos.first.toString());
+      await _pulsar(tester, find.text('Cambiar enlace'));
+      await _pulsar(
+        tester,
+        find.widgetWithText(FilledButton, 'Cambiar enlace'),
+      );
+      expect(agenda.renovaciones, 1);
+      expect(
+        find.text('Enlace cambiado. El anterior ya no funciona.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('https://demo.supabase.co/functions/v1/calendario?t=token1'),
+        findsOneWidget,
+      );
+    },
+  );
+
+  testWidgets('la capitana rellena el acta, ve el error y reintenta', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([_partidoJugado()])
+      ..errorActa = const ErrorCuenta('El acta ya está cerrada.');
+    await _montar(tester, agenda);
+    await _pulsar(tester, find.text('Rellenar acta'));
+    await _pulsar(tester, find.byTooltip('Sumar goles a favor'));
+    await _pulsar(tester, find.byTooltip('Sumar goles de Marcos'));
+    await _pulsar(tester, find.byTooltip('Sumar goles de Marcos'));
+    expect(
+      find.text('Hay más goles o asistencias que goles a favor.'),
+      findsOneWidget,
+    );
+    await _pulsar(tester, find.byTooltip('Restar goles de Marcos'));
+    await _pulsar(tester, find.byTooltip('Sumar asistencias de Ana'));
+    await _pulsar(tester, find.text('Guardar acta'));
+    expect(find.text('El acta ya está cerrada.'), findsOneWidget);
+    agenda.errorActa = null;
+    await _pulsar(tester, find.text('Reintentar'));
+    expect(find.text('Guardar acta'), findsNothing);
+    final (partido, favor, contra, lineas) = agenda.actas.last;
+    expect((partido, favor, contra), ('Copa', 1, 0));
+    expect(lineas['marcos'], (goles: 1, asistencias: 0));
+    expect(lineas['ana'], (goles: 0, asistencias: 1));
+  });
+
+  testWidgets('el jugador convocado vota al MVP sin poder votarse', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([
+      _partidoJugado(
+        acta: Acta(
+          golesFavor: 2,
+          golesContra: 1,
+          votoHasta: DateTime.now().add(const Duration(hours: 5)),
+          estadisticas: const {'marcos': (goles: 2, asistencias: 0)},
+        ),
+      ),
+    ]);
+    await _montar(tester, agenda, cargo: 'jugador');
+    expect(find.text('RESULTADO  2 – 1'), findsOneWidget);
+    expect(find.text('Goles: Marcos (2)'), findsOneWidget);
+    expect(find.text('Corregir acta'), findsNothing);
+    await _pulsar(tester, find.text('Votar MVP'));
+    expect(find.widgetWithText(SimpleDialogOption, 'Ana'), findsNothing);
+    await _pulsar(tester, find.widgetWithText(SimpleDialogOption, 'Marcos'));
+    expect(agenda.votos.single, ('Copa', 'marcos'));
+  });
+
+  testWidgets('al cerrar la votación se ve el MVP y ya no se vota', (
+    tester,
+  ) async {
+    final agenda = AgendaDePrueba([
+      _partidoJugado(
+        acta: Acta(
+          golesFavor: 2,
+          golesContra: 1,
+          votoHasta: DateTime.now().subtract(const Duration(minutes: 1)),
+        ),
+        mvp: const ['marcos'],
+      ),
+    ]);
+    await _montar(tester, agenda, cargo: 'jugador');
+    expect(find.text('MVP · Marcos'), findsOneWidget);
+    expect(find.text('Votar MVP'), findsNothing);
+  });
+
   testWidgets('el jugador responde y la capitana convoca por partido', (
     tester,
   ) async {
@@ -114,9 +245,47 @@ void main() {
     expect(find.text('Marcos'), findsNothing);
     await _montar(tester, agenda);
     await _pulsar(tester, find.text('Convocatoria (0/14)'));
-    await _pulsar(tester, find.text('Marcos'));
+    await _pulsar(tester, find.byTooltip('Opciones de Marcos'));
+    await _pulsar(tester, find.text('Convocar'));
     expect(agenda.participaciones.last, ('Copa', true, 'marcos'));
   });
+  testWidgets(
+    'con la convocatoria llena el cuerpo técnico reordena la espera y convoca por otro',
+    (tester) async {
+      final llena = {for (var i = 0; i < 14; i++) 'j$i'};
+      final agenda = AgendaDePrueba([
+        Actividad(
+          id: 'Copa',
+          autorId: 'ana',
+          titulo: 'Copa',
+          fecha: DateTime(2026, 11, 8),
+          inicio: '17:00',
+          categoria: CategoriaActividad.partido,
+          respuestas: {
+            for (final id in llena) id: true,
+            'ana': true,
+            'marcos': true,
+          },
+          convocados: llena,
+          espera: const ['ana', 'marcos'],
+        ),
+      ]);
+      await _montar(tester, agenda);
+      expect(find.text('Lista de espera · puesto 1'), findsOneWidget);
+      await _pulsar(tester, find.text('Convocatoria (14/14) · 2 en espera'));
+      await _pulsar(tester, find.byTooltip('Opciones de Marcos'));
+      expect(find.text('Bajar en la lista'), findsNothing);
+      await _pulsar(tester, find.text('Subir en la lista'));
+      expect(agenda.movimientos.single, ('marcos', true));
+      await _pulsar(tester, find.text('Convocatoria (14/14) · 2 en espera'));
+      await _pulsar(tester, find.byTooltip('Opciones de Marcos'));
+      await _pulsar(tester, find.text('Convocar'));
+      expect(find.text('¿Quién deja su plaza a Marcos?'), findsOneWidget);
+      await _pulsar(tester, find.text('Antiguo miembro').first);
+      expect(agenda.participaciones.single, ('Copa', true, 'marcos'));
+      expect(agenda.sustituciones.single, 'j0');
+    },
+  );
   testWidgets(
     'el jugador ve altas, cambios y bajas de otro día sin refrescar y mantiene el filtro',
     (tester) async {
@@ -165,9 +334,13 @@ void main() {
         pabellon: 'El Prado',
         direccion: 'Calle León & Sol, 2',
       );
-      agenda.eventos.add(EventoAgenda.revision);
+      // Un cambio en una sola actividad relee solo esa.
+      final lecturas = agenda.lecturas;
+      agenda.eventos.add(EventoAgenda.actividad(sesion.id));
       await tester.pumpAndSettle();
       expect(find.text('Entrenamiento · El Prado'), findsOneWidget);
+      expect(agenda.lecturas, lecturas + 1);
+      expect(agenda.lecturasSueltas.last, {sesion.id});
       await _pulsar(tester, find.text('Cómo llegar'));
       expect(rutas.last.scheme, 'https');
       expect(rutas.last.host, 'www.google.com');
@@ -177,9 +350,13 @@ void main() {
         'destination': 'El Prado, Calle León & Sol, 2',
       });
       agenda.filas.remove(sesion.id);
-      agenda.eventos.add(EventoAgenda.revision);
+      agenda.eventos.add(EventoAgenda.actividad(sesion.id));
       await tester.pumpAndSettle();
       expect(find.text('Presión alta'), findsNothing);
+      expect(agenda.lecturasSueltas, [
+        {sesion.id},
+        {sesion.id},
+      ]);
       expect(
         find.textContaining('No hay actividades de entrenamiento'),
         findsOneWidget,

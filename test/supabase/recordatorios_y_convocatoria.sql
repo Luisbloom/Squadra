@@ -14,7 +14,7 @@ declare
 begin
     insert into public.temporadas(id,nombre,nombre_equipo,sede,fecha_inicio,fecha_fin)
         values(temporada,'Verificación','Equipo','Pista',current_date,current_date);
-    for i in 1..15 loop
+    for i in 1..17 loop
         jugador := gen_random_uuid();
         insert into auth.users(id,email,raw_user_meta_data)
             values(jugador,jugador::text || '@example.test','{"nombre_visible":"Prueba"}');
@@ -31,25 +31,73 @@ begin
     exception when raise_exception then
         if sqlerrm <> 'Solo puedes convocar a quien haya marcado Voy.' then raise; end if;
     end;
+    -- Se apuntan 15: entran 14 y el 15.º espera su turno.
     for i in 1..15 loop
         perform set_config('request.jwt.claim.sub',usuarios[i]::text,true);
         perform public.cambiar_participacion(temporada,partido,true);
     end loop;
     perform set_config('request.jwt.claim.sub',usuarios[1]::text,true);
-    for i in 1..14 loop
-        perform public.cambiar_participacion(temporada,partido,true,usuarios[i]);
-    end loop;
+    if (select count(*) from public.asistencias where actividad_id=partido and convocado) <> 14
+       or (select public.lista_espera(a) from public.actividades a where id=partido) <> array[usuarios[15]] then
+        raise exception 'El 15.º debe quedar en lista de espera';
+    end if;
     begin
         perform public.cambiar_participacion(temporada,partido,true,usuarios[15]);
         raise exception 'Se admitió un jugador número 15';
     exception when raise_exception then
         if sqlerrm <> 'Ya hay 14 convocados.' then raise; end if;
     end;
-    perform public.cambiar_participacion(temporada,partido,false,usuarios[2]);
-    perform public.cambiar_participacion(temporada,partido,true,usuarios[15]);
-    if (select count(*) from public.asistencias where actividad_id=partido and convocado) <> 14 then
-        raise exception 'Recuento de convocatoria incorrecto';
+    -- Una baja hace entrar al primero de la lista y el cupo se mantiene.
+    perform set_config('request.jwt.claim.sub',usuarios[10]::text,true);
+    perform public.cambiar_participacion(temporada,partido,false);
+    if not (select convocado from public.asistencias where actividad_id=partido and usuario_id=usuarios[15])
+       or (select count(*) from public.asistencias where actividad_id=partido and convocado) <> 14 then
+        raise exception 'La baja debe promocionar al primero de la lista';
     end if;
+    -- El 10 vuelve a apuntarse y después lo hacen el 16 y el 17.
+    foreach jugador in array array[usuarios[10],usuarios[16],usuarios[17]] loop
+        perform set_config('request.jwt.claim.sub',jugador::text,true);
+        perform public.cambiar_participacion(temporada,partido,true);
+    end loop;
+    -- El cuerpo técnico pone al 17 delante; la siguiente baja le da la plaza a él.
+    perform set_config('request.jwt.claim.sub',usuarios[1]::text,true);
+    perform public.mover_en_espera(temporada,partido,usuarios[17],true);
+    perform public.mover_en_espera(temporada,partido,usuarios[17],true);
+    perform public.mover_en_espera(temporada,partido,usuarios[17],true);
+    if (select public.lista_espera(a) from public.actividades a where id=partido)
+           <> array[usuarios[17],usuarios[10],usuarios[16]] then
+        raise exception 'Orden de la lista de espera incorrecto';
+    end if;
+    perform set_config('request.jwt.claim.sub',usuarios[11]::text,true);
+    perform public.cambiar_participacion(temporada,partido,false);
+    if not (select convocado from public.asistencias where actividad_id=partido and usuario_id=usuarios[17]) then
+        raise exception 'Debe entrar el primero según el orden del cuerpo técnico';
+    end if;
+    -- Convocatoria directa: el 16 entra por el 12, que sale sin volver a la lista.
+    perform set_config('request.jwt.claim.sub',usuarios[1]::text,true);
+    perform public.cambiar_participacion(temporada,partido,true,usuarios[16],usuarios[12]);
+    if not (select convocado from public.asistencias where actividad_id=partido and usuario_id=usuarios[16])
+       or exists(select 1 from public.asistencias where actividad_id=partido and usuario_id=usuarios[12]
+                 and (convocado or espera is not null))
+       or (select public.lista_espera(a) from public.actividades a where id=partido) <> array[usuarios[10]] then
+        raise exception 'El cambio directo no se aplicó bien';
+    end if;
+    -- Quitar a uno sin sustituto da su plaza al primero de la lista.
+    perform public.cambiar_participacion(temporada,partido,false,usuarios[13]);
+    if not (select convocado from public.asistencias where actividad_id=partido and usuario_id=usuarios[10])
+       or (select count(*) from public.asistencias where actividad_id=partido and convocado) <> 14 then
+        raise exception 'Quitar a un convocado debe promocionar al siguiente';
+    end if;
+    perform set_config('request.jwt.claim.sub',usuarios[13]::text,true);
+    perform public.cambiar_participacion(temporada,partido,true);
+    if exists(select 1 from public.asistencias where actividad_id=partido and usuario_id=usuarios[13] and espera is not null) then
+        raise exception 'Repetir Voy no debe devolver a la lista a quien se quitó';
+    end if;
+    begin
+        perform public.mover_en_espera(temporada,partido,usuarios[13],true);
+        raise exception 'Un lector pudo reordenar la lista';
+    exception when insufficient_privilege then null;
+    end;
 
     set local role authenticated;
     perform set_config('request.jwt.claim.sub',usuarios[2]::text,true);
@@ -59,7 +107,7 @@ begin
         raise exception 'Privacidad de la encuesta o visibilidad de la lista incorrecta';
     end if;
     perform set_config('request.jwt.claim.sub',usuarios[1]::text,true);
-    if (select count(*) from public.asistencias where actividad_id=partido) <> 15 then
+    if (select count(*) from public.asistencias where actividad_id=partido) <> 17 then
         raise exception 'El responsable no ve todas las respuestas';
     end if;
     reset role;

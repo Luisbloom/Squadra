@@ -19,7 +19,21 @@ typedef MiembroEquipo = ({
 
   /// Puesto en el que juega ahora en la pista; `null` si está en el banquillo.
   String? puesto,
+
+  /// Eliminó su cuenta: sigue por la tesorería, pero no se le convoca ni se le
+  /// piden cuotas ni gastos nuevos.
+  bool eliminado,
 });
+
+/// Lo que el jugador lleva de temporada en partidos con acta.
+typedef EstadisticasCarta = ({
+  int partidos,
+  int goles,
+  int asistencias,
+  int mvps,
+  bool mvpUltimo,
+});
+
 typedef InvitacionEquipo = ({
   String id,
   String correo,
@@ -31,6 +45,12 @@ typedef InvitacionEquipo = ({
 abstract interface class ServicioEquipo {
   Future<List<MiembroEquipo>> miembros(String cuenta, String temporada);
   Future<List<InvitacionEquipo>> invitaciones(String cuenta, String temporada);
+
+  /// Partidos, goles, asistencias y MVP de cada miembro, para su carta.
+  Future<Map<String, EstadisticasCarta>> estadisticas(
+    String cuenta,
+    String temporada,
+  );
   Future<String> crear(
     String cuenta,
     String temporada,
@@ -45,6 +65,13 @@ abstract interface class ServicioEquipo {
     String temporada,
     String usuario,
     String cargo,
+  );
+
+  /// El responsable pasa el cargo a [usuario] y se queda con el suyo.
+  Future<void> cederResponsable(
+    String cuenta,
+    String temporada,
+    String usuario,
   );
   Future<void> cambiarFicha(
     String cuenta,
@@ -115,7 +142,7 @@ class EquipoSupabase implements ServicioEquipo {
           .from('miembros')
           .select(
             'usuario_id,cargo,posicion,dorsal,puesto,'
-            'perfiles!inner(nombre_visible,foto_revision)',
+            'perfiles!inner(nombre_visible,foto_revision,eliminado_el)',
           )
           .eq('temporada_id', temporada)
           .order('incorporado_el', ascending: true)
@@ -131,8 +158,33 @@ class EquipoSupabase implements ServicioEquipo {
           posicion: fila['posicion'] as String?,
           dorsal: fila['dorsal'] as int?,
           puesto: fila['puesto'] as String?,
+          eliminado: fila['perfiles']['eliminado_el'] != null,
         ),
     ];
+  }
+
+  @override
+  Future<Map<String, EstadisticasCarta>> estadisticas(
+    String cuenta,
+    String temporada,
+  ) async {
+    final filas = await _listar(
+      cuenta,
+      _cliente.rpc<PostgrestList>(
+        'estadisticas_carta',
+        params: {'p_temporada': temporada},
+      ),
+    );
+    return {
+      for (final fila in filas)
+        fila['usuario_id'] as String: (
+          partidos: fila['partidos'] as int,
+          goles: fila['goles'] as int,
+          asistencias: fila['asistencias'] as int,
+          mvps: fila['mvps'] as int,
+          mvpUltimo: fila['mvp_ultimo'] as bool,
+        ),
+    };
   }
 
   @override
@@ -213,6 +265,16 @@ class EquipoSupabase implements ServicioEquipo {
   });
 
   @override
+  Future<void> cederResponsable(
+    String cuenta,
+    String temporada,
+    String usuario,
+  ) => _rpc<void>(cuenta, 'ceder_responsable', {
+    'p_temporada': temporada,
+    'p_usuario': usuario,
+  });
+
+  @override
   Future<void> cambiarFicha(
     String cuenta,
     String temporada,
@@ -274,6 +336,7 @@ ErrorCuenta interpretarErrorEquipo(Object causa) {
         'La invitación ha caducado.',
         'La invitación ya no está pendiente.',
         'Ya existe una invitación pendiente para ese correo.',
+        'Has enviado demasiadas invitaciones hoy. Inténtalo mañana.',
         'Esta cuenta ya pertenece al equipo.',
         'Selecciona entrenador, capitán o jugador.',
         'Selecciona otro miembro de la temporada.',

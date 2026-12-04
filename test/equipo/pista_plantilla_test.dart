@@ -13,6 +13,7 @@ void main() {
       posicion: posicion,
       dorsal: null,
       puesto: posicion,
+      eliminado: false,
       fotoRevision: null,
     );
     const carta = DatosCarta(nombre: 'x', posicion: 'JUG');
@@ -49,6 +50,7 @@ void main() {
           posicion: posicion,
           dorsal: null,
           puesto: posicion,
+          eliminado: false,
           fotoRevision: null,
         );
         const carta = DatosCarta(nombre: 'x', posicion: 'JUG');
@@ -111,6 +113,7 @@ void main() {
       posicion: 'portero',
       dorsal: null,
       puesto: 'portero',
+      eliminado: false,
       fotoRevision: null,
     );
     DatosCarta carta() => DatosCarta(nombre: 'x', posicion: 'POR');

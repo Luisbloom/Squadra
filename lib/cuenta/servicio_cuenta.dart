@@ -30,6 +30,9 @@ abstract interface class ServicioCuenta {
   Future<String> leerNombre(String id);
   Future<void> guardarNombre(String id, String nombre);
   Future<void> salir();
+
+  /// Borra la cuenta (RGPD) y cierra la sesión en este dispositivo.
+  Future<void> eliminarCuenta(String id);
 }
 
 class CuentaSupabase implements ServicioCuenta {
@@ -160,6 +163,27 @@ class CuentaSupabase implements ServicioCuenta {
 
   @override
   Future<void> salir() => _cliente.auth.signOut(scope: SignOutScope.local);
+
+  @override
+  Future<void> eliminarCuenta(String id) async {
+    _comprobarCuenta(id);
+    try {
+      await _cliente.functions.invoke('eliminar-cuenta');
+    } on FunctionException catch (error) {
+      final detalle = error.details;
+      if (error.status == 401) throw const SesionCaducada();
+      throw ErrorCuenta(
+        detalle is Map && detalle['error'] is String
+            ? detalle['error'] as String
+            : 'No se pudo eliminar la cuenta. Vuelve a intentarlo.',
+      );
+    }
+    try {
+      await salir();
+    } catch (_) {
+      // El servidor ya cerró las sesiones; el SDK borra la local igualmente.
+    }
+  }
 }
 
 ErrorCuenta interpretarErrorCuenta(Object error) {

@@ -15,6 +15,7 @@ class DatosCarta {
     this.usuarioId,
     this.fotoRevision,
     this.escudo,
+    this.estadisticas,
   });
 
   final String nombre;
@@ -24,6 +25,7 @@ class DatosCarta {
   final int? dorsal;
   final Uint8List? escudo;
   final String? usuarioId, fotoRevision;
+  final EstadisticasCarta? estadisticas;
 }
 
 /// El nombre entero de una abreviatura de [abreviaturaPosicion].
@@ -52,17 +54,28 @@ class CartaJugador extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Todas iguales, en plata, hasta que haya estadísticas de juego.
-    const claro = Color(0xFFFFFFFF), medio = Color(0xFFCFD5DD);
-    const oscuro = Color(0xFF8F98A5), tinta = Color(0xFF22262C);
+    // En plata; quien ha sido MVP alguna vez pasa a oro.
+    final stats = datos.estadisticas;
+    final oro = (stats?.mvps ?? 0) > 0;
+    final claro = oro ? const Color(0xFFFFF4CF) : const Color(0xFFFFFFFF);
+    final medio = oro ? const Color(0xFFE8C25A) : const Color(0xFFCFD5DD);
+    final oscuro = oro ? const Color(0xFFA9822A) : const Color(0xFF8F98A5);
+    const tinta = Color(0xFF22262C);
+    final jugados = stats != null && stats.partidos > 0;
     final imagen = foto ?? fotoDeCarta(datos.usuarioId, datos.fotoRevision);
     final silueta = CustomPaint(
       painter: _Silueta(camiseta: Color.lerp(oscuro, tinta, .45)!),
     );
     return Semantics(
-      label:
-          '${datos.nombre}, ${nombrePosicion(datos.posicion)}'
-          '${datos.dorsal == null ? '' : ', dorsal ${datos.dorsal}'}',
+      label: [
+        '${datos.nombre}, ${nombrePosicion(datos.posicion)}'
+            '${datos.dorsal == null ? '' : ', dorsal ${datos.dorsal}'}',
+        if (jugados)
+          '${stats.partidos} ${stats.partidos == 1 ? 'partido' : 'partidos'}, '
+              '${stats.goles} goles, ${stats.asistencias} asistencias',
+        if (oro) 'MVP ${stats!.mvps == 1 ? 'una vez' : '${stats.mvps} veces'}',
+        if (stats?.mvpUltimo ?? false) 'MVP del último partido',
+      ].join(', '),
       excludeSemantics: true,
       child: SizedBox(
         width: ancho,
@@ -70,132 +83,148 @@ class CartaJugador extends StatelessWidget {
         child: FittedBox(
           child: SizedBox.fromSize(
             size: _base,
-            child: DecoratedBox(
-              decoration: const BoxDecoration(
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x73000000),
-                    blurRadius: 18,
-                    offset: Offset(0, 10),
+            // La sombra sigue el escudo; una caja asomaba por las esquinas.
+            child: PhysicalShape(
+              clipper: const _Escudo(),
+              color: medio,
+              elevation: 12,
+              clipBehavior: Clip.antiAlias,
+              shadowColor: const Color(0xFF000000),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [claro, medio, oscuro, medio],
+                    stops: const [0, .3, .7, 1],
                   ),
-                ],
-              ),
-              child: ClipPath(
-                clipper: const _Escudo(),
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [claro, medio, oscuro, medio],
-                      stops: const [0, .3, .7, 1],
-                    ),
+                ),
+                child: DefaultTextStyle(
+                  style: TextStyle(
+                    color: tinta,
+                    fontFamily: TemaSquadra.marcador,
+                    fontWeight: FontWeight.w600,
+                    height: 1,
                   ),
-                  child: DefaultTextStyle(
-                    style: TextStyle(
-                      color: tinta,
-                      fontFamily: TemaSquadra.marcador,
-                      fontWeight: FontWeight.w600,
-                      height: 1,
-                    ),
-                    child: Stack(
-                      children: [
-                        Positioned(
-                          left: 7,
-                          top: 19,
-                          width: 35,
-                          child: Column(
-                            children: [
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        left: 7,
+                        top: 19,
+                        width: 35,
+                        child: Column(
+                          children: [
+                            FittedBox(
+                              child: Text(
+                                datos.posicion,
+                                style: const TextStyle(fontSize: 28),
+                              ),
+                            ),
+                            if (datos.dorsal case final numero?)
                               FittedBox(
                                 child: Text(
-                                  datos.posicion,
-                                  style: const TextStyle(fontSize: 28),
+                                  '$numero',
+                                  style: const TextStyle(fontSize: 34),
                                 ),
                               ),
-                              if (datos.dorsal case final numero?)
-                                FittedBox(
-                                  child: Text(
-                                    '$numero',
-                                    style: const TextStyle(fontSize: 34),
-                                  ),
+                            const SizedBox(height: 5),
+                            if (datos.escudo case final imagen?)
+                              Image.memory(
+                                imagen,
+                                width: 20,
+                                height: 20,
+                                fit: BoxFit.contain,
+                              )
+                            else
+                              Container(
+                                width: 20,
+                                height: 20,
+                                alignment: Alignment.center,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: tinta, width: 1.5),
                                 ),
-                              const SizedBox(height: 5),
-                              if (datos.escudo case final imagen?)
-                                Image.memory(
-                                  imagen,
-                                  width: 20,
-                                  height: 20,
-                                  fit: BoxFit.contain,
-                                )
-                              else
-                                Container(
-                                  width: 20,
-                                  height: 20,
-                                  alignment: Alignment.center,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: tinta,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                  child: const Text(
-                                    'SQ',
-                                    style: TextStyle(fontSize: 10),
-                                  ),
-                                ),
-                            ],
-                          ),
-                        ),
-                        Positioned(
-                          right: 7,
-                          top: 17,
-                          width: 98,
-                          height: 98,
-                          child: imagen == null
-                              ? silueta
-                              : ClipRRect(
-                                  borderRadius: BorderRadius.circular(8),
-                                  child: Image(
-                                    image: imagen,
-                                    fit: BoxFit.cover,
-                                    frameBuilder: (_, child, frame, _) =>
-                                        frame == null ? silueta : child,
-                                    errorBuilder: (_, _, _) => silueta,
-                                  ),
-                                ),
-                        ),
-                        Positioned(
-                          left: 14,
-                          right: 14,
-                          top: 124,
-                          height: 27,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              border: Border.symmetric(
-                                horizontal: BorderSide(
-                                  color: tinta.withValues(alpha: .25),
+                                child: const Text(
+                                  'SQ',
+                                  style: TextStyle(fontSize: 10),
                                 ),
                               ),
-                            ),
-                            child: Center(
-                              child: Text(
-                                datos.nombre.toUpperCase(),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(fontSize: 22),
+                          ],
+                        ),
+                      ),
+                      Positioned(
+                        right: 7,
+                        top: 17,
+                        width: 98,
+                        height: 98,
+                        child: imagen == null
+                            ? silueta
+                            : ClipRRect(
+                                borderRadius: BorderRadius.circular(8),
+                                child: Image(
+                                  image: imagen,
+                                  fit: BoxFit.cover,
+                                  frameBuilder: (_, child, frame, _) =>
+                                      frame == null ? silueta : child,
+                                  errorBuilder: (_, _, _) => silueta,
+                                ),
+                              ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        top: 124,
+                        height: 27,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            border: Border.symmetric(
+                              horizontal: BorderSide(
+                                color: tinta.withValues(alpha: .25),
                               ),
                             ),
                           ),
+                          child: Center(
+                            child: Text(
+                              datos.nombre.toUpperCase(),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(fontSize: 22),
+                            ),
+                          ),
                         ),
+                      ),
+                      Positioned(
+                        left: 14,
+                        right: 14,
+                        top: 159,
+                        child: _Puesto(datos, tinta),
+                      ),
+                      if (jugados)
                         Positioned(
-                          left: 14,
-                          right: 14,
-                          top: 159,
-                          child: _Puesto(datos, tinta),
+                          left: 18,
+                          right: 18,
+                          top: 175,
+                          height: 18,
+                          child: FittedBox(
+                            child: Row(
+                              spacing: 10,
+                              children: [
+                                _Cifra('PJ', stats.partidos),
+                                _Cifra('G', stats.goles),
+                                _Cifra('A', stats.asistencias),
+                              ],
+                            ),
+                          ),
                         ),
-                      ],
-                    ),
+                      if (stats?.mvpUltimo ?? false)
+                        const Positioned(
+                          right: 4,
+                          top: 10,
+                          width: 46,
+                          height: 20,
+                          child: FittedBox(child: _DistintivoMvp()),
+                        ),
+                    ],
                   ),
                 ),
               ),
@@ -205,6 +234,63 @@ class CartaJugador extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Una estadística de la carta: la cifra grande y su sigla al lado.
+class _Cifra extends StatelessWidget {
+  const _Cifra(this.sigla, this.valor);
+  final String sigla;
+  final int valor;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.baseline,
+    textBaseline: TextBaseline.alphabetic,
+    children: [
+      Text(
+        '$valor',
+        style: const TextStyle(fontSize: 17, fontFeatures: TemaSquadra.cifras),
+      ),
+      const SizedBox(width: 2),
+      Text(
+        sigla,
+        style: const TextStyle(
+          fontFamily: 'Barlow',
+          fontWeight: FontWeight.w800,
+          fontSize: 8,
+        ),
+      ),
+    ],
+  );
+}
+
+/// Insignia dorada del MVP del último partido.
+class _DistintivoMvp extends StatelessWidget {
+  const _DistintivoMvp();
+
+  @override
+  Widget build(BuildContext context) => DecoratedBox(
+    decoration: BoxDecoration(
+      color: const Color(0xFF1A1405),
+      borderRadius: BorderRadius.circular(10),
+      border: Border.all(color: TemaSquadra.acento, width: 1.5),
+    ),
+    child: const Padding(
+      padding: EdgeInsets.fromLTRB(4, 2, 6, 2),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(Icons.star, size: 11, color: TemaSquadra.acento),
+          SizedBox(width: 2),
+          Text(
+            'MVP',
+            style: TextStyle(fontSize: 12, color: TemaSquadra.acento),
+          ),
+        ],
+      ),
+    ),
+  );
 }
 
 /// Debajo del nombre, el puesto con todas sus letras.
@@ -301,6 +387,7 @@ String abreviaturaPosicion(String? posicion, String cargo) =>
 List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
   List<MiembroEquipo> miembros, {
   Uint8List? escudo,
+  Map<String, EstadisticasCarta> estadisticas = const {},
 }) => [
   for (final m in miembros)
     (
@@ -312,6 +399,7 @@ List<(MiembroEquipo, DatosCarta)> cartasDelEquipo(
         dorsal: m.dorsal,
         usuarioId: m.usuarioId,
         fotoRevision: m.fotoRevision,
+        estadisticas: estadisticas[m.usuarioId],
       ),
     ),
 ];

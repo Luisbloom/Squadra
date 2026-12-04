@@ -120,6 +120,8 @@ La carta del jugador con su posición y dorsal, la foto (se encuadra y se compri
 
 ![Mi perfil con la carta de jugador y las temporadas de la cuenta](capturas/app-perfil.jpg)
 
+En «Privacidad» están los textos legales (privacidad, términos, cookies y aviso legal), servidos como páginas estáticas en `squadra.lmpablos.com/legal/`, y el botón «Eliminar mi cuenta». Para confirmarlo hay que escribir ELIMINAR. La función `eliminar-cuenta` borra el acceso, la foto, los dispositivos, los calendarios y las temporadas en las que la persona era el único miembro. En los demás equipos el perfil pasa a llamarse «Usuario eliminado», para que los saldos de los compañeros sigan cuadrando, y esa cuenta ya no se puede convocar ni recibe cuotas nuevas. Quien es responsable de una temporada con más miembros tiene que ceder antes el cargo desde el panel del equipo. Al registrarse hay que marcar que se tienen 14 años o más y que se aceptan los textos. Las consultas de privacidad llegan a `privacidad@avisos.lmpablos.com`, que recibe Resend. Los textos son de un proyecto académico y no los ha revisado un profesional del derecho.
+
 ---
 
 ## 3. Usuarios, cargos y permisos

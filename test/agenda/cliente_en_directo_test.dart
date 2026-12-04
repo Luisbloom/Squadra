@@ -86,7 +86,14 @@ void main() {
       expect(filtro['table'], 'temporadas');
       expect(filtro['event'], 'UPDATE');
       expect(filtro['filter'], 'id=eq.liga');
-      for (final revision in [1, 1, 2]) {
+      // 3 sigue a 2: solo cambió a1. De 3 a 5 falta un aviso: se relee todo.
+      for (final (revision, actividad) in [
+        (1, null),
+        (1, null),
+        (2, null),
+        (3, 'a1'),
+        (5, 'a2'),
+      ]) {
         socket.add(
           jsonEncode([
             null,
@@ -102,7 +109,10 @@ void main() {
                 'columns': [
                   {'name': 'revision_agenda', 'type': 'int8'},
                 ],
-                'record': {'revision_agenda': revision},
+                'record': {
+                  'revision_agenda': revision,
+                  'ultima_actividad': actividad,
+                },
                 'old_record': <String, dynamic>{},
                 'commit_timestamp': '2026-01-01T00:00:00Z',
               },
@@ -120,6 +130,8 @@ void main() {
         ]),
       );
       expect(await siguiente(), EventoAgenda.revision);
+      expect(await siguiente(), EventoAgenda.revision);
+      expect(await siguiente(), const EventoAgenda.actividad('a1'));
       expect(await siguiente(), EventoAgenda.revision);
       expect(await siguiente(), EventoAgenda.desconectada);
       await eventos.cancel();

@@ -77,7 +77,15 @@ class _PanelGastosState extends State<PanelGastos> {
       FormularioGasto(
         cuenta: widget.cuenta,
         temporada: widget.temporada,
-        miembros: miembros,
+        // Las cuentas eliminadas solo salen si ya estaban en el gasto.
+        miembros: [
+          for (final m in miembros)
+            if (!m.eliminado ||
+                original?.pagadorId == m.usuarioId ||
+                (original?.partes.any((p) => p.usuarioId == m.usuarioId) ??
+                    false))
+              m,
+        ],
         original: original,
         servicio: _servicio,
         alCaducar: widget.alCaducar,

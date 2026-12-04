@@ -124,6 +124,7 @@ void main() {
         posicion: null,
         dorsal: null,
         puesto: null,
+        eliminado: false,
         fotoRevision: 'foto-1',
       ));
       await iniciar('hugo');

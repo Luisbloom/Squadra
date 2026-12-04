@@ -92,6 +92,7 @@ class _Club extends Fake
           posicion: null,
           dorsal: null,
           puesto: null,
+          eliminado: false,
           fotoRevision: null,
         ),
     ];
@@ -174,6 +175,16 @@ class _Club extends Fake
       throw const TemporadaSoloLectura('La temporada está archivada.');
     }
     plantilla[usuario] = cargo;
+  }
+
+  @override
+  Future<void> cederResponsable(
+    String cuenta,
+    String temporada,
+    String usuario,
+  ) async {
+    plantilla[cuenta] = plantilla[usuario]!;
+    plantilla[usuario] = 'responsable';
   }
 
   @override
@@ -437,6 +448,28 @@ void main() {
         expect(find.textContaining(etiqueta), findsOneWidget);
         expect(revocar, findsNothing);
       }
+    },
+  );
+
+  testWidgets(
+    'el responsable cede el cargo, también con la temporada archivada',
+    (tester) async {
+      final club = _Club();
+      await _montar(tester, club);
+      await _abrirEquipo(tester);
+      club.archivada = true;
+      await _pulsar(tester, find.byTooltip('Actualizar equipo'));
+      expect(find.text('Archivada · Solo lectura'), findsOneWidget);
+      expect(find.byTooltip('Cambiar cargo de Marcos'), findsNothing);
+      final ceder = find.byTooltip('Ceder el cargo de responsable a Marcos');
+      await _pulsar(tester, ceder);
+      await _pulsar(tester, find.text('Cancelar'));
+      expect(club.plantilla['marcos'], 'jugador');
+      await _pulsar(tester, ceder);
+      await _pulsar(tester, find.text('Ceder el cargo'));
+      expect(club.plantilla, {'lucia': 'jugador', 'marcos': 'responsable'});
+      expect(ceder, findsNothing);
+      expect(tester.takeException(), isNull);
     },
   );
 

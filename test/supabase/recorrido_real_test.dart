@@ -362,7 +362,7 @@ void main() {
         ),
         editar: true,
       );
-      expect(await siguiente(), EventoAgenda.revision);
+      expect(await siguiente(), EventoAgenda.actividad(entrenamiento.id));
       expect(
         (await AgendaSupabase(
           cliente: lucia,
@@ -378,7 +378,7 @@ void main() {
           entrenamiento.id,
           respuesta,
         );
-        expect(await siguiente(), EventoAgenda.revision);
+        expect(await siguiente(), EventoAgenda.actividad(entrenamiento.id));
         final actividad = (await agendaAna.listar(idAna, temporada)).single;
         expect(actividad.respuestas, {idMarcos: respuesta});
       }
@@ -699,7 +699,7 @@ void main() {
       expect(await agendaAna.listar(idAna, temporada), hasLength(1));
       await temporadas.archivar(idLucia, temporada, false);
       await agendaAna.eliminar(idAna, temporada, entrenamiento.id);
-      expect(await siguiente(), EventoAgenda.revision);
+      expect(await siguiente(), EventoAgenda.actividad(entrenamiento.id));
 
       final ida = nuevoIdentificador();
       final vuelta = nuevoIdentificador();

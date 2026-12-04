@@ -46,15 +46,14 @@ class _PanelEquipoState extends State<PanelEquipo> {
   _VistaPlantilla? _vista;
   late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
   StreamSubscription<EventoAgenda>? _cambiosAgenda;
-  late Future<Actividad?> _partido = _leerPartido();
-  Future<Actividad?> _leerPartido() => _leer(() async {
-    if (widget.temporada.archivada) return null;
-    final actividades = await _agenda.listar(
-      widget.usuarioId,
-      widget.temporada.id,
-    );
-    return partidoParaAlineacion(actividades, DateTime.now());
+  late Future<List<Actividad>> _actividades = _leerAgenda();
+  late Future<Actividad?> _partido = _partidoDe(_actividades);
+  Future<List<Actividad>> _leerAgenda([Set<String>? solo]) => _leer(() async {
+    if (widget.temporada.archivada) return const [];
+    return _agenda.listar(widget.usuarioId, widget.temporada.id, solo: solo);
   });
+  Future<Actividad?> _partidoDe(Future<List<Actividad>> actividades) =>
+      actividades.then((a) => partidoParaAlineacion(a, DateTime.now()));
   @override
   void initState() {
     super.initState();
@@ -63,11 +62,25 @@ class _PanelEquipoState extends State<PanelEquipo> {
           .vigilar(widget.usuarioId, widget.temporada.id)
           .listen(
             (evento) {
-              if (mounted && evento != EventoAgenda.desconectada) {
-                setState(() {
-                  _partido = _leerPartido();
-                });
-              }
+              if (!mounted || evento == EventoAgenda.desconectada) return;
+              final previas = _actividades;
+              setState(() {
+                _actividades = switch (evento.actividad) {
+                  // Tras un «Voy» basta con releer esa actividad.
+                  final id? =>
+                    previas
+                        .then(
+                          (lista) async =>
+                              conCambios(lista, {id}, await _leerAgenda({id})),
+                        )
+                        .catchError(
+                          (Object _) => _leerAgenda(),
+                          test: (error) => error is! SesionCaducada,
+                        ),
+                  null => _leerAgenda(),
+                };
+                _partido = _partidoDe(_actividades);
+              });
             },
             onError: (Object error) {
               if (mounted && error is SesionCaducada) widget.alCaducar();
@@ -90,10 +103,19 @@ class _PanelEquipoState extends State<PanelEquipo> {
     () => _servicio.invitaciones(widget.usuarioId, widget.temporada.id),
   );
 
+  // Sin estadísticas las cartas siguen saliendo, en plata.
+  late final Future<Map<String, EstadisticasCarta>> _estadisticas = Future.sync(
+    () => _servicio.estadisticas(widget.usuarioId, widget.temporada.id),
+  ).then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
+
   /// Las cartas de la plantilla.
   late final _cartas = _miembros.then(
-    (miembros) => porOrdenDeAlta(
-      cartasDelEquipo(miembros, escudo: widget.temporada.escudo),
+    (miembros) async => porOrdenDeAlta(
+      cartasDelEquipo(
+        miembros,
+        escudo: widget.temporada.escudo,
+        estadisticas: await _estadisticas,
+      ),
       miembros,
     ),
   );
@@ -111,8 +133,14 @@ class _PanelEquipoState extends State<PanelEquipo> {
     }
   }
 
-  Future<void> _gestionar(Future<void> Function() abrir) async {
-    if (_gestionando || !_permiteCambios) return;
+  Future<void> _gestionar(
+    Future<void> Function() abrir, {
+    bool enArchivada = false,
+  }) async {
+    final permitido = enArchivada
+        ? widget.temporada.esResponsable
+        : _permiteCambios;
+    if (_gestionando || !permitido) return;
     setState(() => _gestionando = true);
     try {
       await abrir();
@@ -150,6 +178,30 @@ class _PanelEquipoState extends State<PanelEquipo> {
           widget.temporada.id,
           miembro.usuarioId,
           cargo!,
+        ),
+      ),
+    ),
+  );
+
+  // También en temporadas archivadas: sin ceder el cargo, el responsable no
+  // podría eliminar su cuenta.
+  Future<void> _cederResponsable(MiembroEquipo miembro) => _gestionar(
+    enArchivada: true,
+    () => showDialog<void>(
+      context: context,
+      useRootNavigator: false,
+      builder: (_) => _ConfirmarGestion(
+        titulo: '¿Ceder el cargo de responsable?',
+        detalle:
+            '${miembro.nombre} pasará a ser responsable y tú pasarás a '
+            '${nombreCargoEquipo(miembro.cargo).toLowerCase()}. Ya no podrás '
+            'administrar el equipo, salvo que te devuelva el cargo.',
+        accion: 'Ceder el cargo',
+        alCaducar: widget.alCaducar,
+        guardar: (_) => _servicio.cederResponsable(
+          widget.usuarioId,
+          widget.temporada.id,
+          miembro.usuarioId,
         ),
       ),
     ),
@@ -203,7 +255,10 @@ class _PanelEquipoState extends State<PanelEquipo> {
   Widget _miembro(MiembroEquipo miembro) {
     final propio = miembro.usuarioId == widget.usuarioId;
     final editable =
-        _permiteCambios && !propio && miembro.cargo != 'responsable';
+        _permiteCambios &&
+        !propio &&
+        !miembro.eliminado &&
+        miembro.cargo != 'responsable';
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 10),
       child: Row(
@@ -233,7 +288,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
               ],
             ),
           ),
-          if (_puedeEditarFicha(miembro))
+          if (_puedeEditarFicha(miembro) && !miembro.eliminado)
             IconButton(
               onPressed: _gestionando ? null : () => _editarFicha(miembro),
               tooltip: 'Editar ficha de ${miembro.nombre}',
@@ -244,6 +299,12 @@ class _PanelEquipoState extends State<PanelEquipo> {
               onPressed: _gestionando ? null : () => _cambiarCargo(miembro),
               tooltip: 'Cambiar cargo de ${miembro.nombre}',
               icon: const Icon(Icons.manage_accounts_outlined),
+            ),
+          if (widget.temporada.esResponsable && !propio && !miembro.eliminado)
+            IconButton(
+              onPressed: _gestionando ? null : () => _cederResponsable(miembro),
+              tooltip: 'Ceder el cargo de responsable a ${miembro.nombre}',
+              icon: const Icon(Icons.workspace_premium_outlined),
             ),
         ],
       ),
@@ -306,7 +367,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
       if (!mounted) return;
       setState(() {
         _avisoAlineacion = (partido, hecho);
-        _partido = _leerPartido();
+        _partido = _partidoDe(_actividades = _leerAgenda());
       });
     } catch (causa) {
       if (!mounted) return;
@@ -321,7 +382,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
         widget.alActualizar();
       } else {
         setState(() {
-          _partido = _leerPartido();
+          _partido = _partidoDe(_actividades = _leerAgenda());
         });
       }
     } finally {
@@ -833,8 +894,10 @@ class _ConfirmarGestion extends StatefulWidget {
     required this.guardar,
     required this.alCaducar,
     this.cargoActual,
+    this.accion = 'Revocar',
   });
   final String titulo;
+  final String accion;
   final String detalle;
   final String? cargoActual;
   final Future<void> Function(String?) guardar;
@@ -913,7 +976,7 @@ class _ConfirmarGestionState extends State<_ConfirmarGestion> {
                       _cargo != null && _cargo == widget.cargoActual
                   ? null
                   : _guardar,
-              child: Text(_cargo == null ? 'Revocar' : 'Guardar cargo'),
+              child: Text(_cargo == null ? widget.accion : 'Guardar cargo'),
             ),
         ],
       ),

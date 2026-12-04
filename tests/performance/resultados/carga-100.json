@@ -1,0 +1,206 @@
+{
+    "root_group": {
+        "checks": {
+            "mis temporadas 200": {
+                "name": "mis temporadas 200",
+                "path": "::mis temporadas 200",
+                "id": "0200be40183ca075762e6a1ab3597ba7",
+                "passes": 1743,
+                "fails": 0
+            },
+            "RLS: agenda ajena vacía": {
+                "fails": 0,
+                "name": "RLS: agenda ajena vacía",
+                "path": "::RLS: agenda ajena vacía",
+                "id": "f6a3b620e61bd6b54ea73ca0181bad2c",
+                "passes": 519
+            },
+            "RLS: escritura ajena rechazada": {
+                "id": "f648944cd9d8529b11ea31b818bd6624",
+                "passes": 261,
+                "fails": 0,
+                "name": "RLS: escritura ajena rechazada",
+                "path": "::RLS: escritura ajena rechazada"
+            },
+            "agenda 200": {
+                "id": "734973a7716d74d919f43bc323b83085",
+                "passes": 1216,
+                "fails": 0,
+                "name": "agenda 200",
+                "path": "::agenda 200"
+            },
+            "responder asistencia 2xx": {
+                "name": "responder asistencia 2xx",
+                "path": "::responder asistencia 2xx",
+                "id": "31f12792bf8c997765ab6acbdeb54a55",
+                "passes": 379,
+                "fails": 0
+            },
+            "crear actividad 2xx": {
+                "path": "::crear actividad 2xx",
+                "id": "a1c56e6c49a7548b30e95ff27b9d15a6",
+                "passes": 1,
+                "fails": 0,
+                "name": "crear actividad 2xx"
+            }
+        },
+        "name": "",
+        "path": "",
+        "id": "d41d8cd98f00b204e9800998ecf8427e",
+        "groups": {}
+    },
+    "metrics": {
+        "http_req_receiving": {
+            "avg": 0.11578936096117014,
+            "med": 0,
+            "p(90)": 0.5307,
+            "p(95)": 0.5498,
+            "p(99)": 0.9988319999999999,
+            "max": 1.8131
+        },
+        "http_req_sending": {
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.538116,
+            "max": 1.0238,
+            "avg": 0.016231150966393867
+        },
+        "data_received": {
+            "rate": 248692.18632557106,
+            "count": 47502492
+        },
+        "vus": {
+            "max": 100,
+            "value": 1,
+            "min": 1
+        },
+        "http_req_duration{tipo:escritura}": {
+            "avg": 5.390800468018723,
+            "med": 4.7642,
+            "p(90)": 8.1749,
+            "p(95)": 9.671,
+            "p(99)": 16.872680000000067,
+            "max": 30.3272,
+            "thresholds": {
+                "p(95)<800": false,
+                "p(99)<2000": false
+            }
+        },
+        "http_req_duration": {
+            "avg": 16.483827546578517,
+            "med": 4.7709,
+            "p(90)": 60.77586,
+            "p(95)": 65.0088,
+            "p(99)": 69.08206999999999,
+            "max": 74.7739
+        },
+        "http_req_connecting": {
+            "avg": 0.016303343200417902,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0.761517999999999,
+            "max": 1.8073
+        },
+        "http_req_duration{expected_response:true}": {
+            "avg": 17.118121032469972,
+            "med": 4.8118,
+            "p(90)": 61.24072000000001,
+            "p(95)": 65.13471,
+            "p(99)": 69.18055899999993,
+            "max": 74.7739
+        },
+        "http_req_duration{tipo:lectura}": {
+            "med": 4.77095,
+            "p(90)": 61.933510000000005,
+            "p(95)": 65.36919499999999,
+            "p(99)": 69.45342499999998,
+            "max": 74.7739,
+            "avg": 17.877522246178053,
+            "thresholds": {
+                "p(95)<500": false,
+                "p(99)<1500": false
+            }
+        },
+        "data_sent": {
+            "count": 4369472,
+            "rate": 22875.71659963367
+        },
+        "vus_max": {
+            "value": 100,
+            "min": 100,
+            "max": 100
+        },
+        "http_req_tls_handshaking": {
+            "avg": 0,
+            "med": 0,
+            "p(90)": 0,
+            "p(95)": 0,
+            "p(99)": 0,
+            "max": 0
+        },
+        "http_req_failed": {
+            "passes": 261,
+            "fails": 5482,
+            "thresholds": {
+                "rate<0.01": true
+            },
+            "value": 0.04544663068082883
+        },
+        "http_reqs": {
+            "count": 5743,
+            "rate": 30.066616843338547
+        },
+        "http_req_blocked": {
+            "p(95)": 0,
+            "p(99)": 1.047796,
+            "max": 1.8073,
+            "avg": 0.020610969876371225,
+            "med": 0,
+            "p(90)": 0
+        },
+        "iterations": {
+            "rate": 9.114744893653562,
+            "count": 1741
+        },
+        "acceso_indebido": {
+            "count": 0,
+            "rate": 0,
+            "thresholds": {
+                "count==0": false
+            }
+        },
+        "iteration_duration": {
+            "p(99)": 28705.657879999984,
+            "max": 38968.1767,
+            "avg": 8694.956339804707,
+            "med": 8310.8274,
+            "p(90)": 16266.536,
+            "p(95)": 21668.6435
+        },
+        "checks": {
+            "passes": 4119,
+            "fails": 0,
+            "thresholds": {
+                "rate>0.99": false
+            },
+            "value": 1
+        },
+        "http_req_waiting": {
+            "p(99)": 68.893434,
+            "max": 74.5388,
+            "avg": 16.35180703465097,
+            "med": 4.6632,
+            "p(90)": 60.49506,
+            "p(95)": 64.70474999999999
+        },
+        "rechazo_legitimo": {
+            "rate": 1.3664264315011947,
+            "count": 261
+        }
+    },
+    "setup_data": {
+        "ajena": "10251505-2d39-42ab-81f1-d78a135db78a"
+    }
+}

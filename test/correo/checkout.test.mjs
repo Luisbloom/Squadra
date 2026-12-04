@@ -11,7 +11,7 @@ globalThis.Deno = {
   env: { get: nombre => entorno[nombre] },
   serve: handler => { atender = handler; },
 };
-await import('../../supabase/functions/pagar-con-tarjeta/index.ts');
+const { vuelta } = await import('../../supabase/functions/pagar-con-tarjeta/index.ts');
 
 function solicitud(pago, importe, vuelta) {
   return new Request('https://squadra.example.test/pagar', {
@@ -61,4 +61,15 @@ test('dos solicitudes de una cuota generan la misma operación de Stripe por la 
   assert.equal(datos.get('line_items[0][quantity]'), '1');
   assert.equal(datos.get('success_url'), checkout.vuelta);
   assert.deepEqual(asociaciones, Array(2).fill({p_pago: 'reserva-compartida', p_sesion: 'cs_test_1'}));
+});
+
+test('la vuelta de Stripe solo lleva a la web de Squadra o a localhost', () => {
+  const movil = 'https://squadra.example.test/functions/v1/stripe-webhook';
+  assert.equal(vuelta('https://squadra.lmpablos.com/#/temporada'), 'https://squadra.lmpablos.com');
+  assert.equal(vuelta('http://localhost:5173'), 'http://localhost:5173');
+  assert.equal(vuelta('http://127.0.0.1:8080/x'), 'http://127.0.0.1:8080');
+  for (const ajena of ['https://evil.example', 'https://squadra.lmpablos.com.evil.example',
+    'http://squadra.lmpablos.com', 'javascript:alert(1)', 'no es url', null, 42]) {
+    assert.equal(vuelta(ajena), movil, String(ajena));
+  }
 });

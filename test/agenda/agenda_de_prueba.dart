@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
+import 'package:squadra/partido/acta.dart';
 
 class AgendaDePrueba implements ServicioAgenda {
   AgendaDePrueba([Iterable<Actividad> actividades = const []])
@@ -14,7 +15,13 @@ class AgendaDePrueba implements ServicioAgenda {
   Object? errorLectura, errorEscritura;
   int eliminaciones = 0;
   int lecturas = 0;
+  final lecturasSueltas = <Set<String>>[];
   final participaciones = <(String, bool, String?)>[];
+  final sustituciones = <String?>[];
+  final movimientos = <(String, bool)>[];
+  final actas = <(String, int, int, Map<String, Linea>)>[];
+  final votos = <(String, String)>[];
+  Object? errorActa;
   @override
   Future<Map<String, String>> plantilla(
     String cuenta,
@@ -27,8 +34,60 @@ class AgendaDePrueba implements ServicioAgenda {
     String actividad,
     bool valor, {
     String? convocado,
+    String? sustituye,
   }) async {
     participaciones.add((actividad, valor, convocado));
+    sustituciones.add(sustituye);
+  }
+
+  @override
+  Future<void> moverEnEspera(
+    String cuenta,
+    String temporada,
+    String actividad,
+    String jugador, {
+    required bool subir,
+  }) async {
+    movimientos.add((jugador, subir));
+  }
+
+  @override
+  Future<void> guardarActa(
+    String cuenta,
+    String temporada,
+    String partido,
+    int favor,
+    int contra,
+    Map<String, Linea> lineas,
+  ) async {
+    actas.add((partido, favor, contra, Map.of(lineas)));
+    if (errorActa case final error?) throw error;
+  }
+
+  @override
+  Future<void> votarMvp(
+    String cuenta,
+    String temporada,
+    String partido,
+    String votado,
+  ) async {
+    votos.add((partido, votado));
+  }
+
+  int renovaciones = 0;
+  Object? errorEnlace;
+
+  @override
+  Future<Uri> enlaceCalendario(
+    String cuenta,
+    String temporada, {
+    bool renovar = false,
+  }) async {
+    if (errorEnlace case final error?) throw error;
+    if (renovar) renovaciones++;
+    return Uri.https('demo.supabase.co', '/functions/v1/calendario', {
+      't': 'token$renovaciones',
+    });
   }
 
   @override
@@ -36,14 +95,20 @@ class AgendaDePrueba implements ServicioAgenda {
       eventos.stream;
 
   @override
-  Future<List<Actividad>> listar(String cuenta, String temporada) async {
+  Future<List<Actividad>> listar(
+    String cuenta,
+    String temporada, {
+    Set<String>? solo,
+  }) async {
     lecturas++;
+    if (solo != null) lecturasSueltas.add(solo);
     if (errorLectura case final error?) throw error;
-    final resultado = filas.values.toList()
-      ..sort((a, b) {
-        final dia = a.fecha.compareTo(b.fecha);
-        return dia != 0 ? dia : a.inicio.compareTo(b.inicio);
-      });
+    final resultado =
+        filas.values.where((a) => solo == null || solo.contains(a.id)).toList()
+          ..sort((a, b) {
+            final dia = a.fecha.compareTo(b.fecha);
+            return dia != 0 ? dia : a.inicio.compareTo(b.inicio);
+          });
     await esperaLectura?.future;
     return resultado;
   }

@@ -66,110 +66,164 @@ class _NuevoFichajeState extends State<NuevoFichaje> {
     final duracion = duracionClub(context) == Duration.zero
         ? Duration.zero
         : const Duration(milliseconds: 900);
-    final alto = MediaQuery.sizeOf(context).height;
     return Scaffold(
       // La foto del vestuario (le dan su camiseta) bajo el foco morado.
-      body: DecoratedBox(
-        decoration: const BoxDecoration(
-          image: DecorationImage(
-            image: AssetImage('recursos/imagenes/invitaciones.jpg'),
-            fit: BoxFit.cover,
-            alignment: Alignment(.2, 0),
-          ),
-        ),
+      // El cuerpo del Scaffold llega holgado: sin esto, el fondo mide lo que el contenido.
+      body: SizedBox.expand(
         child: DecoratedBox(
           decoration: const BoxDecoration(
-            gradient: RadialGradient(
-              center: Alignment(0, -.1),
-              radius: 1.1,
-              colors: [Color(0xCC5B3FD6), Color(0xE62A1D63), Color(0xF50B0D10)],
-              stops: [0, .4, 1],
+            image: DecorationImage(
+              image: AssetImage('recursos/imagenes/invitaciones.jpg'),
+              fit: BoxFit.cover,
+              alignment: Alignment(.2, 0),
             ),
           ),
-          child: CustomPaint(
-            painter: const _Rayos(),
-            child: SafeArea(
-              child: FutureBuilder<_Fichaje>(
-                future: _fichaje,
-                builder: (context, respuesta) {
-                  // Si no se pudo leer, la carta sale igual con tu sitio vacío.
-                  final fichaje =
-                      respuesta.data ??
-                      (
-                        temporada: '',
-                        carta: const DatosCarta(nombre: 'Tú', posicion: 'NUE'),
-                      );
-                  final listo =
-                      respuesta.connectionState == ConnectionState.done;
-                  return SingleChildScrollView(
-                    padding: const EdgeInsets.fromLTRB(16, 32, 16, 32),
-                    child: Column(
-                      children: [
-                        if (fichaje.temporada.isNotEmpty)
-                          Text(
-                            fichaje.temporada.toUpperCase(),
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              fontFamily: TemaSquadra.marcador,
-                              fontWeight: FontWeight.w600,
-                              fontSize: 24,
-                              color: Color(0xFFCBBCFF),
+          child: DecoratedBox(
+            decoration: const BoxDecoration(
+              gradient: RadialGradient(
+                center: Alignment(0, -.1),
+                radius: 1.1,
+                colors: [
+                  Color(0xCC5B3FD6),
+                  Color(0xE62A1D63),
+                  Color(0xF50B0D10),
+                ],
+                stops: [0, .4, 1],
+              ),
+            ),
+            child: CustomPaint(
+              painter: const _Rayos(),
+              child: SafeArea(
+                child: FutureBuilder<_Fichaje>(
+                  future: _fichaje,
+                  builder: (context, respuesta) {
+                    // Si no se pudo leer, la carta sale igual con tu sitio vacío.
+                    final fichaje =
+                        respuesta.data ??
+                        (
+                          temporada: '',
+                          carta: const DatosCarta(
+                            nombre: 'Tú',
+                            posicion: 'NUE',
+                          ),
+                        );
+                    final listo =
+                        respuesta.connectionState == ConnectionState.done;
+                    return LayoutBuilder(
+                      builder: (context, caja) {
+                        // La carta se lleva el alto que dejan títulos y botón.
+                        final double ancho = min(
+                          min(380, caja.maxWidth - 64),
+                          max(150, (caja.maxHeight - 300) * 150 / 212),
+                        );
+                        return SingleChildScrollView(
+                          padding: const EdgeInsets.fromLTRB(20, 24, 20, 24),
+                          child: ConstrainedBox(
+                            constraints: BoxConstraints(
+                              minHeight: max(0, caja.maxHeight - 48),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Column(
+                                  children: [
+                                    if (fichaje.temporada.isNotEmpty)
+                                      Text(
+                                        fichaje.temporada.toUpperCase(),
+                                        textAlign: TextAlign.center,
+                                        style: const TextStyle(
+                                          fontFamily: TemaSquadra.marcador,
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: 24,
+                                          color: Color(0xFFCBBCFF),
+                                        ),
+                                      ),
+                                    Semantics(
+                                      header: true,
+                                      child: ConstrainedBox(
+                                        constraints: const BoxConstraints(
+                                          maxWidth: 640,
+                                        ),
+                                        child: const FittedBox(
+                                          child: Text(
+                                            '¡NUEVO FICHAJE!',
+                                            style: TextStyle(
+                                              fontFamily: TemaSquadra.marcador,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: 88,
+                                              height: 1,
+                                              color: TemaSquadra.linea,
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                Padding(
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 24,
+                                  ),
+                                  child: listo
+                                      // Gira desde el dorso y crece, como al abrir un sobre.
+                                      ? TweenAnimationBuilder<double>(
+                                          tween: Tween(begin: 0, end: 1),
+                                          duration: duracion,
+                                          curve: Curves.easeOutBack,
+                                          builder: (context, t, carta) =>
+                                              Transform(
+                                                alignment: Alignment.center,
+                                                transform: Matrix4.identity()
+                                                  ..setEntry(3, 2, .0015)
+                                                  ..rotateY(
+                                                    (1 - t.clamp(0.0, 1.0)) *
+                                                        pi,
+                                                  )
+                                                  ..scaleByDouble(
+                                                    .4 + .6 * t,
+                                                    .4 + .6 * t,
+                                                    1,
+                                                    1,
+                                                  ),
+                                                child: carta,
+                                              ),
+                                          child: CartaJugador(
+                                            fichaje.carta,
+                                            ancho: ancho,
+                                          ),
+                                        )
+                                      : SizedBox(height: ancho * 212 / 150),
+                                ),
+                                ConstrainedBox(
+                                  constraints: const BoxConstraints(
+                                    maxWidth: 420,
+                                  ),
+                                  child: SizedBox(
+                                    width: double.infinity,
+                                    child: FilledButton(
+                                      style: FilledButton.styleFrom(
+                                        backgroundColor:
+                                            TemaSquadra.colorPlantilla,
+                                        foregroundColor: const Color(
+                                          0xFF0E1013,
+                                        ),
+                                        padding: const EdgeInsets.symmetric(
+                                          vertical: 18,
+                                        ),
+                                      ),
+                                      onPressed: () => Navigator.pop(context),
+                                      child: const Text('Entrar al vestuario'),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        Semantics(
-                          header: true,
-                          child: const FittedBox(
-                            child: Text(
-                              '¡NUEVO FICHAJE!',
-                              style: TextStyle(
-                                fontFamily: TemaSquadra.marcador,
-                                fontWeight: FontWeight.w600,
-                                fontSize: 88,
-                                height: 1,
-                                color: TemaSquadra.linea,
-                              ),
-                            ),
-                          ),
-                        ),
-                        const SizedBox(height: 28),
-                        if (listo)
-                          // Gira desde el dorso y crece, como al abrir un sobre.
-                          TweenAnimationBuilder<double>(
-                            tween: Tween(begin: 0, end: 1),
-                            duration: duracion,
-                            curve: Curves.easeOutBack,
-                            builder: (context, t, carta) => Transform(
-                              alignment: Alignment.center,
-                              transform: Matrix4.identity()
-                                ..setEntry(3, 2, .0015)
-                                ..rotateY((1 - t.clamp(0.0, 1.0)) * pi)
-                                ..scaleByDouble(.4 + .6 * t, .4 + .6 * t, 1, 1),
-                              child: carta,
-                            ),
-                            child: CartaJugador(
-                              fichaje.carta,
-                              ancho: min(260, alto * .32),
-                            ),
-                          )
-                        else
-                          SizedBox(height: min(260, alto * .32) * 212 / 150),
-                        const SizedBox(height: 32),
-                        FilledButton(
-                          style: FilledButton.styleFrom(
-                            backgroundColor: TemaSquadra.colorPlantilla,
-                            foregroundColor: const Color(0xFF0E1013),
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 28,
-                              vertical: 16,
-                            ),
-                          ),
-                          onPressed: () => Navigator.pop(context),
-                          child: const Text('Entrar al vestuario'),
-                        ),
-                      ],
-                    ),
-                  );
-                },
+                        );
+                      },
+                    );
+                  },
+                ),
               ),
             ),
           ),

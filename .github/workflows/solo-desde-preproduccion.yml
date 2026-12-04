@@ -1,0 +1,18 @@
+# A main solo se llega desde preproduccion. Sin GitHub Pro no se puede bloquear
+# el merge, pero el PR queda en rojo y se ve.
+name: Solo desde preproduccion
+on:
+  pull_request:
+    branches: [main]
+jobs:
+  origen:
+    runs-on: ubuntu-latest
+    steps:
+      - name: El PR sale de preproduccion
+        env:
+          ORIGEN: ${{ github.head_ref }}
+        run: |
+          if [ "$ORIGEN" != "preproduccion" ]; then
+            echo "::error::A main solo se llega desde preproduccion (este PR sale de $ORIGEN)."
+            exit 1
+          fi

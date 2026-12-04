@@ -50,10 +50,14 @@ En un proyecto nuevo, habilita Auth por correo y su confirmación. En Authentica
 
 Antes de aplicar las migraciones a un proyecto nuevo, sustituye la referencia del proyecto **en la URL del cron** de `20261125081938_recordatorios_diarios.sql` en esa copia de instalación. El cron usa Vault, pg_net y pg_cron. Comprueba en Database → Publications que `public.temporadas` está en `supabase_realtime`.
 
-Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.env.example) como `supabase/functions/.env`, rellénala y súbela con `supabase secrets set --env-file supabase/functions/.env`. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe o el secreto del cron en su propio código.
+Para pagos y avisos copia [la plantilla de Edge Functions](supabase/functions/.env.example) como `supabase/functions/.env`, rellénala y súbela con `supabase secrets set --env-file supabase/functions/.env`. En Resend verifica el dominio del remitente para usar una segunda dirección. En Stripe usa el modo de prueba, registra el endpoint `https://TU_REFERENCIA.supabase.co/functions/v1/stripe-webhook` y habilita `checkout.session.completed`, `checkout.session.async_payment_succeeded`, `checkout.session.async_payment_failed` y `checkout.session.expired`. Guarda el secreto de firma de ese endpoint en Supabase. Despliega las funciones desde la raíz del repositorio. Cada una comprueba la sesión, la firma de Stripe, el secreto del cron o el token privado del calendario en su propio código.
+
+Para los avisos push genera las claves VAPID con `deno run supabase/functions/push/generar_claves.ts`. La primera línea (`SQUADRA_VAPID_JWK`) va al `.env` de las funciones; la segunda es un `insert` con la clave pública que se ejecuta en el SQL Editor. Hasta entonces el interruptor de Mi perfil dice que los avisos aún no están configurados.
+
+Para los avisos en la APK hace falta un proyecto de Firebase con la app `com.lmpablos.squadra`. Su `google-services.json` va a `android/app/` (no se sube a git; sin él la APK compila sin avisos). La clave de su cuenta de servicio se guarda como secreto `FIREBASE_SERVICE_ACCOUNT` (el JSON en una línea, con `project_id`, `client_email` y `private_key`).
 
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }
@@ -82,7 +86,7 @@ Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recib
 
 ## Datos, permisos y sincronización
 
-Documentación completa de la app, con capturas (pantallas, permisos, modelo de datos, Supabase, Google, Stripe y Resend): [documentacion/DOCUMENTACION.md](documentacion/DOCUMENTACION.md). Cómo se ha usado la IA en el proyecto: [documentacion/BITACORA_IA.md](documentacion/BITACORA_IA.md).
+Documentación completa de la app, con capturas (pantallas, permisos, modelo de datos, Supabase, Google, Stripe y Resend): [documentacion/DOCUMENTACION.md](documentacion/DOCUMENTACION.md). Cómo se ha usado la IA en el proyecto: [documentacion/BITACORA_IA.md](documentacion/BITACORA_IA.md). Recorrido de uso paso a paso, solo con texto y capturas: [documentacion/RECORRIDO.md](documentacion/RECORRIDO.md) ([PDF](documentacion/RECORRIDO.pdf)).
 
 ### Esquema del modelo
 
@@ -115,7 +119,7 @@ Importes en céntimos enteros. Crear temporada, aceptar invitación y guardar ga
 
 Una temporada tiene miembros, actividades, gastos, cuotas y documentos. La membresía vincula cada perfil con un cargo. El responsable administra el equipo, el entrenador y el capitán editan contenido y el jugador consulta y responde a sus propias convocatorias de asistencia. Archivar conserva las lecturas y bloquea las escrituras.
 
-Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. El responsable marca la cuota de cada miembro. El jugador autoriza el importe exacto en Stripe Checkout. Cuando llega el evento firmado de pago completado, Squadra confirma la cuota, actualiza la caja y programa el recibo. La caja y los movimientos anteriores son de consulta. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados.
+Cada actividad tiene una respuesta de asistencia por miembro y una selección de hasta 14 convocados por partido. El responsable marca la cuota de cada miembro. El jugador autoriza el importe exacto en Stripe Checkout. Cuando llega el evento firmado de pago completado, Squadra confirma la cuota, actualiza la caja y programa el recibo. La caja y los movimientos anteriores son de consulta. La base valida las escrituras mediante funciones transaccionales y aplica RLS a las lecturas. Los documentos se abren mediante enlaces firmados del bucket privado. Agenda y tesorería observan revisiones de la temporada por Realtime y vuelven a consultar los datos autorizados. Si la revisión dice qué actividad cambió y no se ha perdido ningún aviso, la agenda relee solo esa actividad.
 
 En Plantilla, «Equipo completo» muestra la lista de integrantes. En «Próximo partido», el responsable, el entrenador y el capitán pueden colocar a los convocados en la pista o el banquillo. Cada encuentro conserva sus puestos. Inicio muestra la convocatoria del próximo partido o, mientras esté pendiente, la del último encuentro jugado con convocados. Si todavía no hay ninguna, muestra el escudo y el número de integrantes con acceso a «Equipo completo».
 
@@ -149,6 +153,22 @@ Remove-Item Env:SQUADRA_SUPABASE
 ```
 
 Estos recorridos crean y archivan sus propias temporadas. Comprueban Realtime, pagos, permisos, lectura de documentos y descargas desde una cuenta ajena.
+
+Cada pasada crea 4 temporadas y una cuenta solo puede crear 5 al día, así que contra el proyecto real solo se pueden pasar una vez al día. Para repetirlos, pásalos contra la pila local con `SQUADRA_CONFIG_PRUEBAS=.dart_tool/demo-local`.
+
+## Textos legales y borrado de cuenta
+
+Los textos legales son páginas estáticas en [`web/legal/`](web/legal/) y se publican con la web en `https://squadra.lmpablos.com/legal/`: privacidad, términos, aviso legal, cookies y cómo eliminar la cuenta. Se pueden leer sin iniciar sesión. El registro exige marcar «Tengo 14 años o más y acepto…». Desde «Mi perfil», la Edge Function `eliminar-cuenta` borra los archivos con la API de Storage y después llama a `eliminar_cuenta`, que borra lo personal y anonimiza lo que comparten los equipos. Los movimientos de tesorería se conservan para que los saldos no cambien. Un responsable cede antes su cargo desde el panel del equipo, también en una temporada archivada. El detalle está en [`docs/legal/PLAN.md`](docs/legal/PLAN.md) y la prueba, en [`test/supabase/eliminar_cuenta.sql`](test/supabase/eliminar_cuenta.sql).
+
+## Ramas
+
+1. Cada cambio sale de `preproduccion` en una rama propia y vuelve a `preproduccion` con un PR.
+2. Lo que se publica en producción se prueba antes en `preproduccion`.
+3. A `main` solo se llega con un PR de `preproduccion` a `main`. Una comprobación de GitHub marca en rojo cualquier otro origen.
+
+Para que git no deje subir directo a `main`, ejecuta una vez en cada clon: `git config core.hooksPath .githooks`.
+
+La auditoría completa (seguridad, carga, concurrencia y costes) está en [`docs/audit-360/`](docs/audit-360/AUDIT_360.md), y las pruebas de carga en [`tests/performance/`](tests/performance/README.md).
 
 ### Recordatorios con resultado incierto
 

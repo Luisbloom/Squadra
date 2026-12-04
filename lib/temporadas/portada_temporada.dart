@@ -34,6 +34,7 @@ typedef _Datos = (
   List<Gasto>,
   List<MiembroEquipo>,
   List<SaldoMiembro>,
+  Map<String, EstadisticasCarta>,
 );
 
 /// Portada de la temporada al estilo del menú de un juego de fútbol: cada
@@ -64,6 +65,33 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
   late Future<_Datos> _datos = _leer();
   StreamSubscription<EventoAgenda>? _cambiosAgenda;
 
+  late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
+
+  /// Tras un «Voy» basta con releer esa actividad; lo demás no cambia.
+  void _actualizar(String actividad) {
+    if (!mounted) return;
+    final previos = _datos;
+    setState(() {
+      _datos = previos
+          .then((datos) async {
+            final (agenda, gastos, miembros, saldos, estadisticas) = datos;
+            final leidas = await _agenda.listar(
+              widget.cuenta,
+              widget.temporada.id,
+              solo: {actividad},
+            );
+            return (
+              conCambios(agenda, {actividad}, leidas),
+              gastos,
+              miembros,
+              saldos,
+              estadisticas,
+            );
+          })
+          .catchError((Object _) => _leer());
+    });
+  }
+
   void _recargar() {
     if (mounted) {
       setState(() {
@@ -83,20 +111,30 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
     final servicioGastos = widget.servicioGastos ?? GastosSupabase();
     final gastos = servicioGastos.listar(widget.cuenta, id)..ignore();
     final saldos = servicioGastos.saldos(widget.cuenta, id)..ignore();
-    final miembros = (widget.servicioEquipo ?? EquipoSupabase()).miembros(
-      widget.cuenta,
-      id,
-    )..ignore();
-    final servicioAgenda = widget.servicioAgenda ?? AgendaSupabase();
+    final equipo = widget.servicioEquipo ?? EquipoSupabase();
+    final miembros = equipo.miembros(widget.cuenta, id)..ignore();
+    // Sin estadísticas las cartas siguen saliendo, en plata.
+    final estadisticas = Future.sync(
+      () => equipo.estadisticas(widget.cuenta, id),
+    ).then((v) => v, onError: (_) => const <String, EstadisticasCarta>{});
     if (!widget.temporada.archivada) {
-      _cambiosAgenda ??= servicioAgenda.vigilar(widget.cuenta, id).listen((
-        evento,
-      ) {
-        if (evento != EventoAgenda.desconectada) _recargar();
+      _cambiosAgenda ??= _agenda.vigilar(widget.cuenta, id).listen((evento) {
+        if (evento == EventoAgenda.desconectada) return;
+        if (evento.actividad case final cambiada?) {
+          _actualizar(cambiada);
+        } else {
+          _recargar();
+        }
       }, onError: (Object _) => _recargar());
     }
-    final agenda = await servicioAgenda.listar(widget.cuenta, id);
-    return (agenda, await gastos, await miembros, await saldos);
+    final agenda = await _agenda.listar(widget.cuenta, id);
+    return (
+      agenda,
+      await gastos,
+      await miembros,
+      await saldos,
+      await estadisticas,
+    );
   }
 
   @override
@@ -111,7 +149,7 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
       reintentar: _recargar,
     ),
     datos: (datos) {
-      final (agenda, gastos, miembros, saldos) = datos;
+      final (agenda, gastos, miembros, saldos, estadisticas) = datos;
       final ahora = DateTime.now();
       final cita = proximaActividad(agenda, ahora);
       final encuentro = partidoParaAlineacion(
@@ -213,7 +251,11 @@ class _PortadaTemporadaState extends State<PortadaTemporada> {
                 )
               : _Plantilla(
                   cartas: cartasDelPartido(
-                    cartasDelEquipo(miembros, escudo: widget.temporada.escudo),
+                    cartasDelEquipo(
+                      miembros,
+                      escudo: widget.temporada.escudo,
+                      estadisticas: estadisticas,
+                    ),
                     encuentro,
                   ),
                   encuentro: '$referencia · ${encuentro.titulo}',

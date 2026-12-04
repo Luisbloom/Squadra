@@ -121,6 +121,9 @@ Future<void> _pulsar(WidgetTester tester, String texto) async {
   await tester.pump(const Duration(milliseconds: 250));
 }
 
+const _casilla =
+    'Tengo 14 años o más y acepto los Términos de uso y la Política de privacidad.';
+
 Finder _campo(String etiqueta) => find.byWidgetPredicate(
   (widget) => widget is TextField && widget.decoration?.labelText == etiqueta,
 );
@@ -187,6 +190,14 @@ void main() {
       await _pulsar(tester, 'Crear cuenta');
       expect(find.text('Usa al menos 6 caracteres.'), findsOneWidget);
       await tester.enterText(_campo('Contraseña'), 'un-secreto');
+      // Sin la casilla de edad y textos legales no se crea la cuenta.
+      await _pulsar(tester, 'Crear cuenta');
+      expect(
+        find.text('Para crear la cuenta tienes que aceptarlo.'),
+        findsOneWidget,
+      );
+      expect(cuenta.nombreRegistrado, isNull);
+      await _pulsar(tester, _casilla);
       await _pulsar(tester, 'Crear cuenta');
       await tester.pumpAndSettle();
       expect(
