@@ -1,6 +1,6 @@
 # Plan: parte legal de Squadra
 
-Estado: **implementado, probado en local y en el Supabase alojado (sin desplegar)** (2026-12-04). Falta el PR, desplegar y la APK (punto 4). Rama de trabajo: `legal`, que sale de `preproduccion` y vuelve a ella con un PR.
+Estado: **migración y función `eliminar-cuenta` desplegadas en producción y probadas** (2026-12-04). Falta publicar la web y la APK con la app nueva, después de fusionar el PR. Falta el PR, desplegar y la APK (punto 4). Rama de trabajo: `legal`, que sale de `preproduccion` y vuelve a ella con un PR.
 
 ## Decisiones del usuario
 
@@ -101,7 +101,8 @@ Las tablas de tesorería (`pagos`, `gastos`, `repartos`, `cargos_cuota`, `salida
 
 ## Lo que debe hacer el usuario
 
-- Desplegar la migración `20261204120000_eliminar_cuenta.sql`, la Edge Function `eliminar-cuenta` (`supabase functions deploy eliminar-cuenta --no-verify-jwt`) y la web.
+- ~~Desplegar la migración y la Edge Function `eliminar-cuenta`~~. Hecho el 2026-12-04. Se probó en producción con dos cuentas desechables, que después se borraron: el responsable con equipo recibe el rechazo, una llamada sin sesión da 401, y el jugador queda anonimizado, sin foto en Storage y sin poder entrar ni renovar la sesión.
+- Publicar la web (con `web/legal/`) y generar la APK cuando el PR llegue a `main`.
 
 - **Buzón de privacidad, gratis con Resend:** `privacidad@avisos.lmpablos.com`. Recepción activada en Resend y registro `MX` `avisos` → `receive-euw1.forge.rmta.net` en IONOS, verificado el 2026-12-04. Los correos se leen en Resend → Emails → Receiving; hay que mirarlo de vez en cuando, porque la ley da un mes para responder. Se decidió no reenviarlos a Gmail para no guardar en producción una clave de Resend de acceso completo.
 - Revisar los textos. **No son asesoramiento jurídico.** Antes de abrir Squadra a usuarios reales, o si deja de ser académico, conviene que los revise un profesional. En ese caso habría que añadir titular, NIF y domicilio.
