@@ -46,6 +46,7 @@ class _PanelEquipoState extends State<PanelEquipo> {
   _VistaPlantilla? _vista;
   late final _agenda = widget.servicioAgenda ?? AgendaSupabase();
   StreamSubscription<EventoAgenda>? _cambiosAgenda;
+  Timer? _reconexion;
   late Future<List<Actividad>> _actividades = _leerAgenda();
   late Future<Actividad?> _partido = _partidoDe(_actividades);
   Future<List<Actividad>> _leerAgenda([Set<String>? solo]) => _leer(() async {
@@ -57,40 +58,56 @@ class _PanelEquipoState extends State<PanelEquipo> {
   @override
   void initState() {
     super.initState();
-    if (!widget.temporada.archivada) {
-      _cambiosAgenda = _agenda
-          .vigilar(widget.usuarioId, widget.temporada.id)
-          .listen(
-            (evento) {
-              if (!mounted || evento == EventoAgenda.desconectada) return;
-              final previas = _actividades;
-              setState(() {
-                _actividades = switch (evento.actividad) {
-                  // Tras un «Voy» basta con releer esa actividad.
-                  final id? =>
-                    previas
-                        .then(
-                          (lista) async =>
-                              conCambios(lista, {id}, await _leerAgenda({id})),
-                        )
-                        .catchError(
-                          (Object _) => _leerAgenda(),
-                          test: (error) => error is! SesionCaducada,
-                        ),
-                  null => _leerAgenda(),
-                };
-                _partido = _partidoDe(_actividades);
-              });
-            },
-            onError: (Object error) {
-              if (mounted && error is SesionCaducada) widget.alCaducar();
-            },
-          );
-    }
+    if (!widget.temporada.archivada) _escuchar();
+  }
+
+  void _escuchar() {
+    _reconexion = null;
+    _cambiosAgenda?.cancel();
+    _cambiosAgenda = _agenda
+        .vigilar(widget.usuarioId, widget.temporada.id)
+        .listen(
+          (evento) {
+            if (!mounted) return;
+            if (evento == EventoAgenda.desconectada) return _alDesconectar();
+            _reconexion?.cancel();
+            _reconexion = null;
+            final previas = _actividades;
+            setState(() {
+              _actividades = switch (evento.actividad) {
+                // Tras un «Voy» basta con releer esa actividad.
+                final id? =>
+                  previas
+                      .then(
+                        (lista) async =>
+                            conCambios(lista, {id}, await _leerAgenda({id})),
+                      )
+                      .catchError(
+                        (Object _) => _leerAgenda(),
+                        test: (error) => error is! SesionCaducada,
+                      ),
+                null => _leerAgenda(),
+              };
+              _partido = _partidoDe(_actividades);
+            });
+          },
+          onError: (Object error) {
+            if (!mounted) return;
+            if (error is SesionCaducada) return widget.alCaducar();
+            _alDesconectar();
+          },
+        );
+  }
+
+  // El SDK reintenta los cortes de red; un canal cerrado del todo necesita
+  // una suscripción nueva. Al volver, «conectada» relee la agenda.
+  void _alDesconectar() {
+    if (mounted) _reconexion ??= Timer(const Duration(seconds: 10), _escuchar);
   }
 
   @override
   void dispose() {
+    _reconexion?.cancel();
     _cambiosAgenda?.cancel();
     super.dispose();
   }

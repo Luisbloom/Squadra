@@ -89,10 +89,13 @@ abstract interface class ServicioAgenda {
   Stream<EventoAgenda> vigilar(String cuenta, String temporada);
 
   /// Toda la agenda o, con [solo], esas actividades (las que sigan existiendo).
+  /// Con [solo], solo esas actividades; con [desdeDia], solo las de ese día o
+  /// posteriores.
   Future<List<Actividad>> listar(
     String cuenta,
     String temporada, {
     Set<String>? solo,
+    DateTime? desdeDia,
   });
   Future<void> guardar(
     String cuenta,
@@ -306,6 +309,7 @@ class AgendaSupabase implements ServicioAgenda {
     String cuenta,
     String temporada, {
     Set<String>? solo,
+    DateTime? desdeDia,
   }) async {
     if (solo != null && solo.isEmpty) return [];
     const limite = 100;
@@ -319,6 +323,13 @@ class AgendaSupabase implements ServicioAgenda {
           )
           .eq('temporada_id', temporada);
       if (solo != null) consulta = consulta.inFilter('id', [...solo]);
+      if (desdeDia != null) {
+        final dia = DateTime(desdeDia.year, desdeDia.month, desdeDia.day);
+        consulta = consulta.gte(
+          'fecha',
+          dia.toIso8601String().split('T').first,
+        );
+      }
       final pagina = await consulta
           .order('fecha', ascending: true)
           .order('hora_inicio', ascending: true)

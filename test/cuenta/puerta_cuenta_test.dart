@@ -300,6 +300,21 @@ void main() {
     },
   );
 
+  testWidgets('un diálogo abierto se cierra si la sesión termina', (
+    tester,
+  ) async {
+    final cuenta = _CuentaMemoria(_ana);
+    await _montar(tester, cuenta);
+    await _pulsar(tester, 'Mi perfil');
+    await _pulsar(tester, 'Eliminar mi cuenta');
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsOneWidget);
+    cuenta.eventos.add(null);
+    await tester.pumpAndSettle();
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('ENTRAR AL CLUB'), findsOneWidget);
+  });
+
   testWidgets(
     'reintenta la carga y descarta la respuesta tardía de otra cuenta',
     (tester) async {

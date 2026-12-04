@@ -370,10 +370,12 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
   Future<List<CitaJornada>> _citas() async {
     if (widget.activas.isEmpty) return const [];
     final servicio = widget.servicioAgenda ?? AgendaSupabase();
+    final ahora = DateTime.now();
     final listas = await Future.wait([
       for (final t in widget.activas)
         servicio
-            .listar(widget.cuenta, t.id)
+            // El menú solo muestra lo que queda: lo pasado no se descarga.
+            .listar(widget.cuenta, t.id, desdeDia: ahora)
             .then(
               (actividades) => [
                 for (final a in actividades)
@@ -381,7 +383,7 @@ class _MenuTemporadasState extends State<MenuTemporadas> {
               ],
             ),
     ]);
-    return citasPendientes([for (final l in listas) ...l], DateTime.now());
+    return citasPendientes([for (final l in listas) ...l], ahora);
   }
 
   Future<_DatosMenu> _leer() async {
