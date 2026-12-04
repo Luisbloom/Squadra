@@ -158,7 +158,7 @@ Cada pasada crea 4 temporadas y una cuenta solo puede crear 5 al día, así que 
 
 ## Textos legales y borrado de cuenta
 
-Los textos legales son páginas estáticas en [`web/legal/`](web/legal/) y se publican con la web en `https://squadra.lmpablos.com/legal/`: privacidad, términos, aviso legal, cookies y cómo eliminar la cuenta. Son la URL que pide Google Play. El registro exige marcar «Tengo 14 años o más y acepto…». Desde «Mi perfil», la Edge Function `eliminar-cuenta` borra los archivos con la API de Storage y después llama a `eliminar_cuenta`, que borra lo personal y anonimiza lo que comparten los equipos. Los movimientos de tesorería se conservan para que los saldos no cambien. Un responsable cede antes su cargo desde el panel del equipo, también en una temporada archivada. El detalle está en [`docs/legal/PLAN.md`](docs/legal/PLAN.md) y la prueba, en [`test/supabase/eliminar_cuenta.sql`](test/supabase/eliminar_cuenta.sql).
+Los textos legales son páginas estáticas en [`web/legal/`](web/legal/) y se publican con la web en `https://squadra.lmpablos.com/legal/`: privacidad, términos, aviso legal, cookies y cómo eliminar la cuenta. Se pueden leer sin iniciar sesión. El registro exige marcar «Tengo 14 años o más y acepto…». Desde «Mi perfil», la Edge Function `eliminar-cuenta` borra los archivos con la API de Storage y después llama a `eliminar_cuenta`, que borra lo personal y anonimiza lo que comparten los equipos. Los movimientos de tesorería se conservan para que los saldos no cambien. Un responsable cede antes su cargo desde el panel del equipo, también en una temporada archivada. El detalle está en [`docs/legal/PLAN.md`](docs/legal/PLAN.md) y la prueba, en [`test/supabase/eliminar_cuenta.sql`](test/supabase/eliminar_cuenta.sql).
 
 ## Ramas
 

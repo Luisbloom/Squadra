@@ -1,5 +1,5 @@
 -- Parte legal: ceder el cargo de responsable y eliminar la cuenta (derecho de
--- supresión del RGPD y requisito de Google Play).
+-- supresión del RGPD).
 begin;
 
 -- Ceder el cargo de responsable ----------------------------------------------

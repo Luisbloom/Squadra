@@ -7,7 +7,7 @@ Estado: **implementado, probado en local y en el Supabase alojado (sin desplegar
 - **Titular:** proyecto académico, sin actividad comercial. No hay razón social ni NIF. Se identifica como «el autor del proyecto», con un correo de contacto.
 - **Edad mínima: 14 años.** Es la edad del consentimiento digital en España (art. 7 LOPDGDD). Un menor de 14 necesita que su padre, madre o tutor gestione la cuenta.
 - **Contacto:** `privacidad@squadra.lmpablos.com`. **Hay que crear ese buzón o redirigirlo en IONOS.** El correo estará en una sola constante para poder cambiarlo.
-- **Borrar la cuenta** desde «Mi cuenta». Lo exigen el derecho de supresión del RGPD y Google Play.
+- **Borrar la cuenta** desde «Mi cuenta». Lo exige el derecho de supresión del RGPD.
 
 ## Skills
 
@@ -51,7 +51,7 @@ Instaladas con `find-skills`. Antes de instalarlas comprobé que solo tienen tex
 
 ### 1. Textos legales: páginas estáticas en `web/legal/`
 
-Son accesibles sin iniciar sesión. Google Play pide URL pública de privacidad y de borrado.
+Son accesibles sin iniciar sesión. Squadra no se publica en Google Play (la APK se reparte a mano), así que no hace falta registrar estas URL en ninguna tienda.
 - `privacidad.html`: responsable, datos, finalidades, bases legales (contrato e interés legítimo), encargados, transferencias, plazos de conservación, derechos y reclamación ante la AEPD, menores y seguridad.
 - `terminos.html`:
   - uso aceptable;
@@ -64,7 +64,7 @@ Son accesibles sin iniciar sesión. Google Play pide URL pública de privacidad 
   - ley española.
 - `aviso-legal.html`: datos de la LSSI adaptados a un proyecto académico.
 - `cookies.html`: solo almacenamiento técnico.
-- `eliminar-cuenta.html`: cómo borrar la cuenta desde la app o por correo, para Google Play.
+- `eliminar-cuenta.html`: cómo borrar la cuenta desde la app o por correo.
 
 ### 2. Dentro de la app
 
@@ -105,4 +105,3 @@ Las tablas de tesorería (`pagos`, `gastos`, `repartos`, `cargos_cuota`, `salida
 
 - Crear el buzón `privacidad@squadra.lmpablos.com` en IONOS.
 - Revisar los textos. **No son asesoramiento jurídico.** Antes de abrir Squadra a usuarios reales, o si deja de ser académico, conviene que los revise un profesional. En ese caso habría que añadir titular, NIF y domicilio.
-- En Google Play Console, poner las URL de `privacidad.html` y `eliminar-cuenta.html`.
