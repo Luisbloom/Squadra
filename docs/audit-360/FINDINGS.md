@@ -12,7 +12,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 | H-06 | MEDIO | Seguridad web | `web/_headers` (nuevo) | Sin `X-Frame-Options`/`frame-ancestors` ni HSTS | Corregido (falta desplegar) |
 | H-11 | MEDIO | Escalabilidad / corrección | `lib/gastos/servicio_gastos.dart:120-394`, `servicio_documentos.dart:53` | Tesorería y documentos sin paginar; el tope de filas de PostgREST cortaría sin avisar | Corregido |
 | H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Corregido (la lectura doble al abrir se mantiene a propósito) |
-| H-02 | MEDIO | Autenticación | Supabase Auth (hosted) | Protección de contraseñas filtradas desactivada | Pendiente (panel / plan) |
+| H-02 | MEDIO | Autenticación | Supabase Auth (hosted) | Protección de contraseñas filtradas desactivada | Descartado (requiere plan de pago) |
 | H-04 | BAJO | Rendimiento BD | `votos_mvp`, `privado.cola_push` | Claves ajenas sin índice | Corregido |
 | H-09 | BAJO | Funcional | `lib/cuenta/avisos_push.dart` | Token FCM renovado no se guardaba si los avisos se activaron en otra sesión | Corregido |
 | H-10 | BAJO | Funcional | `lib/cuenta/pantalla_mi_cuenta.dart` | Si fallan las estadísticas se compartía un póster con ceros | Corregido |
@@ -93,7 +93,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 ### H-14 · Sin resuscripción en la portada y el equipo (BAJO) · Corregido
 - **Corrección (2026-12-04):** `PortadaTemporada` y `PanelEquipo` usan el mismo `Timer` de 10 s que `PanelAgenda`. Si el canal se cierra o da error, se suscriben de nuevo, y el aviso `conectada` relee. Tests en `mis_temporadas_test` y `alineacion_test`.
 
-### H-02 · Contraseñas filtradas (MEDIO) · Pendiente
+### H-02 · Contraseñas filtradas (MEDIO) · Descartado
 Aviso del Security Advisor. Se activa en *Authentication → Policies*. Según la documentación de Supabase, requiere plan Pro.
 
 ### H-01, H-17, H-20 · Aceptados
