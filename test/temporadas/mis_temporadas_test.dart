@@ -367,6 +367,17 @@ void main() {
       agenda.eventos.add(EventoAgenda.revision);
       await tester.pumpAndSettle();
       expect(find.text('Equipo completo'), findsOneWidget);
+      // Si el canal se cierra del todo, la portada se vuelve a suscribir.
+      expect(agenda.vigilancias, 1);
+      agenda.eventos.add(EventoAgenda.desconectada);
+      await tester.pump(const Duration(seconds: 9));
+      expect(agenda.vigilancias, 1);
+      await tester.pump(const Duration(seconds: 1));
+      expect(agenda.vigilancias, 2);
+      final lecturas = agenda.lecturas;
+      agenda.eventos.add(EventoAgenda.conectada);
+      await tester.pumpAndSettle();
+      expect(agenda.lecturas, greaterThan(lecturas));
     },
   );
   testWidgets(

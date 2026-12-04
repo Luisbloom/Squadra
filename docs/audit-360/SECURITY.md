@@ -39,7 +39,7 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 - La `Idempotency-Key` es estable por aviso, destinatario y asunto.
 - El HTML escapa `&`, `<` y `>`. El contenido dinámico (nombres, conceptos) sale de la BD.
 - Que Resend acepte el envío no significa que llegue: el estado se guarda como `aceptado`, `rechazado` o `incierto` y la app nunca dice «entregado».
-- Sin dominio propio verificado, el remitente es `onboarding@resend.dev` y Resend solo entrega a la cuenta dueña de la clave. SPF, DKIM y DMARC no aplican hasta que se configure un dominio (ver PENDING).
+- Los correos salen de `avisos.lmpablos.com`, verificado en Resend con SPF y DKIM. El DMARC de `lmpablos.com` (`p=none`) también cubre el subdominio. Desde 2026-12-04 ese subdominio también recibe correo: `privacidad@avisos.lmpablos.com`.
 
 ## Secretos
 

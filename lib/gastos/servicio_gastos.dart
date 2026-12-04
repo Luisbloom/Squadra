@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/foundation.dart';
+import 'package:squadra/comun/paginas.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/balance/balance.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -119,15 +120,18 @@ class GastosSupabase implements ServicioGastos {
   @override
   Future<List<Gasto>> listar(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
-    final filas = await _cliente
-        .from('gastos')
-        .select(
-          'id,autor_id,pagador_id,concepto,importe_centimos,fecha,categoria,'
-          'modalidad,revision,repartos(usuario_id,orden,importe_centimos)',
-        )
-        .eq('temporada_id', temporada)
-        .order('fecha', ascending: false)
-        .order('id');
+    final filas = await leerTodo(
+      (desde, hasta) => _cliente
+          .from('gastos')
+          .select(
+            'id,autor_id,pagador_id,concepto,importe_centimos,fecha,categoria,'
+            'modalidad,revision,repartos(usuario_id,orden,importe_centimos)',
+          )
+          .eq('temporada_id', temporada)
+          .order('fecha', ascending: false)
+          .order('id')
+          .range(desde, hasta),
+    );
     _comprobarCuenta(cuenta);
     return filas.map(_gasto).toList();
   }
@@ -222,15 +226,18 @@ class GastosSupabase implements ServicioGastos {
   @override
   Future<List<Pago>> pagos(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
-    final filas = await _cliente
-        .from('pagos')
-        .select(
-          'id,de_id,a_id,cuota_id,importe_centimos,metodo,estado,'
-          'registrado_por,registrado_el',
-        )
-        .eq('temporada_id', temporada)
-        .order('registrado_el')
-        .order('id');
+    final filas = await leerTodo(
+      (desde, hasta) => _cliente
+          .from('pagos')
+          .select(
+            'id,de_id,a_id,cuota_id,importe_centimos,metodo,estado,'
+            'registrado_por,registrado_el',
+          )
+          .eq('temporada_id', temporada)
+          .order('registrado_el')
+          .order('id')
+          .range(desde, hasta),
+    );
     _comprobarCuenta(cuenta);
     return [
       for (final fila in filas)
@@ -251,15 +258,18 @@ class GastosSupabase implements ServicioGastos {
   @override
   Future<List<Cuota>> cuotas(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
-    final filas = await _cliente
-        .from('cuotas')
-        .select(
-          'id,concepto,creada_el,fecha_limite,de_saldo,'
-          'cargos_cuota(usuario_id,importe_centimos)',
-        )
-        .eq('temporada_id', temporada)
-        .order('creada_el', ascending: false)
-        .order('id');
+    final filas = await leerTodo(
+      (desde, hasta) => _cliente
+          .from('cuotas')
+          .select(
+            'id,concepto,creada_el,fecha_limite,de_saldo,'
+            'cargos_cuota(usuario_id,importe_centimos)',
+          )
+          .eq('temporada_id', temporada)
+          .order('creada_el', ascending: false)
+          .order('id')
+          .range(desde, hasta),
+    );
     _comprobarCuenta(cuenta);
     return [
       for (final fila in filas)
@@ -368,15 +378,19 @@ class GastosSupabase implements ServicioGastos {
   @override
   Future<List<SalidaCaja>> salidas(String cuenta, String temporada) async {
     _comprobarCuenta(cuenta);
-    final filas = await _cliente
-        .from('salidas_caja')
-        .select(
-          'id,concepto,importe_centimos,fecha,categoria,anulada_el,'
-          'beneficiario_id,confirmada_el',
-        )
-        .eq('temporada_id', temporada)
-        .order('fecha', ascending: false)
-        .order('creada_el', ascending: false);
+    final filas = await leerTodo(
+      (desde, hasta) => _cliente
+          .from('salidas_caja')
+          .select(
+            'id,concepto,importe_centimos,fecha,categoria,anulada_el,'
+            'beneficiario_id,confirmada_el',
+          )
+          .eq('temporada_id', temporada)
+          .order('fecha', ascending: false)
+          .order('creada_el', ascending: false)
+          .order('id')
+          .range(desde, hasta),
+    );
     _comprobarCuenta(cuenta);
     return [
       for (final fila in filas)

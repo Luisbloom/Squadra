@@ -382,6 +382,20 @@ void main() {
         final actividad = (await agendaAna.listar(idAna, temporada)).single;
         expect(actividad.respuestas, {idMarcos: respuesta});
       }
+      // El menú pide solo lo que queda desde un día: ese día entra, el
+      // siguiente ya no.
+      expect(
+        await agendaAna.listar(idAna, temporada, desdeDia: entrenamiento.fecha),
+        hasLength(1),
+      );
+      expect(
+        await agendaAna.listar(
+          idAna,
+          temporada,
+          desdeDia: entrenamiento.fecha.add(const Duration(days: 1)),
+        ),
+        isEmpty,
+      );
       await expectLater(
         agendaMarcos.participar(
           idMarcos,

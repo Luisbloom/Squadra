@@ -56,7 +56,7 @@ Hay tres tipos de cifra en este documento: **medida** (sale de una prueba), **es
 
 ## Qué haría falta para crecer
 
-1. **H-12** era lo que más ahorraba: releer solo lo que cambió, y no la agenda entera en todos los clientes. **Ya está hecho y desplegado.** Falta el menú, que baja la agenda entera para el próximo partido.
+1. **H-12** era lo que más ahorraba: releer solo lo que cambió, y no la agenda entera en todos los clientes. **Ya está hecho y desplegado.** El menú ya solo pide las actividades de hoy en adelante (2026-12-04).
 2. Plan Pro (25 $/mes, ver [COST_ANALYSIS.md](COST_ANALYSIS.md)) al acercarse a unos 5.000 registrados, o antes si Realtime llega a 150 conexiones.
-3. **H-11:** paginar tesorería antes de que una temporada pase de 1.000 movimientos.
+3. ~~**H-11:** paginar tesorería~~. Hecho el 2026-12-04: gastos, pagos, cuotas, salidas y documentos se leen por páginas de 500.
 4. Medir el plan contratado de verdad con una prueba de carga autorizada en un proyecto de staging, nunca en producción.
