@@ -10,14 +10,14 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 | H-07 | MEDIO | Integridad | `crear_temporada` + `formulario_temporada.dart` | Reintento tras perder la respuesta duplicaba la temporada | Corregido |
 | H-08 | MEDIO | Seguridad | `functions/pagar-con-tarjeta/index.ts` | La vuelta de Stripe aceptaba cualquier web (redirección abierta) | Corregido |
 | H-06 | MEDIO | Seguridad web | `web/_headers` (nuevo) | Sin `X-Frame-Options`/`frame-ancestors` ni HSTS | Corregido (falta desplegar) |
-| H-11 | MEDIO | Escalabilidad / corrección | `lib/gastos/servicio_gastos.dart:120-394`, `servicio_documentos.dart:53` | Tesorería y documentos sin paginar; el tope de filas de PostgREST cortaría sin avisar | Pendiente |
-| H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Corregido lo principal (el menú y las lecturas dobles, pendientes) |
+| H-11 | MEDIO | Escalabilidad / corrección | `lib/gastos/servicio_gastos.dart:120-394`, `servicio_documentos.dart:53` | Tesorería y documentos sin paginar; el tope de filas de PostgREST cortaría sin avisar | Corregido |
+| H-12 | MEDIO | Rendimiento | `panel_agenda`, `panel_equipo`, `portada_temporada`, `mis_temporadas` | Cada «Voy» hace que todos los conectados recarguen la agenda entera; lecturas dobles al abrir | Corregido (la lectura doble al abrir se mantiene a propósito) |
 | H-02 | MEDIO | Autenticación | Supabase Auth (hosted) | Protección de contraseñas filtradas desactivada | Pendiente (panel / plan) |
 | H-04 | BAJO | Rendimiento BD | `votos_mvp`, `privado.cola_push` | Claves ajenas sin índice | Corregido |
 | H-09 | BAJO | Funcional | `lib/cuenta/avisos_push.dart` | Token FCM renovado no se guardaba si los avisos se activaron en otra sesión | Corregido |
 | H-10 | BAJO | Funcional | `lib/cuenta/pantalla_mi_cuenta.dart` | Si fallan las estadísticas se compartía un póster con ceros | Corregido |
-| H-13 | BAJO | Sesión | 11 `showDialog` con navigator raíz | Un diálogo abierto sobrevive a la caducidad de la sesión | Pendiente |
-| H-14 | BAJO | Realtime | `portada_temporada.dart:95`, `panel_equipo.dart:62` | Sin resuscripción si el canal se cierra del todo | Pendiente |
+| H-13 | BAJO | Sesión | 11 `showDialog` con navigator raíz | Un diálogo abierto sobrevive a la caducidad de la sesión | Corregido |
+| H-14 | BAJO | Realtime | `portada_temporada.dart:95`, `panel_equipo.dart:62` | Sin resuscripción si el canal se cierra del todo | Corregido |
 | H-01 | INFO | Supabase advisor | 5 funciones `*_push` | `SECURITY DEFINER` ejecutables por `authenticated` | Aceptado |
 | H-17 | INFO | Supabase advisor | 3 índices `*_por_temporada` | «Índice sin usar» | Aceptado |
 | H-20 | INFO | Supabase advisor | 4 envoltorios de H-05 | Saldrán como «search_path mutable» | Aceptado |
@@ -68,11 +68,11 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 - **Evidencia:** `curl -I https://squadra.lmpablos.com/` solo devuelve `nosniff` y `referrer-policy`.
 - **Solución:** `web/_headers` con `X-Frame-Options: DENY`, `frame-ancestors 'none'` y HSTS. No se añade una CSP completa porque Flutter web carga fuentes y wasm externos; necesitaría su propio ensayo.
 
-### H-11 · Tesorería sin paginar (MEDIO) · Pendiente
+### H-11 · Tesorería sin paginar (MEDIO) · Corregido
 - `gastos`, `pagos`, `cuotas`, `salidas` y `documentos` se piden sin `.range()`. El balance se calcula en el cliente.
 - Si una temporada supera el tope de filas de PostgREST (1.000 por defecto en Supabase), los saldos saldrían mal sin ningún error.
 - Con el uso previsto (≈25 miembros, una temporada) no se llega, pero no hay ninguna protección.
-- Arreglo propuesto: paginar como ya hace `AgendaSupabase.listar`.
+- **Corrección (2026-12-04):** `leerTodo` (`lib/comun/paginas.dart`) pide páginas de 500 con `.range()` hasta recibir una incompleta. Lo usan `gastos`, `pagos`, `cuotas`, `salidas_caja` y `documentos`. Las salidas añaden `id` al orden, para que el corte entre páginas sea estable. Probado con `test/comun/paginas_test.dart` y con el recorrido real en la pila local.
 
 ### H-12 · Recargas completas por Realtime (MEDIO) · Corregido lo principal
 - Cada cambio de `revision_agenda` (cualquier «Voy») hacía que todos los clientes conectados a esa temporada volvieran a bajar la agenda entera.
@@ -83,7 +83,15 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
   - quien pulsa «Voy» también relee solo esa actividad;
   - las apps ya instaladas ignoran la columna y siguen recargando todo.
 - Probado con tests de widgets, con el cliente Realtime simulado (saltos y duplicados) y de extremo a extremo con Realtime real en la pila local (`recorrido_real_test`).
-- **Sigue pendiente:** el menú baja la agenda completa solo para calcular el próximo partido, y hay lecturas dobles al abrir.
+- **Resto (2026-12-04):** el menú pide solo las actividades de hoy en adelante (`listar(..., desdeDia:)`, que se traduce en `fecha >= hoy` en el servidor; probado en `recorrido_real_test`).
+- **Lectura doble al abrir: se mantiene a propósito.** La primera lectura sale antes de que el canal esté suscrito, y el aviso `conectada` relee para no perder un cambio que llegue entre medias. Quitarla cambiaría corrección por una lectura.
+
+### H-13 · Diálogos sobre el navegador raíz (BAJO) · Corregido
+- Los diálogos y selectores de fecha de la zona de cuenta se abrían en el navegador raíz. Si la sesión caducaba, el diálogo seguía encima del acceso.
+- **Corrección (2026-12-04):** `useRootNavigator: false` en los 10 que faltaban (agenda, calendario, cuotas y Mi perfil). Test: `puerta_cuenta_test` «un diálogo abierto se cierra si la sesión termina».
+
+### H-14 · Sin resuscripción en la portada y el equipo (BAJO) · Corregido
+- **Corrección (2026-12-04):** `PortadaTemporada` y `PanelEquipo` usan el mismo `Timer` de 10 s que `PanelAgenda`. Si el canal se cierra o da error, se suscriben de nuevo, y el aviso `conectada` relee. Tests en `mis_temporadas_test` y `alineacion_test`.
 
 ### H-02 · Contraseñas filtradas (MEDIO) · Pendiente
 Aviso del Security Advisor. Se activa en *Authentication → Policies*. Según la documentación de Supabase, requiere plan Pro.

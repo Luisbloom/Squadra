@@ -1,6 +1,6 @@
 # Plan: parte legal de Squadra
 
-Estado: **migración y función `eliminar-cuenta` desplegadas en producción y probadas** (2026-12-04). Falta publicar la web y la APK con la app nueva, después de fusionar el PR. Falta el PR, desplegar y la APK (punto 4). Rama de trabajo: `legal`, que sale de `preproduccion` y vuelve a ella con un PR.
+Estado: **terminado y en producción** (2026-12-04). La migración y la función `eliminar-cuenta` están desplegadas y probadas, la web está publicada con `web/legal/`, y hay una APK nueva. La rama `legal` se fusionó en `preproduccion` (PR #2) y de ahí pasó a `main` (PR #1).
 
 ## Decisiones del usuario
 
@@ -102,7 +102,7 @@ Las tablas de tesorería (`pagos`, `gastos`, `repartos`, `cargos_cuota`, `salida
 ## Lo que debe hacer el usuario
 
 - ~~Desplegar la migración y la Edge Function `eliminar-cuenta`~~. Hecho el 2026-12-04. Se probó en producción con dos cuentas desechables, que después se borraron: el responsable con equipo recibe el rechazo, una llamada sin sesión da 401, y el jugador queda anonimizado, sin foto en Storage y sin poder entrar ni renovar la sesión.
-- Publicar la web (con `web/legal/`) y generar la APK cuando el PR llegue a `main`.
+- ~~Publicar la web y generar la APK~~. Hecho el 2026-12-04, desde `main` (`7ec2058`). Los cinco textos llevan al pie el aviso de proyecto académico: no son asesoramiento jurídico.
 
 - **Buzón de privacidad, gratis con Resend:** `privacidad@avisos.lmpablos.com`. Recepción activada en Resend y registro `MX` `avisos` → `receive-euw1.forge.rmta.net` en IONOS, verificado el 2026-12-04. Los correos se leen en Resend → Emails → Receiving; hay que mirarlo de vez en cuando, porque la ley da un mes para responder. Se decidió no reenviarlos a Gmail para no guardar en producción una clave de Resend de acceso completo.
 - Revisar los textos. **No son asesoramiento jurídico.** Antes de abrir Squadra a usuarios reales, o si deja de ser académico, conviene que los revise un profesional. En ese caso habría que añadir titular, NIF y domicilio.
