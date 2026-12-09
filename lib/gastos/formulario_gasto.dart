@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -186,6 +187,7 @@ class _FormularioGastoState extends State<FormularioGasto> {
               TextFormField(
                 controller: _concepto,
                 enabled: _editable,
+                inputFormatters: [LengthLimitingTextInputFormatter(120)],
                 textCapitalization: TextCapitalization.sentences,
                 textInputAction: TextInputAction.next,
                 decoration: const InputDecoration(labelText: 'Concepto'),

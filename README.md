@@ -57,7 +57,7 @@ Para los avisos push genera las claves VAPID con `deno run supabase/functions/pu
 Para los avisos en la APK hace falta un proyecto de Firebase con la app `com.lmpablos.squadra`. Su `google-services.json` va a `android/app/` (no se sube a git; sin él la APK compila sin avisos). La clave de su cuenta de servicio se guarda como secreto `FIREBASE_SERVICE_ACCOUNT` (el JSON en una línea, con `project_id`, `client_email` y `private_key`).
 
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta','recibo') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }
@@ -130,9 +130,10 @@ flutter analyze
 flutter test
 flutter build web --dart-define-from-file=configuracion/.env
 node --experimental-transform-types --test test/correo/*.test.mjs
+cd supabase/functions; deno test --allow-all calendario push _compartido; cd ../..
 ```
 
-La última orden usa Node 24 para probar el correo y la entrega repetida de un evento firmado con proveedores simulados. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
+La orden de Node (versión 24) prueba el correo y la entrega repetida de un evento firmado con proveedores simulados. La de Deno prueba el calendario .ics, el cifrado de Web Push, la firma de FCM y el recibo en PDF. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
 
 ```json
 {
@@ -203,6 +204,7 @@ Esta compilación incorpora las credenciales de prueba. Elimina la copia tempora
 3. Para ensayar con las mismas dos sesiones, el responsable puede cambiar el cargo de Ana a entrenadora después de la prueba de Agenda. Desde la cuenta con ese cargo, abre Gastos en la temporada activa. Registra, por ejemplo, 10 € de material a partes iguales entre tres jugadores. Selecciónalos en el orden en que quieres asignar los céntimos sobrantes. Guarda y vuelve a abrir el gasto. El detalle debe mostrar 3,34 € para el primero y 3,33 € para cada uno de los otros dos. Puedes repetirlo con otro importe y otros miembros.
 4. Para demostrar también los cobros, el responsable crea una cuota de 10 € por jugador para Ana y Marcos. Desde cada cuenta, abre su cuota y completa Checkout en modo de prueba. En Tesorería comprueba que ambas cuotas figuran pagadas, que la caja ha sumado exactamente 20 € y que cada jugador recibe un único recibo.
 5. Abre el documento de demo desde una cuenta miembro. Entra como Nora y comprueba que esa temporada no aparece. El segundo recorrido de integración comprueba además la denegación de descarga y firma de enlaces con esa cuenta.
-6. Archiva la temporada de la demostración y verifica que la agenda y el balance siguen disponibles para consulta.
+6. Ampliación (opcional): con la convocatoria de un partido llena, un jugador marca «Voy» y queda en la lista de espera; cuando un convocado marca «No voy», el primero en espera entra y recibe el aviso push. En un partido ya jugado, la capitana rellena el acta, los convocados votan al MVP y, al cerrar la votación, la carta del ganador pasa a oro.
+7. Archiva la temporada de la demostración y verifica que la agenda y el balance siguen disponibles para consulta.
 
 [Enunciado y criterios de aceptación](docs/requisitos.md) · [Estado del proyecto](docs/plan.md)

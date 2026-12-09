@@ -1,5 +1,6 @@
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/agenda/actividad.dart';
 import 'package:squadra/agenda/servicio_agenda.dart';
 import 'package:squadra/comun/fecha.dart';
@@ -202,6 +203,12 @@ class _FormularioActividadState extends State<FormularioActividad> {
   }) => TextFormField(
     controller: campo,
     enabled: _editable,
+    // Los mismos topes que la base de datos.
+    inputFormatters: [
+      LengthLimitingTextInputFormatter(
+        multilinea ? 1000 : (campo == _direccion ? 200 : 120),
+      ),
+    ],
     textCapitalization: TextCapitalization.sentences,
     textInputAction: multilinea
         ? TextInputAction.newline
