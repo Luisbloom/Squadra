@@ -112,7 +112,7 @@ Todo el dinero va a la caja del equipo, nunca entre compañeros. Tres pestañas:
 
 ![Caja del equipo](capturas/app-caja.jpg)
 
-El jugador ve solo lo suyo: lo que tiene que pagar, cada cuota con su fecha límite y el botón «Pagar con tarjeta».
+El jugador ve solo lo suyo: lo que tiene que pagar, cada cuota con su fecha límite y el botón «Pagar con tarjeta». Cuando un pago está confirmado, «Recibo» descarga su recibo en PDF.
 
 ![Tesorería vista por un jugador, con sus tres cuotas pendientes](capturas/app-tesoreria.jpg)
 
@@ -251,7 +251,7 @@ erDiagram
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
 | Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **47 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **48 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
@@ -395,7 +395,7 @@ sequenceDiagram
 | Invitación | `avisos` | El responsable invita a alguien |
 | Cuota nueva | `avisos` | Se crea una cuota (no se avisa a quien la crea) |
 | Recordatorio | `recordatorios` (pg_cron, cada 15 min de 08:00 a 22:45 UTC) | Una cuota vencida sigue sin pagar |
-| Recibo | `stripe-webhook` | Stripe confirma un pago |
+| Recibo, con el recibo en PDF adjunto | `stripe-webhook` | Stripe confirma un pago |
 | Confirmación de alta y recuperación de contraseña | Supabase Auth, por el SMTP de Resend | Alguien se registra con correo o pide una contraseña nueva |
 
 - La base de datos decide a quién va cada correo y qué dice; la app solo pide «avisa de esta invitación».
@@ -410,6 +410,10 @@ sequenceDiagram
 ![Trabajo de pg_cron de los recordatorios](capturas/supabase-cron.jpg)
 
 En las capturas de Stripe, Resend y Google se han ocultado los correos personales y los secretos.
+
+### Recibos en PDF
+
+Cada pago confirmado a la caja tiene un recibo en PDF: número (`R-AAAAMMDD-` y el principio del identificador del pago), fecha, quién pagó, concepto, equipo, temporada, forma de pago e importe. Lo genera el servidor (`_compartido/recibo_pdf.ts`, un PDF de una página escrito sin dependencias) con los datos de `datos_recibo`, que solo los devuelve a quien pagó y al propio servidor. Va adjunto al correo «Pago confirmado» y se descarga en Tesorería con «Recibo» (función `recibo`). Es un justificante, no una factura: el equipo no tiene datos fiscales y los pagos son de prueba.
 
 ### Avisos push
 
@@ -456,10 +460,10 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Tipo | Qué cubre | Cómo se lanza |
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
-| Widget y unidad (138) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Widget y unidad (139) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (6) | Checkout, webhook, eventos repetidos y recibos con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
-| SQL (10 archivos) | Cuotas, recibos, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, borrado de cuenta y la demo; terminan en `rollback` |
-| Deno (3) | Calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM | `deno test` en `supabase/functions/` |
+| SQL (11 archivos) | Cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, borrado de cuenta y la demo; terminan en `rollback` |
+| Deno (4) | Calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF | `deno test` en `supabase/functions/` |
 | Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` | `test/supabase/*.sql` |
 | Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
 | Interfaz en Chrome (2) | Agenda en dos sesiones a la vez y foto de perfil | `flutter drive` con ChromeDriver |
@@ -471,7 +475,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 47 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 48 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
 
 ---
 

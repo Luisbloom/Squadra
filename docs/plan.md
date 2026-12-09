@@ -199,6 +199,10 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 - Suscribir la agenda desde Google Calendar con «Suscribirme al calendario» en Mi perfil y comprobar que aparecen los partidos.
 
+## Recibos en PDF · 09/12 (a petición del usuario)
+
+- [x] R1. Cada pago confirmado a la caja tiene su recibo en PDF, adjunto al correo «Pago confirmado» y descargable desde Tesorería («Recibo»). `datos_recibo` (migración `20261209100000_recibo_pdf.sql`) solo da los datos a quien pagó y al servidor; `_compartido/recibo_pdf.ts` escribe el PDF sin dependencias; función `recibo` para la descarga. No es una factura. Pruebas: Deno (`recibo_pdf_test.ts`: xref, longitud, tildes y «€» en WinAnsi, paréntesis), Node (el correo del recibo lleva el PDF y el reintento lo repite igual), SQL (`test/supabase/recibo_pdf.sql`: sin recibo antes de confirmar, un compañero no lo ve, el servidor sí, anónimo sin permiso) y widget (solo quien pagó ve «Recibo»). pdf.js lee el texto completo y lo dibuja.
+
 ## Revisión antes de la entrega · 09/12
 
 `flutter analyze` sin avisos, 138 pruebas de Flutter y 6 de Node en verde. `scripts/demo-local.ps1 -Probar` regeneró la demo desde cero: `test/supabase/demo.sql`, los otros nueve SQL y los dos recorridos reales pasan. Las 7 Edge Functions están activas en el proyecto alojado. Documentación puesta al día con las ampliaciones del 01 al 04/12.

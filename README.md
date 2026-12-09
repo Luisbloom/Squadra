@@ -57,7 +57,7 @@ Para los avisos push genera las claves VAPID con `deno run supabase/functions/pu
 Para los avisos en la APK hace falta un proyecto de Firebase con la app `com.lmpablos.squadra`. Su `google-services.json` va a `android/app/` (no se sube a git; sin él la APK compila sin avisos). La clave de su cuenta de servicio se guarda como secreto `FIREBASE_SERVICE_ACCOUNT` (el JSON en una línea, con `project_id`, `client_email` y `private_key`).
 
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta','recibo') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }
@@ -130,10 +130,10 @@ flutter analyze
 flutter test
 flutter build web --dart-define-from-file=configuracion/.env
 node --experimental-transform-types --test test/correo/*.test.mjs
-cd supabase/functions; deno test --allow-all calendario push; cd ../..
+cd supabase/functions; deno test --allow-all calendario push _compartido; cd ../..
 ```
 
-La orden de Node (versión 24) prueba el correo y la entrega repetida de un evento firmado con proveedores simulados. La de Deno prueba el calendario .ics, el cifrado de Web Push y la firma de FCM. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
+La orden de Node (versión 24) prueba el correo y la entrega repetida de un evento firmado con proveedores simulados. La de Deno prueba el calendario .ics, el cifrado de Web Push, la firma de FCM y el recibo en PDF. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
 
 ```json
 {

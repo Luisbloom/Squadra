@@ -2,6 +2,8 @@ import 'package:squadra/comun/lectura.dart';
 
 import 'dart:async';
 
+import 'package:file_picker/file_picker.dart';
+
 import 'package:flutter/material.dart';
 import 'package:squadra/comun/avisos.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -180,6 +182,17 @@ class _PanelBalanceState extends State<PanelBalance> {
       if (mounted) setState(() => _ocupado = false);
     }
   }
+
+  Future<void> _descargarRecibo(Pago pago) => _cambiar(() async {
+    final pdf = await _servicio.recibo(widget.cuenta, pago.id);
+    final guardado = await FilePicker.saveFile(
+      fileName: 'recibo-squadra-${pago.id.substring(0, 8)}.pdf',
+      bytes: pdf,
+      mimeType: 'application/pdf',
+      dialogTitle: 'Guardar el recibo',
+    );
+    return guardado == null ? 'Recibo no guardado.' : 'Recibo descargado.';
+  });
 
   Future<void> _cobrarSaldos() async {
     final seguro = await confirmar(
@@ -490,6 +503,8 @@ class _PanelBalanceState extends State<PanelBalance> {
                 alEditar: activo
                     ? (c, cargo) => _editarCargo(c, cargo, nombre)
                     : null,
+                // También en una temporada archivada: solo se lee.
+                alRecibo: _ocupado ? null : _descargarRecibo,
               ),
             ],
             _Vista.saldos => [
