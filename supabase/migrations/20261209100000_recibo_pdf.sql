@@ -1,6 +1,8 @@
 -- Datos del recibo en PDF de un pago confirmado a la caja. Solo los ve quien
 -- pagó (para descargarlo) y el servidor (para adjuntarlo al correo).
-create function public.datos_recibo(p_pago uuid)
+-- Como el resto: la función con privilegios vive en privado y public solo la
+-- envuelve.
+create function privado.datos_recibo(p_pago uuid)
 returns table (
     numero text,
     fecha timestamptz,
@@ -24,5 +26,19 @@ language sql stable security definer set search_path = '' as $$
     where p.id = p_pago and p.estado = 'confirmado' and p.a_id is null
         and (p.de_id = (select auth.uid()) or (select auth.role()) = 'service_role')
 $$;
-revoke all on function public.datos_recibo(uuid) from public, anon;
-grant execute on function public.datos_recibo(uuid) to authenticated, service_role;
+create function public.datos_recibo(p_pago uuid)
+returns table (
+    numero text,
+    fecha timestamptz,
+    importe_centimos bigint,
+    concepto text,
+    equipo text,
+    temporada text,
+    pagador text,
+    metodo text
+)
+language sql stable security invoker set search_path = ''
+as $$ select * from privado.datos_recibo(p_pago) $$;
+revoke all on function privado.datos_recibo(uuid), public.datos_recibo(uuid) from public, anon;
+grant execute on function privado.datos_recibo(uuid), public.datos_recibo(uuid)
+    to authenticated, service_role;
