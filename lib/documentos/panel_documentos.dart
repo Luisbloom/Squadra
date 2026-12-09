@@ -1,6 +1,7 @@
 import 'package:squadra/comun/lectura.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -668,6 +669,7 @@ class _FormularioDocumentoState extends State<_FormularioDocumento> {
             TextFormField(
               controller: _titulo,
               autofocus: true,
+              inputFormatters: [LengthLimitingTextInputFormatter(120)],
               decoration: const InputDecoration(labelText: 'Título'),
               textInputAction: TextInputAction.done,
               onFieldSubmitted: (_) => _enviar(),

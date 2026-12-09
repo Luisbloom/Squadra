@@ -72,11 +72,17 @@ export async function quienLlama(peticion: Request): Promise<Llamada> {
 }
 
 export type Correo = { correo: string; asunto: string; texto: string };
+export type Adjunto = { filename: string; content: string }; // contenido en base64
 
 /// Envía cada correo con Resend. [clave] evita duplicados si el mismo aviso se
 /// pide dos veces. Un correo que falla no para a los demás: los avisos
 /// acompañan, nunca deciden si algo se guardó.
-export async function enviarCorreo(c: Correo, clave: string, tipo: TipoCorreo): Promise<"aceptado" | "rechazado" | "incierto"> {
+export async function enviarCorreo(
+  c: Correo,
+  clave: string,
+  tipo: TipoCorreo,
+  adjuntos: Adjunto[] = [],
+): Promise<"aceptado" | "rechazado" | "incierto"> {
   const apiKey = Deno.env.get("RESEND_API_KEY");
   // Sin dominio propio, Resend solo deja enviar desde su dirección de pruebas
   // y solo a la cuenta dueña de la clave.
@@ -99,6 +105,7 @@ export async function enviarCorreo(c: Correo, clave: string, tipo: TipoCorreo): 
         subject: c.asunto,
         text: c.texto + "\n\nAbrir Squadra: " + webSquadra,
         html: plantillaCorreo(c.asunto, c.texto, tipo),
+        ...(adjuntos.length ? { attachments: adjuntos } : {}),
       }),
     });
     if (respuesta.ok) {

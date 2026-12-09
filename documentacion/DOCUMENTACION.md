@@ -42,7 +42,7 @@ El enunciado de la asignatura es «Viaje en Común»: una app para organizar un 
 | Liquidación de saldos (ampliación) | Tesorería: cuotas, caja del equipo, cobro de saldos y reembolsos |
 | Documentos del viaje | Documentos del equipo (reglamentos, reservas, recibos) |
 
-Además de lo que pide el enunciado, Squadra añade asistencia y convocatoria por partido, alineación en una pista dibujada, cartas de jugador con foto, cobros reales en modo prueba de Stripe, avisos por correo y recordatorios automáticos.
+Además de lo que pide el enunciado, Squadra añade asistencia y convocatoria por partido con lista de espera, alineación en una pista dibujada, acta del partido y voto al MVP, cartas de jugador con foto y estadísticas, cobros reales en modo prueba de Stripe, avisos por correo y push, recordatorios automáticos, agenda en el calendario del móvil y exportación de gastos a CSV.
 
 ---
 
@@ -72,11 +72,19 @@ Cada sección tiene su color y su bloque: la Agenda con el próximo partido, la 
 
 ### 2.4 Agenda, asistencia y convocatoria
 
-Responsable, entrenador y capitán crean y editan actividades: fecha, hora, pabellón, dirección («Cómo llegar» abre el mapa), hora de convocatoria y equipamiento. Cada miembro responde «Voy» o «No voy» a partidos y entrenamientos; quien edita ve el recuento y, en los partidos, convoca hasta 14 jugadores de entre los que han dicho que van. Los cambios llegan en directo a quien tenga la agenda abierta.
+Responsable, entrenador y capitán crean y editan actividades: fecha, hora, pabellón, dirección («Cómo llegar» abre el mapa), hora de convocatoria y equipamiento. Cada miembro responde «Voy» o «No voy» a partidos y entrenamientos. En los partidos, «Voy» convoca directamente mientras queden plazas (14); si no, el jugador pasa al final de la **lista de espera**, y una baja da la plaza al primero de la lista. El cuerpo técnico puede reordenar la lista y elegir a quién sustituye un convocado. Los cambios llegan en directo a quien tenga la agenda abierta.
 
 ![Agenda con el próximo partido y un entrenamiento con su respuesta de asistencia](capturas/app-agenda.jpg)
 
-### 2.5 Plantilla y alineación
+### 2.5 Acta del partido y MVP
+
+Cuando un partido ya ha empezado, el cuerpo técnico rellena el **acta**: el resultado y los goles y asistencias de cada convocado. Durante 24 horas los convocados votan al **MVP** (un voto por cabeza, nunca a uno mismo, se puede cambiar mientras siga abierta). El recuento solo se ve al cerrar la votación y un empate da un MVP compartido. Las estadísticas suben a la carta del jugador: partidos, goles y asistencias, carta de oro si ha sido MVP alguna vez y el distintivo «MVP» si lo fue en el último partido.
+
+![Acta abierta vista por el responsable](capturas/ampliacion/acta-abierta-responsable-1440.png)
+
+![Acta cerrada con el MVP, vista por un jugador en el móvil](capturas/ampliacion/acta-cerrada-jugador-390.png)
+
+### 2.6 Plantilla y alineación
 
 «Equipo completo» lista a los miembros con su cargo y permiso; el responsable invita (el código se ve en grande para compartirlo), cambia cargos y revoca invitaciones pendientes. En «Próximo partido», los convocados se colocan en la pista por posición (portero, cierre, alas y pívot) y el resto va al banquillo; cada partido conserva su alineación.
 
@@ -84,13 +92,13 @@ Responsable, entrenador y capitán crean y editan actividades: fecha, hora, pabe
 
 ![Equipo completo con el cargo y el permiso de cada miembro](capturas/app-equipo.jpg)
 
-### 2.6 Gastos compartidos
+### 2.7 Gastos compartidos
 
-Cualquier miembro con permiso de edición registra quién pagó, cuánto y entre quiénes se reparte, a partes iguales o con importes propios. Se filtran por categoría (pista, inscripción, arbitraje, equipaciones, balones, transporte, otros) y por quién pagó. Un gasto mal registrado no se edita en silencio: se **rectifica** y queda el historial de versiones.
+Cualquier miembro con permiso de edición registra quién pagó, cuánto y entre quiénes se reparte, a partes iguales o con importes propios. Se filtran por categoría (pista, inscripción, arbitraje, equipaciones, balones, transporte, otros) y por quién pagó. «Exportar CSV» descarga una fila por participante y el resumen de saldos con su estado («Pagado», «Devuelto», «Al día» o «Pendiente»). Un gasto mal registrado no se edita en silencio: se **rectifica** y queda el historial de versiones.
 
 ![Gastos compartidos con su total y sus categorías](capturas/app-gastos.jpg)
 
-### 2.7 Tesorería
+### 2.8 Tesorería
 
 Todo el dinero va a la caja del equipo, nunca entre compañeros. Tres pestañas:
 
@@ -104,19 +112,23 @@ Todo el dinero va a la caja del equipo, nunca entre compañeros. Tres pestañas:
 
 ![Caja del equipo](capturas/app-caja.jpg)
 
-El jugador ve solo lo suyo: lo que tiene que pagar, cada cuota con su fecha límite y el botón «Pagar con tarjeta».
+El jugador ve solo lo suyo: lo que tiene que pagar, cada cuota con su fecha límite y el botón «Pagar con tarjeta». Cuando un pago está confirmado, «Recibo» descarga su recibo en PDF.
 
 ![Tesorería vista por un jugador, con sus tres cuotas pendientes](capturas/app-tesoreria.jpg)
 
-### 2.8 Documentos
+### 2.9 Documentos
 
 Reglamentos, reservas de pista o recibos en PDF, JPEG o PNG de hasta 10 MB. Los ven todos los miembros; los suben quienes pueden editar. Cada documento muestra quién lo subió y cuándo.
 
 ![Documentos del equipo](capturas/app-documentos.jpg)
 
-### 2.9 Mi perfil
+### 2.10 Mi perfil
 
-La carta del jugador con su posición y dorsal, la foto (se encuadra y se comprime en el propio dispositivo), el nombre visible y las temporadas de la cuenta con su cargo.
+La carta del jugador con su posición, dorsal y estadísticas, la foto (se encuadra y se comprime en el propio dispositivo), el nombre visible y las temporadas de la cuenta con su cargo. Desde aquí también se:
+
+- **comparte la carta** como imagen 1080 × 1350 con el menú del sistema;
+- **suscribe la agenda al calendario** del móvil o de Google con un enlace `webcal://` privado, que se puede cambiar si se ha compartido por error;
+- **activan los avisos push** del dispositivo: «Has entrado en la convocatoria», «Eres el 1.º en espera» y el recordatorio la víspera del partido. En la web usan Web Push y en la APK, Firebase Cloud Messaging.
 
 ![Mi perfil con la carta de jugador y las temporadas de la cuenta](capturas/app-perfil.jpg)
 
@@ -166,6 +178,8 @@ flowchart LR
     Google["Google OAuth"]
     Stripe["Stripe Checkout<br/>(modo prueba)"]
     Resend["Resend"]
+    Push["Web Push y FCM"]
+    Cal["Calendario<br/>(Google, iOS…)"]
 
     App -- "inicio de sesión" --> Auth
     Auth <--> Google
@@ -176,7 +190,9 @@ flowchart LR
     EF --> Stripe
     Stripe -- "webhook firmado" --> EF
     EF --> Resend
-    CR -- "recordatorios" --> EF
+    CR -- "recordatorios y avisos" --> EF
+    EF --> Push --> App
+    Cal -- "enlace .ics privado" --> EF
 ```
 
 **La regla de todo el proyecto: la app nunca decide nada que importe.** Lee lo que RLS le deja ver y escribe siempre a través de funciones de la base de datos o de Edge Functions, que comprueban permisos, importes y estados en el servidor.
@@ -189,13 +205,14 @@ flowchart LR
 | `cuenta/` | Acceso, registro, Google, recuperación, Mi perfil y la foto de la carta |
 | `temporadas/` | Mis temporadas, la ficha y la portada de cada temporada, formularios |
 | `equipo/` | Plantilla, invitaciones, cargos, alineación y la animación de «¡Nuevo fichaje!» |
-| `agenda/` | Actividades, asistencia, convocatoria y suscripción en directo |
+| `agenda/` | Actividades, asistencia, convocatoria con lista de espera, suscripción en directo y enlace al calendario |
+| `partido/` | Acta del partido y voto al MVP |
 | `gastos/` | Gastos compartidos, reparto en céntimos, rectificación y su servicio |
 | `balance/` | Tesorería: cobros, saldos, caja, pagos con tarjeta y reembolsos |
 | `documentos/` | Subida con progreso, apertura con enlace firmado y retirada |
 | `plantilla/` | La carta de jugador y su foto |
 | `tema/` | Colores, tipografías y componentes comunes (carpeta, mosaicos, barras) |
-| `comun/` | Avisos por correo, fechas, identificadores y estados de lectura |
+| `comun/` | Avisos por correo y push, fechas, identificadores, estados de lectura y la ubicación en la URL de la web |
 
 Cada módulo separa la **pantalla** (widgets), el **servicio** (las llamadas a Supabase detrás de una interfaz, que en las pruebas se sustituye por un doble) y la **lógica pura** (reparto, saldos, alineación), que se prueba sin red.
 
@@ -217,19 +234,24 @@ erDiagram
     cuotas ||--o{ pagos : recibe
     temporadas ||--o{ salidas_caja : "reembolsos"
     temporadas ||--o{ fichas_documentos : guarda
+    actividades ||--o| actas : "resultado"
+    actividades ||--o{ estadisticas_partido : "goles y asistencias"
+    actividades ||--o{ votos_mvp : "un voto por convocado"
+    miembros ||--o| calendarios : "enlace .ics"
     perfiles ||--o{ miembros : "es miembro"
 ```
 
 | Bloque | Tablas |
 |---|---|
 | Equipo | `temporadas`, `miembros` (cargo, posición, dorsal, puesto en pista), `perfiles`, `invitaciones` |
-| Agenda | `actividades`, `asistencias` (respuesta, convocado y puesto en ese partido) |
+| Agenda | `actividades`, `asistencias` (respuesta, convocado, lista de espera y puesto en ese partido), `calendarios` (enlace .ics por miembro) |
+| Partido | `actas`, `estadisticas_partido`, `votos_mvp` |
 | Gastos | `gastos`, `repartos`, `rectificaciones_gasto` y la vista `saldos` |
 | Tesorería | `cuotas`, `cargos_cuota`, `pagos`, `salidas_caja`, `transferencias` (históricas) |
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
-| Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta` |
+| Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **36 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **48 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
@@ -373,10 +395,12 @@ sequenceDiagram
 | Invitación | `avisos` | El responsable invita a alguien |
 | Cuota nueva | `avisos` | Se crea una cuota (no se avisa a quien la crea) |
 | Recordatorio | `recordatorios` (pg_cron, cada 15 min de 08:00 a 22:45 UTC) | Una cuota vencida sigue sin pagar |
-| Recibo | `stripe-webhook` | Stripe confirma un pago |
+| Recibo, con el recibo en PDF adjunto | `stripe-webhook` | Stripe confirma un pago |
+| Confirmación de alta y recuperación de contraseña | Supabase Auth, por el SMTP de Resend | Alguien se registra con correo o pide una contraseña nueva |
 
 - La base de datos decide a quién va cada correo y qué dice; la app solo pide «avisa de esta invitación».
-- Todos usan la misma plantilla y salen de `recibos@avisos.lmpablos.com`, un dominio verificado con SPF, DKIM y DMARC.
+- Todos usan la misma plantilla y salen de `avisos.lmpablos.com`, un dominio verificado con SPF, DKIM y DMARC. Los de la app salen de `recibos@` y los de Auth, de `no-responder@` (plantillas en `supabase/templates/`).
+- Las consultas de privacidad llegan a `privacidad@avisos.lmpablos.com` y se leen en Resend.
 - Cada envío lleva una `Idempotency-Key`: un reintento no duplica el correo. Si Resend falla, el envío queda pendiente y el cron lo reintenta; la app avisa al responsable si una invitación no se pudo entregar.
 
 ![Registro de envíos en Resend](capturas/resend-correos.jpg)
@@ -386,6 +410,18 @@ sequenceDiagram
 ![Trabajo de pg_cron de los recordatorios](capturas/supabase-cron.jpg)
 
 En las capturas de Stripe, Resend y Google se han ocultado los correos personales y los secretos.
+
+### Recibos en PDF
+
+Cada pago confirmado a la caja tiene un recibo en PDF: número (`R-AAAAMMDD-` y el principio del identificador del pago), fecha, quién pagó, concepto, equipo, temporada, forma de pago e importe. Lo genera el servidor (`_compartido/recibo_pdf.ts`, un PDF de una página escrito sin dependencias) con los datos de `datos_recibo`, que solo los devuelve a quien pagó y al propio servidor. Va adjunto al correo «Pago confirmado» y se descarga en Tesorería con «Recibo» (función `recibo`). Es un justificante, no una factura: el equipo no tiene datos fiscales y los pagos son de prueba.
+
+### Avisos push
+
+La función `push` envía los avisos que deja en `privado.cola_push` la base de datos: entrar en la convocatoria (también por promoción desde la lista de espera), pasar a ser el primero en espera y el recordatorio de la víspera del partido. Nadie recibe aviso por algo que ha hecho él mismo. Los navegadores reciben Web Push cifrado y firmado con VAPID; la APK, Firebase Cloud Messaging con la cuenta de servicio guardada como secreto. Un dispositivo que responde 404 o 410 se borra; un 5xx se reintenta con espera creciente.
+
+### Agenda en el calendario
+
+La función `calendario` no pide sesión: con el token privado del miembro devuelve la agenda de la temporada en iCalendar (zona de Madrid, líneas de 75 octetos). Un token inventado o anulado devuelve 404. El token cambia con «Cambiar enlace» y se anula al salir de la temporada.
 
 ---
 
@@ -424,9 +460,11 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Tipo | Qué cubre | Cómo se lanza |
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
-| Widget y unidad (114) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
-| Correo y pagos (5) | Checkout, webhook, eventos repetidos y recibos con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
-| SQL (5 archivos) | Cuotas, recibos, rectificaciones, convocatoria y la demo; terminan en `rollback` | `test/supabase/*.sql` |
+| Widget y unidad (139) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Correo y pagos (6) | Checkout, webhook, eventos repetidos y recibos con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
+| SQL (11 archivos) | Cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, borrado de cuenta y la demo; terminan en `rollback` |
+| Deno (4) | Calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF | `deno test` en `supabase/functions/` |
+| Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` | `test/supabase/*.sql` |
 | Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
 | Interfaz en Chrome (2) | Agenda en dos sesiones a la vez y foto de perfil | `flutter drive` con ChromeDriver |
 
@@ -437,7 +475,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 36 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 48 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
 
 ---
 
@@ -450,7 +488,8 @@ Con dos sesiones abiertas a la vez (dos perfiles de navegador):
 3. Se registra un gasto de 10,00 € entre tres personas (3,34 / 3,33 / 3,33) y se consultan los saldos, que cuadran a cero.
 4. El responsable crea una cuota; un jugador la paga en Stripe con una tarjeta de prueba, el pago entra en la caja y llega el recibo.
 5. Un miembro abre un documento; Nora, ajena a la temporada, no la ve ni puede descargar sus archivos.
-6. Se archiva la temporada: la agenda y el balance siguen consultables, pero ya no se pueden modificar.
+6. Opcional, la ampliación: con la convocatoria llena, un jugador marca «Voy» y entra en la lista de espera; cuando un convocado se da de baja, ocupa su plaza y le llega el aviso. Tras el partido, el capitán rellena el acta, los convocados votan al MVP y la carta del ganador pasa a oro.
+7. Se archiva la temporada: la agenda y el balance siguen consultables, pero ya no se pueden modificar.
 
 ---
 
@@ -469,4 +508,5 @@ Con dos sesiones abiertas a la vez (dos perfiles de navegador):
 - Stripe en **modo prueba**: no se cobra dinero real.
 - En web, la barra de progreso de una subida salta al final, porque el navegador envía el archivo de una vez; en Android avanza por trozos.
 - Una subida que se abandona a medias deja una reserva invisible que no se limpia sola.
-- El APK firmado no se ha probado todavía en un dispositivo físico.
+- Todo funciona en los planes gratuitos: Resend envía hasta 100 correos al día entre la app y Auth, y la capacidad de Supabase está estimada, no medida en el proyecto alojado ([auditoría](../docs/audit-360/SCALABILITY.md)).
+- La APK se reparte a mano; Squadra no se publica en Google Play.

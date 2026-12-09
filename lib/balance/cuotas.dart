@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -23,6 +24,7 @@ class BloqueCuotas extends StatelessWidget {
     required this.alPagar,
     required this.alEliminar,
     this.alEditar,
+    this.alRecibo,
   });
 
   final String cuenta;
@@ -39,6 +41,22 @@ class BloqueCuotas extends StatelessWidget {
 
   /// Cambiar el importe de alguien que aún no lo ha pagado.
   final void Function(Cuota, CargoCuota)? alEditar;
+
+  /// Descargar el recibo en PDF de un pago propio ya confirmado.
+  final ValueChanged<Pago>? alRecibo;
+
+  /// El pago confirmado de [cargo] si es de quien mira, para su recibo.
+  Pago? _pagoPropio(Cuota cuota, CargoCuota cargo) {
+    if (cargo.usuarioId != cuenta) return null;
+    final pago = pagoDelCargo(pagos, cuota.id, cargo.usuarioId);
+    return pago?.estado == EstadoPago.confirmado ? pago : null;
+  }
+
+  Widget _botonRecibo(Pago pago) => OutlinedButton.icon(
+    onPressed: alRecibo == null ? null : () => alRecibo!(pago),
+    icon: const Icon(Icons.receipt_long_outlined),
+    label: const Text('Recibo'),
+  );
 
   String _nombre(String id) =>
       (miembros.where((m) => m.usuarioId == id).firstOrNull?.nombre ??
@@ -176,7 +194,10 @@ class BloqueCuotas extends StatelessWidget {
                           ),
                       ],
                     )
-                  : null,
+                  : switch (_pagoPropio(cuota, cargo)) {
+                      final pago? => _botonRecibo(pago),
+                      null => null,
+                    },
             ),
           if (sinPagos)
             Align(
@@ -231,6 +252,7 @@ class BloqueCuotas extends StatelessWidget {
                     : () => alPagar!(cuota, cargo),
                 child: const Text('Pagar con tarjeta'),
               ),
+            if (_pagoPropio(cuota, cargo) case final pago?) _botonRecibo(pago),
           ],
         ),
       ],
@@ -365,6 +387,7 @@ class _FormularioCuotaState extends State<FormularioCuota> {
                   controller: _concepto,
                   enabled: !_guardando,
                   autofocus: true,
+                  inputFormatters: [LengthLimitingTextInputFormatter(120)],
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Concepto',

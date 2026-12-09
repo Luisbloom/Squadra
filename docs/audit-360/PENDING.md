@@ -24,7 +24,7 @@
 - ~~**Resend:** verificar un dominio propio~~. Hecho: `avisos.lmpablos.com` tiene SPF y DKIM verificados y el DMARC de `lmpablos.com`. Desde 2026-12-04 también recibe `privacidad@avisos.lmpablos.com`.
 - ~~**Firebase:** restringir la clave de API~~. Hecho el 2026-12-04: en el proyecto `squadra-3f03d`, la clave de Android solo admite `com.lmpablos.squadra` con la SHA-1 del certificado de firma. Falta comprobar en la APK que los avisos siguen llegando. Si fallan, se vuelve a «Ninguno» en *Credenciales*.
 
-- **SMTP propio en Supabase Auth (gratis, con Resend):** sin él, los correos de alta y de recuperación no llegan a usuarios externos. Los pasos están en `docs/plan.md` → «Pendiente del usuario».
+- ~~**SMTP propio en Supabase Auth**~~: hecho el 2026-12-09 con Resend y probado con un alta real (ver `docs/plan.md`).
 
 ## Problemas confirmados sin corregir
 
@@ -41,4 +41,4 @@
 - **Recorrido visual de todas las pantallas con navegador o emulador (Playwright, Flutter Driver):** no se hizo en esta pasada. Los tests de widgets (138) cubren los flujos. Los recorridos de Chrome que ya existen están en `scripts/demo-local.ps1 -Chrome`.
 - **Stripe con Stripe CLI y Resend real:** no hubo envíos ni cobros. Se usan los tests de Node con proveedores simulados (6 pruebas) y los SQL de idempotencia del recibo.
 - **Resiliencia ante 429/500 de proveedores externos:** cubierta por código y tests unitarios (backoff de la cola push, estado `incierto` de los correos), no con fallos provocados de extremo a extremo.
-- **`test/supabase/demo.sql`:** falla en la demo local porque sus datos se tocaron a mano. Para pasarlo hay que regenerar la demo con `scripts/demo-local.ps1`, lo que borra los datos locales.
+- ~~**`test/supabase/demo.sql`**~~: la demo local se regeneró el 2026-12-09 con `scripts/demo-local.ps1 -Probar` y pasa, junto con los otros SQL y los dos recorridos reales.

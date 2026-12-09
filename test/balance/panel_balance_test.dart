@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -84,6 +85,14 @@ class _Gastos implements ServicioGastos {
   );
 
   final aperturasTarjeta = <(String, String, int)>[];
+  final recibosPedidos = <(String, String)>[];
+
+  @override
+  Future<Uint8List> recibo(String cuenta, String pago) async {
+    recibosPedidos.add((cuenta, pago));
+    // Como la función: sin conexión, el panel lo dice y no guarda nada.
+    throw const ErrorCuenta('No se ha podido descargar el recibo.');
+  }
 
   @override
   Future<Uri> pagarConTarjeta(
@@ -575,6 +584,63 @@ void main() {
       expect(gastos.avisos, isEmpty);
     },
   );
+
+  testWidgets('solo quien pagó ve «Recibo» en sus pagos confirmados', (
+    tester,
+  ) async {
+    final gastos = _Gastos();
+    gastos.listaCuotas
+      ..add(
+        _cuota('c1', 'Inscripción', const [
+          (usuarioId: 'marcos', importe: 2000),
+          (usuarioId: 'lucia', importe: 2000),
+        ]),
+      )
+      ..add(
+        _cuota('c2', 'Equipación', const [
+          (usuarioId: 'marcos', importe: 1750),
+        ]),
+      );
+    gastos.listaPagos
+      ..add(
+        gastos._nuevo(
+          'marcos',
+          'pago-marcos',
+          'marcos',
+          null,
+          'c1',
+          2000,
+          MetodoPago.tarjeta,
+          EstadoPago.confirmado,
+        ),
+      )
+      ..add(
+        gastos._nuevo(
+          'marcos',
+          'pago-espera',
+          'marcos',
+          null,
+          'c2',
+          1750,
+          MetodoPago.tarjeta,
+          EstadoPago.pendiente,
+        ),
+      );
+    // El responsable no descarga el recibo de otro.
+    await _ver(tester, _panel('lucia', gastos, cargo: 'responsable'));
+    await tester.tap(find.text('Inscripción').last);
+    await tester.pumpAndSettle();
+    expect(find.text('Marcos · 20,00 €'), findsOneWidget);
+    expect(find.text('Recibo'), findsNothing);
+
+    // El jugador: recibo del pago confirmado, no del que espera a Stripe.
+    await _ver(tester, _panel('marcos', gastos));
+    expect(find.text('Recibo'), findsOneWidget);
+    await tester.tap(find.text('Recibo'));
+    await tester.pumpAndSettle();
+    expect(gastos.recibosPedidos, [('marcos', 'pago-marcos')]);
+    expect(find.text('No se ha podido descargar el recibo.'), findsOneWidget);
+  });
 
   testWidgets('solo el titular retoma la misma reserva de tarjeta', (
     tester,

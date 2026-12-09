@@ -61,6 +61,10 @@ abstract interface class ServicioGastos {
     required int importeEsperado,
   });
 
+  /// El recibo en PDF de un pago confirmado de [cuenta] a la caja. Solo lo
+  /// puede pedir quien pagó.
+  Future<Uint8List> recibo(String cuenta, String pago);
+
   /// Lo cobrado por la caja, lo gastado con ella y lo que falta por cobrar.
   Future<EstadoCaja> caja(String cuenta, String temporada);
 
@@ -346,6 +350,25 @@ class GastosSupabase implements ServicioGastos {
         detalle is Map && detalle['error'] is String
             ? detalle['error'] as String
             : 'No se ha podido abrir el pago con tarjeta.',
+      );
+    }
+  }
+
+  @override
+  Future<Uint8List> recibo(String cuenta, String pago) async {
+    _comprobarCuenta(cuenta);
+    try {
+      final respuesta = await _cliente.functions.invoke(
+        'recibo',
+        body: {'pago': pago},
+      );
+      return respuesta.data as Uint8List;
+    } on FunctionException catch (error) {
+      final detalle = error.details;
+      throw ErrorCuenta(
+        detalle is Map && detalle['error'] is String
+            ? detalle['error'] as String
+            : 'No se ha podido descargar el recibo.',
       );
     }
   }

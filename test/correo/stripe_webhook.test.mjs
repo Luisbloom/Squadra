@@ -45,6 +45,7 @@ test('volver de Checkout o declarar un pago sin firma deja la cuota intacta', as
 
 test('la repetición y el cron recuperan el recibo sin duplicar el abono ni el correo', async t => {
   const claves = [];
+  const adjuntos = [];
   const resultados = [];
   let confirmado = false;
   let autorizado = false;
@@ -65,8 +66,14 @@ test('la repetición y el cron recuperan el recibo sin duplicar el abono ni el c
           correo: 'equipo@example.test', asunto: 'Pago confirmado: 20,00 €',
           texto: 'Recibo del pago', pago: 'pago-local', reserva: 'reserva-local',
         }] : []);
+      case '/rest/v1/rpc/datos_recibo':
+        assert.equal(cuerpo.p_pago, 'pago-local');
+        return respuesta([{ numero: 'R-20261209-PAGOLOCA', fecha: '2026-12-09T17:30:00Z',
+          importe_centimos: 2000, concepto: 'Inscripción', equipo: 'Sala Sur',
+          temporada: 'Liga 2026-27', pagador: 'Marcos', metodo: 'tarjeta' }]);
       case '/emails':
         claves.push(new Headers(opciones.headers).get('Idempotency-Key'));
+        adjuntos.push(cuerpo.attachments);
         return new Response(null, {status: claves.length === 1 ? 429 : 200});
       case '/rest/v1/rpc/finalizar_recibo_tarjeta':
         resultados.push(cuerpo.p_estado);
@@ -88,6 +95,10 @@ test('la repetición y el cron recuperan el recibo sin duplicar el abono ni el c
   assert.deepEqual(resultados, ['rechazado', 'aceptado']);
   assert.equal(claves.length, 2);
   assert.equal(claves[0], claves[1]);
+  // El recibo en PDF va adjunto, idéntico en el reintento (misma clave).
+  assert.equal(adjuntos[0][0].filename, 'recibo-R-20261209-PAGOLOCA.pdf');
+  assert.match(Buffer.from(adjuntos[0][0].content, 'base64').toString('latin1'), /^%PDF-1\.4/);
+  assert.deepEqual(adjuntos[0], adjuntos[1]);
 });
 
 test('una sesión caducada libera la reserva y una pendiente de pago espera confirmación', async t => {

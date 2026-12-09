@@ -1,5 +1,3 @@
-import 'dart:typed_data';
-
 import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
 import 'package:squadra/cuenta/servicio_foto.dart';
@@ -12,6 +10,7 @@ import 'package:squadra/plantilla/compartir_carta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/cuenta/formulario_acceso.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/tema/marco_club.dart';
@@ -400,6 +399,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
               child: TextFormField(
                 controller: _nombre,
                 enabled: !_guardando,
+                inputFormatters: [LengthLimitingTextInputFormatter(100)],
                 textCapitalization: TextCapitalization.words,
                 decoration: const InputDecoration(
                   labelText: 'Nombre visible',

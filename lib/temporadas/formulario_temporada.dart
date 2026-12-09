@@ -1,6 +1,7 @@
 import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -104,6 +105,7 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
   ) => TextFormField(
     controller: controlador,
     enabled: _permiteEscribir,
+    inputFormatters: [LengthLimitingTextInputFormatter(120)],
     textCapitalization: TextCapitalization.sentences,
     textInputAction: TextInputAction.next,
     decoration: InputDecoration(labelText: etiqueta),
@@ -258,6 +260,7 @@ class _FormularioTemporadaState extends State<FormularioTemporada> {
               TextFormField(
                 controller: _descripcion,
                 enabled: _permiteEscribir,
+                inputFormatters: [LengthLimitingTextInputFormatter(1000)],
                 minLines: 2,
                 maxLines: 5,
                 textCapitalization: TextCapitalization.sentences,
