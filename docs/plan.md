@@ -215,4 +215,4 @@ Hallazgo corregido: los textos libres no tenían tope, de modo que un responsabl
 
 En producción solo se hicieron sondeos que no cambian nada: las funciones sin sesión responden 401, un JWT con `alg=none` o un `service_role` falso se rechazan, el webhook sin firma válida responde 400 y la web mantiene sus cuatro cabeceras de seguridad.
 
-Pendiente de desplegar: `supabase db push` con `20261209100000_recibo_pdf.sql` y `20261209110000_topes_y_push_privado.sql` (en producción ningún dato supera los topes), y después las funciones `recibo`, `stripe-webhook` y `recordatorios`.
+Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209110000_topes_y_push_privado.sql` y las funciones `recibo`, `stripe-webhook` y `recordatorios`. El asesor de seguridad baja de 10 avisos a 5: los cuatro `search_path` aceptados en H-20 y la protección de contraseñas filtradas, que exige el plan Pro. Falta subir la web a Cloudflare Pages con el botón «Recibo» y los topes en los formularios.
