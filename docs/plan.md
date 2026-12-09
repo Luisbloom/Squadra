@@ -206,3 +206,13 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 ## Revisión antes de la entrega · 09/12
 
 `flutter analyze` sin avisos, 138 pruebas de Flutter y 6 de Node en verde. `scripts/demo-local.ps1 -Probar` regeneró la demo desde cero: `test/supabase/demo.sql`, los otros nueve SQL y los dos recorridos reales pasan. Las 7 Edge Functions están activas en el proyecto alojado. Documentación puesta al día con las ampliaciones del 01 al 04/12.
+
+## Pruebas de intrusión · 09/12
+
+Contra la demo local, con una cuenta ajena (Nora) y un jugador (Marcos), se intentaron las 29 escrituras sobre la Liga de invierno: cambiar cargos, ceder el cargo de responsable, editar o borrar actividades, actas, gastos, cuotas, devoluciones, documentos, escudo y recibos ajenos. Las 64 llamadas se rechazaron y la huella de todas las tablas quedó idéntica. Tampoco pasaron las escrituras directas en tablas (`PATCH`, `POST` y `DELETE` sobre `miembros`, `pagos`, `gastos` y `perfiles`), las lecturas de invitaciones, calendarios, votos y cargos ajenos, ni los ataques a Storage: documentos de otra temporada, la foto de otra persona, HTML disfrazado de JPEG y archivos de más de 96 KB. Además, se rechazan las trampas de lógica de quien sí es miembro: votarse como MVP, pagar una cuota por un importe distinto, aceptar una invitación de otro correo, importes negativos o descuadrados, cobrar a alguien de fuera o devolver más de lo debido.
+
+Hallazgo corregido: los textos libres no tenían tope, de modo que un responsable podía guardar desde la API un nombre de 100.000 caracteres o un concepto de 1 MB. Ese texto acaba en los correos, en el PDF y en todos los móviles del equipo. Ahora `20261209110000_topes_y_push_privado.sql` los limita en la base de datos (120 caracteres los títulos, 200 las direcciones y 1000 las notas) y los formularios cortan en el mismo punto. Prueba: `test/supabase/topes_de_texto.sql`. En la misma migración, las cinco funciones de avisos push pasan a `privado` con un envoltorio invocador, lo que quita cinco avisos del asesor de seguridad.
+
+En producción solo se hicieron sondeos que no cambian nada: las funciones sin sesión responden 401, un JWT con `alg=none` o un `service_role` falso se rechazan, el webhook sin firma válida responde 400 y la web mantiene sus cuatro cabeceras de seguridad.
+
+Pendiente de desplegar: `supabase db push` con `20261209100000_recibo_pdf.sql` y `20261209110000_topes_y_push_privado.sql` (en producción ningún dato supera los topes), y después las funciones `recibo`, `stripe-webhook` y `recordatorios`.
