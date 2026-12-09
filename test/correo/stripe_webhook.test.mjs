@@ -63,7 +63,7 @@ test('la repetición y el cron recuperan el recibo sin duplicar el abono ni el c
       }
       case '/rest/v1/rpc/reservar_recibos_tarjeta':
         return respuesta(confirmado && autorizado && !enviado ? [{
-          correo: 'equipo@example.test', asunto: 'Pago confirmado: 20,00 €',
+          correo: 'equipo@example.com', asunto: 'Pago confirmado: 20,00 €',
           texto: 'Recibo del pago', pago: 'pago-local', reserva: 'reserva-local',
         }] : []);
       case '/rest/v1/rpc/datos_recibo':
