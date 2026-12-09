@@ -89,6 +89,9 @@ export async function enviarCorreo(
   const remitente = Deno.env.get("RESEND_FROM") ??
     "Squadra <onboarding@resend.dev>";
   if (!apiKey) return "rechazado";
+  // Dominios reservados (RFC 2606) de las cuentas de prueba: nunca reciben, y
+  // cada rebote resta reputación al dominio de envío.
+  if (/\.(test|example|invalid|localhost)$/i.test(c.correo.trim())) return "rechazado";
   try {
     const respuesta = await fetch("https://api.resend.com/emails", {
       method: "POST",
