@@ -18,7 +18,9 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 | H-10 | BAJO | Funcional | `lib/cuenta/pantalla_mi_cuenta.dart` | Si fallan las estadísticas se compartía un póster con ceros | Corregido |
 | H-13 | BAJO | Sesión | 11 `showDialog` con navigator raíz | Un diálogo abierto sobrevive a la caducidad de la sesión | Corregido |
 | H-14 | BAJO | Realtime | `portada_temporada.dart:95`, `panel_equipo.dart:62` | Sin resuscripción si el canal se cierra del todo | Corregido |
-| H-01 | INFO | Supabase advisor | 5 funciones `*_push` | `SECURITY DEFINER` ejecutables por `authenticated` | Aceptado |
+| H-01 | INFO | Supabase advisor | 5 funciones `*_push` | `SECURITY DEFINER` ejecutables por `authenticated` | Corregido (09/12) |
+| H-22 | MEDIO | Abuso | Textos libres de temporadas, actividades, cuotas, gastos y documentos | Sin tope de longitud: 100.000 caracteres o 1 MB desde la API, que llegaban a correos, PDF y móviles | Corregido |
+| H-23 | BAJO | Correo | `_compartido/servidor.ts` | Correos a cuentas de prueba `@squadra.test` rebotaban y restaban reputación al dominio | Corregido |
 | H-17 | INFO | Supabase advisor | 3 índices `*_por_temporada` | «Índice sin usar» | Aceptado |
 | H-20 | INFO | Supabase advisor | 4 envoltorios de H-05 | Saldrán como «search_path mutable» | Aceptado |
 | H-15 | — | Flutter | `formulario_gasto.dart:69` | `!` sobre un participante que ya no es miembro | Descartado |
@@ -96,8 +98,12 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 ### H-02 · Contraseñas filtradas (MEDIO) · Descartado
 Aviso del Security Advisor. Se activa en *Authentication → Policies*. Según la documentación de Supabase, requiere plan Pro.
 
-### H-01, H-17, H-20 · Aceptados
-- **H-01:** son las funciones que la app llama para activar los avisos. Comprueban `auth.uid()`, validan la entrada y están probadas en `avisos_push.sql`. Pasarlas al patrón `privado`+envoltorio no añade seguridad.
+### H-22 y H-23 · Corregidos el 09/12
+- **H-22:** `20261209110000_topes_y_push_privado.sql` añade `CHECK (char_length(...) <= N)` y los formularios usan `LengthLimitingTextInputFormatter` con el mismo tope. Prueba: `test/supabase/topes_de_texto.sql`.
+- **H-23:** `enviarCorreo` descarta `.test`, `.example`, `.invalid` y `.localhost` antes de llamar a Resend. Prueba en `test/correo/envio.test.mjs`.
+- **H-01:** la misma migración pasa las cinco funciones a `privado` con un envoltorio invocador; el asesor ya no las señala.
+
+### H-17, H-20 · Aceptados
 - **H-17:** los índices están sin usar porque producción tiene pocos datos; las consultas por temporada los necesitarán.
 - **H-20:** justificado en H-05.
 

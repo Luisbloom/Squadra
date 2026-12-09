@@ -10,10 +10,10 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 | Permisos de `anon` sobre tablas o funciones de `public` | Ninguno |
 | Tablas de `privado` accesibles para `anon` o `authenticated` | Ninguna |
 | Funciones `SECURITY DEFINER` sin `search_path` fijo | Ninguna |
-| `SECURITY DEFINER` en `public` | Las 5 de avisos push, para `authenticated` (comprueban `auth.uid()`, aceptado: H-01). `agenda_por_token`, `reservar_push` y `finalizar_push` solo para `service_role`. `rls_auto_enable` para nadie |
+| `SECURITY DEFINER` en `public` | Ninguna para `authenticated`: las 5 de avisos push pasaron a `privado` el 09/12 (H-01). `agenda_por_token`, `reservar_push` y `finalizar_push` solo para `service_role`. `rls_auto_enable` para nadie |
 | Buckets | `documentos-temporada` privado, 10 MB, PDF/JPEG/PNG. `fotos-perfil` privado, 96 KB, solo JPEG |
 | Políticas de Storage | Fotos: cada usuario solo escribe `<su uid>.jpg` y lee las de perfiles que puede ver. Documentos: subir y borrar pasan por `privado.permitir_cambio_archivo`, y descargar exige una ficha visible |
-| Security Advisor | 1 aviso de contraseñas filtradas (H-02) y 5 de `SECURITY DEFINER` (H-01) |
+| Security Advisor | 1 aviso de contraseñas filtradas (H-02) y 4 de `search_path` (H-20); los 5 de `SECURITY DEFINER` (H-01) se corrigieron el 09/12 |
 
 ### Separación entre equipos
 
