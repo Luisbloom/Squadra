@@ -257,6 +257,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
                 TextFormField(
                   controller: _campo,
                   enabled: disponible,
+                  inputFormatters: [LengthLimitingTextInputFormatter(254)],
                   autocorrect: false,
                   enableSuggestions: false,
                   keyboardType: _crear

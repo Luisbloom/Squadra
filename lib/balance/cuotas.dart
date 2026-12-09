@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:squadra/comun/fecha.dart';
 import 'package:squadra/comun/identificador.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -386,6 +387,7 @@ class _FormularioCuotaState extends State<FormularioCuota> {
                   controller: _concepto,
                   enabled: !_guardando,
                   autofocus: true,
+                  inputFormatters: [LengthLimitingTextInputFormatter(120)],
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Concepto',
