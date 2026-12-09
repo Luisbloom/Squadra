@@ -24,7 +24,7 @@
 - ~~**Resend:** verificar un dominio propio~~. Hecho: `avisos.lmpablos.com` tiene SPF y DKIM verificados y el DMARC de `lmpablos.com`. Desde 2026-12-04 también recibe `privacidad@avisos.lmpablos.com`.
 - ~~**Firebase:** restringir la clave de API~~. Hecho el 2026-12-04: en el proyecto `squadra-3f03d`, la clave de Android solo admite `com.lmpablos.squadra` con la SHA-1 del certificado de firma. Falta comprobar en la APK que los avisos siguen llegando. Si fallan, se vuelve a «Ninguno» en *Credenciales*.
 
-- **SMTP propio en Supabase Auth (gratis, con Resend):** sin él, los correos de alta y de recuperación no llegan a usuarios externos. Los pasos están en `docs/plan.md` → «Pendiente del usuario».
+- ~~**SMTP propio en Supabase Auth**~~: hecho el 2026-12-09 con Resend y probado con un alta real (ver `docs/plan.md`).
 
 ## Problemas confirmados sin corregir
 
