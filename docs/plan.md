@@ -215,4 +215,11 @@ Hallazgo corregido: los textos libres no tenían tope, de modo que un responsabl
 
 En producción solo se hicieron sondeos que no cambian nada: las funciones sin sesión responden 401, un JWT con `alg=none` o un `service_role` falso se rechazan, el webhook sin firma válida responde 400 y la web mantiene sus cuatro cabeceras de seguridad.
 
-Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209110000_topes_y_push_privado.sql` y las funciones `recibo`, `stripe-webhook` y `recordatorios`. El asesor de seguridad baja de 10 avisos a 5: los cuatro `search_path` aceptados en H-20 y la protección de contraseñas filtradas, que exige el plan Pro. Falta subir la web a Cloudflare Pages con el botón «Recibo» y los topes en los formularios.
+Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209110000_topes_y_push_privado.sql` y las funciones `recibo`, `stripe-webhook` y `recordatorios`. El asesor de seguridad baja de 10 avisos a 5: los cuatro `search_path` aceptados en H-20 y la protección de contraseñas filtradas, que exige el plan Pro. La web con el botón «Recibo» y los topes en los formularios está publicada en Cloudflare Pages.
+
+## Repaso final · 09/12
+
+- **Repositorio:** `main` contiene todo, no hay secretos en Git y no quedan TODO.
+- **Supabase:** las 49 migraciones del repositorio coinciden con las aplicadas y las 8 Edge Functions están activas. Las tareas de recordatorios, vísperas y push se ejecutan sin fallos en 7 días. `recordatorios` dio 3 respuestas 503 de la plataforma en 62 llamadas; la siguiente pasada de 15 minutos lo recupera. El asesor de rendimiento solo muestra lo ya aceptado en H-16 y H-17.
+- **Resend:** el dominio envía. Dos correos antiguos rebotaron porque iban a cuentas de prueba `@squadra.test`. Ahora `enviarCorreo` descarta los dominios reservados (`.test`, `.example`, `.invalid`, `.localhost`) para no restar reputación al dominio, con su prueba en `test/correo/envio.test.mjs`. Hay que desplegar `avisos`, `recordatorios` y `stripe-webhook` para que lo lleven.
+- **Web:** HTTPS con HSTS y cabeceras de seguridad. Las cinco páginas legales sirven su propio contenido y `main.dart.js` coincide con la compilación de `main`.

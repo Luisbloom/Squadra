@@ -25,7 +25,7 @@ test('dos solicitudes de una cuota generan la misma operación de Stripe por la 
   const intentos = [];
   const asociaciones = [];
   const checkout = { expira_el: new Date(Date.now() + 3600000).toISOString(),
-    vuelta: 'https://equipo.example.test/agenda', concepto: 'Pista', correo: 'ana@example.test' };
+    vuelta: 'https://equipo.example.test/agenda', concepto: 'Pista', correo: 'ana@example.com' };
   t.mock.method(globalThis, 'fetch', async (url, opciones) => {
     const ruta = new URL(url).pathname;
     if (ruta === '/auth/v1/user') return Response.json({ id: 'ana', email: checkout.correo });
