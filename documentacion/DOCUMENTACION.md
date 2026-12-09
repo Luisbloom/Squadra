@@ -251,7 +251,7 @@ erDiagram
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
 | Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **48 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **49 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
@@ -268,6 +268,8 @@ Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **48 
   3. valida importes, fechas y estados;
   4. escribe todo en una sola transacción: o se guarda todo o nada.
 - **Operaciones idempotentes.** Las acciones llevan un identificador generado en el cliente; repetirla (doble clic, reintento tras un corte) no duplica nada. Aceptar la misma invitación desde dos dispositivos a la vez deja una sola membresía.
+- **Topes de texto.** Títulos, conceptos y nombres admiten hasta 120 caracteres, las direcciones 200 y las notas 1000. Lo comprueba la base de datos aunque se llame a la API sin pasar por la app, y los formularios cortan en el mismo punto.
+- **Pruebas de intrusión (09/12).** Con una cuenta ajena y un jugador se intentaron las 29 escrituras sobre otra temporada, escrituras directas en tablas, lecturas cruzadas y ataques a Storage: todo se rechazó y la base de datos quedó idéntica. El detalle está en [`docs/plan.md`](../docs/plan.md).
 - **Funciones privadas.** Las del esquema `privado` no se pueden llamar desde fuera; los permisos de ejecución se revocan y se conceden explícitamente en cada migración.
 
 ![Políticas RLS en el panel de Supabase](capturas/supabase-rls.jpg)
@@ -401,6 +403,7 @@ sequenceDiagram
 - La base de datos decide a quién va cada correo y qué dice; la app solo pide «avisa de esta invitación».
 - Todos usan la misma plantilla y salen de `avisos.lmpablos.com`, un dominio verificado con SPF, DKIM y DMARC. Los de la app salen de `recibos@` y los de Auth, de `no-responder@` (plantillas en `supabase/templates/`).
 - Las consultas de privacidad llegan a `privacidad@avisos.lmpablos.com` y se leen en Resend.
+- No se envía nada a dominios reservados de las cuentas de prueba (`.test`, `.example`, `.invalid`, `.localhost`): rebotarían y restarían reputación al dominio.
 - Cada envío lleva una `Idempotency-Key`: un reintento no duplica el correo. Si Resend falla, el envío queda pendiente y el cron lo reintenta; la app avisa al responsable si una invitación no se pudo entregar.
 
 ![Registro de envíos en Resend](capturas/resend-correos.jpg)
@@ -461,10 +464,10 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
 | Widget y unidad (139) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
-| Correo y pagos (6) | Checkout, webhook, eventos repetidos y recibos con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
-| SQL (11 archivos) | Cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, borrado de cuenta y la demo; terminan en `rollback` |
+| Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
+| SQL (12 archivos) | Cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
 | Deno (4) | Calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF | `deno test` en `supabase/functions/` |
-| Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` | `test/supabase/*.sql` |
+| Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` |
 | Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
 | Interfaz en Chrome (2) | Agenda en dos sesiones a la vez y foto de perfil | `flutter drive` con ChromeDriver |
 
@@ -475,7 +478,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 48 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 49 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
 
 ---
 
