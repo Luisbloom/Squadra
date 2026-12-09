@@ -41,4 +41,4 @@
 - **Recorrido visual de todas las pantallas con navegador o emulador (Playwright, Flutter Driver):** no se hizo en esta pasada. Los tests de widgets (138) cubren los flujos. Los recorridos de Chrome que ya existen están en `scripts/demo-local.ps1 -Chrome`.
 - **Stripe con Stripe CLI y Resend real:** no hubo envíos ni cobros. Se usan los tests de Node con proveedores simulados (6 pruebas) y los SQL de idempotencia del recibo.
 - **Resiliencia ante 429/500 de proveedores externos:** cubierta por código y tests unitarios (backoff de la cola push, estado `incierto` de los correos), no con fallos provocados de extremo a extremo.
-- **`test/supabase/demo.sql`:** falla en la demo local porque sus datos se tocaron a mano. Para pasarlo hay que regenerar la demo con `scripts/demo-local.ps1`, lo que borra los datos locales.
+- ~~**`test/supabase/demo.sql`**~~: la demo local se regeneró el 2026-12-09 con `scripts/demo-local.ps1 -Probar` y pasa, junto con los otros SQL y los dos recorridos reales.

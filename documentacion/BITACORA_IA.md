@@ -45,8 +45,12 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 | 26-28/11 | Claude | Asistencia y convocatoria, recibos de tarjeta con reintento, fotos de perfil con encuadre, alineación por partido, gastos compartidos y escudo de la temporada | Revisar cada pantalla con capturas y pedir ajustes |
 | 30/11 | Codex | Revisión exhaustiva del proyecto: señaló que la demo no era reproducible, faltaban reembolsos y rectificación de gastos, había errores que se tragaban en silencio y la firma de Android era la de depuración. | Pedir una auditoria completa de la app para situar los errores. |
 | 30/11 | Claude | Retomó el trabajo de Codex desde la memoria de obsidian: terminó y verificó las correcciones, aplicó las migraciones pendientes. Pantalla de acceso con explicación de la app, documentación con capturas, secretos en `.env` comprobados contra producción, rotación de la clave de Resend, dos fallos corregidos con su prueba, demo local reproducible y plan cerrado | Elegir el diseño de la pantalla de acceso, autorizar cada publicación y cada cambio en producción, y la estructura final de la documentación |
+| 01/12 | Claude | Exportación de gastos a CSV como ampliación opcional, la temporada abierta guardada en la URL de la web y el recorrido de uso con 35 capturas | Elegir la ampliación opcional y revisar el recorrido |
+| 03/12 | Claude | Ampliación del profesor (lista de espera con promoción automática) y la propia: acta del partido, voto al MVP, cartas con estadísticas, compartir la carta, calendario .ics y avisos push en la web y en Android. Auditoría 360 con pruebas de carga y concurrencia en k6 y flujo de ramas con `preproduccion` | Diseñar la historia de la ampliación («me apunto → entro desde la lista de espera → juego → me votan MVP → mi carta sube»), crear el proyecto de Firebase y autorizar cada despliegue |
+| 04/12 | Claude | Correcciones de la auditoría (H-11 a H-14), parte legal (textos, aceptación en el registro y borrado de cuenta con anonimización) y buzón de privacidad con Resend | Descartar lo que exigía planes de pago, restringir la clave de Firebase a la app firmada |
+| 09/12 | Claude | Repaso final: demo local regenerada con todas las pruebas en verde y documentación al día | Qué entra en el cierre de la entrega |
 
-En total, 114 commits entre el 20 y el 30 de noviembre de 2026, a los que se suma el de esta documentación.
+En total, 114 commits entre el 20 y el 30 de noviembre de 2026 y 162 hasta el 4 de diciembre, sin contar las fusiones de ramas.
 
 ---
 
@@ -54,7 +58,7 @@ En total, 114 commits entre el 20 y el 30 de noviembre de 2026, a los que se sum
 
 La IA escribe código que parece correcto y no siempre lo es, así que nada se dio por bueno sin una prueba:
 
-- **Pruebas automáticas** en cada módulo: 114 de widget y unidad, 5 de pagos y correo, 5 archivos SQL y 2 recorridos contra Supabase real.
+- **Pruebas automáticas** en cada módulo: 138 de widget y unidad, 6 de pagos y correo, 10 archivos SQL, 3 de Deno para las funciones y 2 recorridos contra Supabase real.
 - **Contra el sistema real, no contra un simulacro.** Tras descubrir que la primera versión solo se había probado en local, cada módulo se comprobó contra el Supabase alojado con varias cuentas: un lector que intenta escribir, una cuenta ajena que intenta descargar, dos sesiones que se ven en directo.
 - **Pruebas que fallan sin el arreglo.** Al corregir un fallo, se comprobaba que la prueba nueva fallaba con el código anterior.
 - **Capturas de la app real** para revisar el diseño frente a la maqueta.
@@ -76,6 +80,7 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 | La demo local no arrancaba la app: solo aceptaba direcciones HTTPS | Al hacer las capturas de esta documentación | HTTP permitido solo para `localhost`, con prueba |
 | La demo local fallaba por acentos estropeados y por una primera suscripción de Realtime perdida | Ejecutando la demo desde cero | El script pasa el SQL por archivo y «calienta» Realtime antes de las pruebas |
 | `dart format` reformateó archivos que no se habían tocado | Revisando `git status` | Se deshizo; solo se formatean los archivos editados |
+| La auditoría encontró que la agenda se releía entera con cada «Voy» y que algunos diálogos sobrevivían al cierre de sesión | Auditoría 360 del 03/12, con agentes independientes | Releer solo la actividad que cambió y cerrar los diálogos con la sesión, cada uno con su prueba |
 
 ---
 

@@ -119,6 +119,8 @@ En Plantilla, la pestaña «Próximo partido» enseña la pista. «Completar ali
 
 ![Alineación del próximo partido](capturas/recorrido/17-alineacion.jpg)
 
+Desde el 3 de diciembre, con la convocatoria llena (14), quien marca «Voy» entra en una lista de espera y ocupa la primera plaza que quede libre. Después del partido, el cuerpo técnico rellena el acta y los convocados votan al MVP durante 24 horas. Lo explica, con capturas, la [documentación](DOCUMENTACION.md#25-acta-del-partido-y-mvp).
+
 La pestaña «Equipo completo» lista a todos los miembros con su cargo y su permiso. Desde aquí la responsable cambia cargos y edita las cartas.
 
 ![Equipo completo](capturas/recorrido/18-equipo-completo.jpg)
@@ -179,7 +181,7 @@ El documento queda guardado en la carpeta del equipo.
 
 ## 13. Mi perfil
 
-En «Mi perfil» cada persona elige la foto de su carta, la encuadra y cambia su nombre visible. También ve todas sus temporadas con su cargo y puede cerrar sesión.
+En «Mi perfil» cada persona elige la foto de su carta, la encuadra y cambia su nombre visible. También ve todas sus temporadas con su cargo y puede cerrar sesión. Desde aquí, además, comparte su carta como imagen, suscribe la agenda al calendario del móvil, activa los avisos push y, en «Privacidad», lee los textos legales o elimina su cuenta. Estas funciones se añadieron después de las capturas, del 3 al 4 de diciembre.
 
 ![Mi perfil](capturas/recorrido/31-perfil.jpg)
 
