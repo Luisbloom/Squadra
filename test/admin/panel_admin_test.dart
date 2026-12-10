@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:squadra/admin/panel_admin.dart';
 import 'package:squadra/admin/servicio_admin.dart';
+import 'package:squadra/admin/verificacion_admin.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 List<Map<String, Object>> _serie(int Function(int) valor) => [
@@ -14,6 +15,23 @@ class _Admin implements ServicioAdmin {
   final traspasos = <(String, String)>[];
   final bloqueos = <(String, bool)>[];
   final hechos = <String>[];
+  EstadoVerificacion estado = const Verificada();
+
+  @override
+  Future<EstadoVerificacion> estadoVerificacion() async => estado;
+
+  @override
+  Future<AltaVerificacion> altaVerificacion() async => (
+    factor: 'f1',
+    enlace: 'otpauth://totp/Squadra:ana?secret=ABC&issuer=Squadra',
+    clave: 'ABC',
+  );
+
+  @override
+  Future<void> verificar(String factor, String codigo) async {
+    if (codigo != '123456') throw const ErrorAdmin('Código incorrecto.');
+    hechos.add('verificar $factor');
+  }
 
   @override
   Future<bool> soySuperadmin() async => true;
@@ -229,108 +247,142 @@ class _Admin implements ServicioAdmin {
 }
 
 void main() {
-  testWidgets(
-    'el panel recorre sus apartados y cada acción pide confirmación',
-    (tester) async {
+  for (final (titulo, estado, conQr) in [
+    ('la primera vez enseña el QR', const SinVerificacion(), true),
+    ('después pide solo el código', const FaltaCodigo('f1'), false),
+  ]) {
+    testWidgets('verificación en dos pasos: $titulo', (tester) async {
       tester.view.physicalSize = const Size(1600, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      final admin = _Admin();
+      final admin = _Admin()..estado = estado;
       await tester.pumpWidget(
         MaterialApp(
           theme: TemaSquadra.tema,
-          home: PanelAdmin(servicio: admin),
+          home: VerificacionAdmin(servicio: admin),
         ),
       );
       await tester.pumpAndSettle();
-      Future<void> pulsar(Finder boton) async {
-        await tester.ensureVisible(boton.first);
-        await tester.tap(boton.first);
-        await tester.pumpAndSettle();
-      }
+      expect(
+        find.bySemanticsLabel('Código QR para la app de verificación'),
+        conQr ? findsOneWidget : findsNothing,
+      );
+      expect(find.byType(PanelAdmin), findsNothing);
 
-      // Resumen: cifras con variación, gráficas y listas.
-      expect(find.text('Usuarios · 2 altas este mes'), findsOneWidget);
-      expect(find.text('+100 %'), findsOneWidget);
-      expect(find.text('-50 %'), findsOneWidget);
-      expect(find.text('Cobros y gastos'), findsOneWidget);
-      expect(find.text('Cobros confirmados'), findsOneWidget); // leyenda
-      expect(find.text('Final de liga'), findsOneWidget);
-
-      // Temporadas: archivar y traspasar.
-      await pulsar(find.text('Temporadas'));
-      await pulsar(find.byTooltip('Acciones de Liga'));
-      await pulsar(find.text('Archivar'));
-      await pulsar(find.text('Confirmar'));
-      expect(admin.archivadas, [('t1', true)]);
-      await pulsar(find.byTooltip('Acciones de Liga'));
-      await pulsar(find.text('Cambiar responsable'));
-      expect(find.text('Ana · Responsable'), findsNothing);
-      await pulsar(find.text('Luis · Jugador'));
-      await pulsar(find.text('Confirmar'));
-      expect(admin.traspasos, [('t1', 'u2')]);
-
-      // Plantilla: cambiar cargo y quitar.
-      await pulsar(find.byTooltip('Acciones de Liga'));
-      await pulsar(find.text('Plantilla y cargos'));
-      await pulsar(find.byTooltip('Acciones de Luis'));
-      await pulsar(find.text('Pasar a Capitán'));
-      expect(admin.hechos.last, 'cargo u2 capitan');
-      await pulsar(find.byTooltip('Acciones de Luis'));
-      await pulsar(find.text('Quitar de la temporada'));
-      await pulsar(find.text('Confirmar'));
-      expect(admin.hechos.last, 'quitar u2');
-      await pulsar(find.text('Cerrar'));
-
-      // Eliminar una temporada exige escribir ELIMINAR.
-      await pulsar(find.byTooltip('Acciones de Liga'));
-      await pulsar(find.text('Eliminar temporada'));
-      final borrar = find.widgetWithText(FilledButton, 'Eliminar');
-      expect(tester.widget<FilledButton>(borrar).onPressed, isNull);
-      await tester.enterText(find.byType(TextField).last, 'ELIMINAR');
+      // Un código incorrecto no deja pasar.
+      await tester.enterText(find.byType(TextField), '000000');
       await tester.pumpAndSettle();
-      await pulsar(borrar);
-      expect(admin.hechos.last, 'eliminar temporada t1');
+      expect(find.text('Código incorrecto.'), findsOneWidget);
+      expect(find.byType(PanelAdmin), findsNothing);
 
-      // Actividades.
-      await pulsar(find.text('Actividades').first);
-      await pulsar(find.byTooltip('Eliminar Final de liga'));
-      await pulsar(find.text('Confirmar'));
-      expect(admin.hechos.last, 'eliminar actividad a1');
-
-      // Usuarios: el super admin no se puede bloquear ni eliminar; el resto sí.
-      await pulsar(find.text('Usuarios').last);
-      await pulsar(find.byTooltip('Acciones de Ana'));
-      expect(find.text('Bloquear'), findsNothing);
-      expect(find.text('Quitar super admin'), findsOneWidget);
-      await tester.tapAt(Offset.zero);
+      await tester.enterText(find.byType(TextField), '123456');
       await tester.pumpAndSettle();
-      await pulsar(find.byTooltip('Acciones de Luis'));
-      await pulsar(find.text('Bloquear'));
-      await pulsar(find.text('Confirmar'));
-      expect(admin.bloqueos, [('u2', true)]);
-      await pulsar(find.byTooltip('Acciones de Luis'));
-      await pulsar(find.text('Eliminar cuenta'));
-      await tester.enterText(find.byType(TextField).last, 'ELIMINAR');
+      expect(admin.hechos, ['verificar f1']);
+      expect(find.byType(PanelAdmin), findsOneWidget);
+    });
+  }
+
+  testWidgets('el panel recorre sus apartados y cada acción pide confirmación', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final admin = _Admin();
+    await tester.pumpWidget(
+      MaterialApp(
+        theme: TemaSquadra.tema,
+        home: PanelAdmin(servicio: admin),
+      ),
+    );
+    await tester.pumpAndSettle();
+    Future<void> pulsar(Finder boton) async {
+      await tester.ensureVisible(boton.first);
+      await tester.tap(boton.first);
       await tester.pumpAndSettle();
-      await pulsar(find.widgetWithText(FilledButton, 'Eliminar'));
-      expect(admin.hechos.last, 'eliminar usuario u2');
+    }
 
-      // La búsqueda filtra la tabla.
-      await tester.enterText(find.byType(TextField), 'zzz');
-      await tester.pumpAndSettle();
-      expect(find.text('Sin resultados'), findsOneWidget);
+    // Resumen: cifras con variación, gráficas y listas.
+    expect(find.text('Usuarios · 2 altas este mes'), findsOneWidget);
+    expect(find.text('+100 %'), findsOneWidget);
+    expect(find.text('-50 %'), findsOneWidget);
+    expect(find.text('Cobros y gastos'), findsOneWidget);
+    expect(find.text('Cobros confirmados'), findsOneWidget); // leyenda
+    expect(find.text('Final de liga'), findsOneWidget);
 
-      await pulsar(find.text('Pagos'));
-      expect(find.text('Inscripción'), findsOneWidget);
-      expect(find.text('Exportar CSV'), findsOneWidget);
+    // Temporadas: archivar y traspasar.
+    await pulsar(find.text('Temporadas'));
+    await pulsar(find.byTooltip('Acciones de Liga'));
+    await pulsar(find.text('Archivar'));
+    await pulsar(find.text('Confirmar'));
+    expect(admin.archivadas, [('t1', true)]);
+    await pulsar(find.byTooltip('Acciones de Liga'));
+    await pulsar(find.text('Cambiar responsable'));
+    expect(find.text('Ana · Responsable'), findsNothing);
+    await pulsar(find.text('Luis · Jugador'));
+    await pulsar(find.text('Confirmar'));
+    expect(admin.traspasos, [('t1', 'u2')]);
 
-      await pulsar(find.text('Registro'));
-      expect(find.text('Archivar temporada'), findsOneWidget);
+    // Plantilla: cambiar cargo y quitar.
+    await pulsar(find.byTooltip('Acciones de Liga'));
+    await pulsar(find.text('Plantilla y cargos'));
+    await pulsar(find.byTooltip('Acciones de Luis'));
+    await pulsar(find.text('Pasar a Capitán'));
+    expect(admin.hechos.last, 'cargo u2 capitan');
+    await pulsar(find.byTooltip('Acciones de Luis'));
+    await pulsar(find.text('Quitar de la temporada'));
+    await pulsar(find.text('Confirmar'));
+    expect(admin.hechos.last, 'quitar u2');
+    await pulsar(find.text('Cerrar'));
 
-      await pulsar(find.text('Sistema'));
-      expect(find.text('squadra-push'), findsOneWidget);
-      expect(find.text('Correcta'), findsOneWidget);
-    },
-  );
+    // Eliminar una temporada exige escribir ELIMINAR.
+    await pulsar(find.byTooltip('Acciones de Liga'));
+    await pulsar(find.text('Eliminar temporada'));
+    final borrar = find.widgetWithText(FilledButton, 'Eliminar');
+    expect(tester.widget<FilledButton>(borrar).onPressed, isNull);
+    await tester.enterText(find.byType(TextField).last, 'ELIMINAR');
+    await tester.pumpAndSettle();
+    await pulsar(borrar);
+    expect(admin.hechos.last, 'eliminar temporada t1');
+
+    // Actividades.
+    await pulsar(find.text('Actividades').first);
+    await pulsar(find.byTooltip('Eliminar Final de liga'));
+    await pulsar(find.text('Confirmar'));
+    expect(admin.hechos.last, 'eliminar actividad a1');
+
+    // Usuarios: el administrador no se puede bloquear ni eliminar; el resto sí.
+    await pulsar(find.text('Usuarios').last);
+    await pulsar(find.byTooltip('Acciones de Ana'));
+    expect(find.text('Bloquear'), findsNothing);
+    expect(find.text('Quitar administrador'), findsOneWidget);
+    await tester.tapAt(Offset.zero);
+    await tester.pumpAndSettle();
+    await pulsar(find.byTooltip('Acciones de Luis'));
+    await pulsar(find.text('Bloquear'));
+    await pulsar(find.text('Confirmar'));
+    expect(admin.bloqueos, [('u2', true)]);
+    await pulsar(find.byTooltip('Acciones de Luis'));
+    await pulsar(find.text('Eliminar cuenta'));
+    await tester.enterText(find.byType(TextField).last, 'ELIMINAR');
+    await tester.pumpAndSettle();
+    await pulsar(find.widgetWithText(FilledButton, 'Eliminar'));
+    expect(admin.hechos.last, 'eliminar usuario u2');
+
+    // La búsqueda filtra la tabla.
+    await tester.enterText(find.byType(TextField), 'zzz');
+    await tester.pumpAndSettle();
+    expect(find.text('Sin resultados'), findsOneWidget);
+
+    await pulsar(find.text('Pagos'));
+    expect(find.text('Inscripción'), findsOneWidget);
+    expect(find.text('Exportar CSV'), findsOneWidget);
+
+    await pulsar(find.text('Registro'));
+    expect(find.text('Archivar temporada'), findsOneWidget);
+
+    await pulsar(find.text('Sistema'));
+    expect(find.text('squadra-push'), findsOneWidget);
+    expect(find.text('Correcta'), findsOneWidget);
+  });
 }

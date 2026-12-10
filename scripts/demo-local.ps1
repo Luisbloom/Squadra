@@ -63,6 +63,9 @@ enabled = false
 enabled = false
 [auth]
 site_url = "http://localhost:5301/"
+[auth.mfa.totp]
+enroll_enabled = true
+verify_enabled = true
 '@
     [IO.File]::WriteAllText((Join-Path $config 'config.toml'), $toml, $utf8)
     # Esta carpeta se genera desde cero fuera de supabase/.temp del proyecto.
