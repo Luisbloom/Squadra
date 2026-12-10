@@ -263,7 +263,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                 decoration: InputDecoration(
                   labelText: 'Contraseña',
                   prefixIcon: const Icon(Icons.lock_outline),
-                  helperText: _esClaveNueva ? 'Al menos 6 caracteres' : null,
+                  helperText: _esClaveNueva ? 'Al menos 8 caracteres' : null,
                   suffixIcon: IconButton(
                     tooltip: _oculta
                         ? 'Mostrar contraseña'
@@ -280,8 +280,8 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                   if (valor == null || valor.isEmpty) {
                     return 'Escribe tu contraseña.';
                   }
-                  if (_esClaveNueva && valor.length < 6) {
-                    return 'Usa al menos 6 caracteres.';
+                  if (_esClaveNueva && valor.length < 8) {
+                    return 'Usa al menos 8 caracteres.';
                   }
                   return null;
                 },

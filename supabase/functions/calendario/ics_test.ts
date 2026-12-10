@@ -79,3 +79,19 @@ Deno.test("escapa y pliega sin romper caracteres", () => {
   const plegado = plegar("é".repeat(50));
   assertEquals(plegado.replace(/\r\n /g, ""), "é".repeat(50));
 });
+
+Deno.test("un título no puede colar propiedades ni eventos (\r suelto)", () => {
+  const titulo = "Entreno\rEND:VEVENT\rBEGIN:VEVENT\rURL:https://phishing.example\u0000";
+  const ics = generarIcs({
+    temporada: "Liga",
+    equipo: "Leones",
+    actividades: [{
+      id: "a1", titulo, categoria: "entrenamiento", fecha: "2026-12-11", inicio: "10:00",
+      fin: "11:00", convocatoria: null, pabellon: null, direccion: null, notas: null, convocado: true,
+    }],
+  });
+  const lineas = ics.split(/\r\n|\r|\n/);
+  assertEquals(lineas.filter((l) => l === "BEGIN:VEVENT").length, 1);
+  assert(!lineas.some((l) => l.startsWith("URL:")), "propiedad inyectada");
+  assert(!ics.includes("\u0000"), "carácter de control");
+});
