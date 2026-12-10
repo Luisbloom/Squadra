@@ -43,7 +43,10 @@ void main() {
       final ruta = peticion.uri.path;
       final cuerpo = await utf8.decoder.bind(peticion).join();
       llamadas.add('${peticion.method} $ruta');
-      if (cuerpo.isNotEmpty) peticiones[ruta] = jsonDecode(cuerpo);
+      if (jsonDecode(cuerpo.isEmpty ? 'null' : cuerpo)
+          case final Map<String, dynamic> datos) {
+        peticiones[ruta] = datos;
+      }
       peticion.response.headers.contentType = ContentType.json;
       if (ruta == '/auth/v1/recover') recuperacion = peticion.uri;
       peticion.response.write(
@@ -100,7 +103,8 @@ void main() {
     await servicio.cambiarClave(sesion!.id, 'nueva-de-prueba');
     expect(peticiones['/auth/v1/user']?['password'], 'nueva-de-prueba');
     expect((await servicio.observarSesion().first)?.recuperando, isFalse);
-    expect(llamadas, [
+    // La consulta del segundo paso acompaña a cada cambio de sesión.
+    expect(llamadas.where((l) => !l.endsWith('/rpc/estado_segundo_paso')), [
       'POST /auth/v1/recover',
       'POST /auth/v1/token',
       'PUT /auth/v1/user',

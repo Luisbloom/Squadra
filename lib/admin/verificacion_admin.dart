@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -6,9 +8,8 @@ import 'package:squadra/admin/servicio_admin.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
 /// Antes del panel, la verificación en dos pasos: la primera vez se escanea un
-/// QR con una app como Google Authenticator o Duo Mobile; después, cada vez
-/// que se entra con contraseña, se pide el código de 6 cifras de esa app. La
-/// base de datos rechaza las funciones del panel sin este paso.
+/// QR con una app como Google Authenticator o Duo Mobile. Para abrir el panel
+/// se consulta al servidor cuánto tiempo sigue vigente el último código.
 /// Con [paraPanel] en falso es el alta desde «Mi perfil»: al confirmar el
 /// código cierra la pantalla devolviendo `true`.
 class VerificacionAdmin extends StatefulWidget {
@@ -16,47 +17,172 @@ class VerificacionAdmin extends StatefulWidget {
     super.key,
     required this.servicio,
     this.paraPanel = true,
+    this.factorParaConfirmar,
   });
   final ServicioAdmin servicio;
   final bool paraPanel;
+  final String? factorParaConfirmar;
 
   @override
   State<VerificacionAdmin> createState() => _VerificacionAdminState();
 }
 
-class _VerificacionAdminState extends State<VerificacionAdmin> {
+class _VerificacionAdminState extends State<VerificacionAdmin>
+    with WidgetsBindingObserver {
   final _codigo = TextEditingController();
   EstadoVerificacion? _estado;
   AltaVerificacion? _alta;
   String? _error;
   bool _ocupado = false;
+  Timer? _caducidad;
+  DateTime? _vence;
+  String? _sesion;
+  StreamSubscription<String?>? _cambios;
+  bool _sesionCerrada = false;
 
   @override
   void initState() {
     super.initState();
+    if (widget.paraPanel) {
+      WidgetsBinding.instance.addObserver(this);
+      _sesion = widget.servicio.sesionPanel;
+      _cambios = widget.servicio.cambiosSesionPanel.listen((sesion) {
+        if (sesion != _sesion) _cerrarSesion();
+      }, onError: (Object _) => _cerrarSesion());
+    }
     _cargar();
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _caducidad?.cancel();
+    _cambios?.cancel();
     _codigo.dispose();
     super.dispose();
   }
 
-  Future<void> _cargar() async {
+  bool get _mismaSesion =>
+      mounted &&
+      !_sesionCerrada &&
+      _sesion != null &&
+      widget.servicio.sesionPanel == _sesion;
+
+  void _cerrarDialogos() {
+    final ruta = ModalRoute.of(context);
+    if (ruta != null && ruta.isActive && !ruta.isCurrent) {
+      Navigator.of(context).popUntil((otra) => otra == ruta);
+    }
+  }
+
+  void _cerrarSesion() {
+    if (!mounted || _sesionCerrada) return;
+    _sesionCerrada = true;
+    _caducidad?.cancel();
+    if (_estado is Verificada) _cerrarDialogos();
+    _codigo.clear();
+    setState(() {
+      _estado = null;
+      _alta = null;
+      _error = 'La sesión ha cambiado. Vuelve a abrir el panel.';
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState estado) {
+    final vence = _vence;
+    if (estado == AppLifecycleState.resumed &&
+        vence != null &&
+        !DateTime.now().isBefore(vence)) {
+      _bloquearPanel();
+    }
+  }
+
+  void _bloquearPanel() {
+    if (!mounted || _sesionCerrada) return;
+    _vence = null;
+    _caducidad?.cancel();
+    _cerrarDialogos();
+    _codigo.clear();
+    setState(() {
+      _estado = null;
+      _alta = null;
+      _error = null;
+    });
+    _cargar(pedirCodigo: true);
+  }
+
+  Future<void> _autorizar({required bool entrada}) async {
+    if (!_mismaSesion) throw const ErrorAdmin('Vuelve a abrir el panel.');
+    final inicio = DateTime.now();
+    final segundos = await widget.servicio.vigenciaPanel();
+    if (!_mismaSesion) throw const ErrorAdmin('Vuelve a abrir el panel.');
+    if (entrada) await widget.servicio.registrarEntrada();
+    if (!_mismaSesion) throw const ErrorAdmin('Vuelve a abrir el panel.');
+    final vence = inicio.add(Duration(seconds: segundos));
+    final plazo = vence.difference(DateTime.now());
+    if (plazo <= Duration.zero) throw const CodigoAdminCaducado();
+    _vence = vence;
+    _caducidad?.cancel();
+    _caducidad = Timer(plazo, _bloquearPanel);
+  }
+
+  Future<bool> _confirmarOperacion() async {
+    if (!_mismaSesion || _estado is! Verificada) return false;
+    final factor = await widget.servicio.factorPanel();
+    if (!_mismaSesion || !mounted || _estado is! Verificada) return false;
+    final confirmada = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        builder: (_) => VerificacionAdmin(
+          servicio: widget.servicio,
+          paraPanel: false,
+          factorParaConfirmar: factor,
+        ),
+      ),
+    );
+    if (confirmada != true || !_mismaSesion || _estado is! Verificada) {
+      return false;
+    }
+    await _autorizar(entrada: false);
+    return _mismaSesion && _estado is Verificada;
+  }
+
+  Future<void> _cargar({bool pedirCodigo = false}) async {
     try {
-      final estado = await widget.servicio.estadoVerificacion();
+      if (widget.paraPanel && !_mismaSesion) {
+        _cerrarSesion();
+        return;
+      }
+      final factor = widget.factorParaConfirmar;
+      var estado = factor != null
+          ? FaltaCodigo(factor)
+          : await widget.servicio.estadoVerificacion();
+      if (!mounted || _sesionCerrada) return;
+      if (widget.paraPanel && estado is Verificada) {
+        if (!pedirCodigo) {
+          try {
+            await _autorizar(entrada: true);
+          } catch (e) {
+            if (!CodigoAdminCaducado.reconoce(e)) rethrow;
+            pedirCodigo = true;
+          }
+        }
+        if (pedirCodigo) {
+          estado = FaltaCodigo(await widget.servicio.factorPanel());
+        }
+      }
+      if (!mounted || _sesionCerrada) return;
       final alta = estado is SinVerificacion
           ? await widget.servicio.altaVerificacion()
           : null;
-      if (mounted) {
+      if (mounted && !_sesionCerrada) {
         setState(() {
           _estado = estado;
           _alta = alta;
         });
       }
     } catch (_) {
-      if (mounted) {
+      if (mounted && !_sesionCerrada) {
         setState(
           () => _error =
               'No se pudo preparar la verificación. Vuelve a intentarlo.',
@@ -77,13 +203,27 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
       await widget.servicio.verificar(factor, codigo);
       if (!mounted) return;
       if (!widget.paraPanel) {
-        Navigator.pop(context, true);
+        if (ModalRoute.of(context)?.isCurrent == true) {
+          Navigator.pop(context, true);
+        }
         return;
       }
-      setState(() => _estado = const Verificada());
-    } catch (e) {
       _codigo.clear();
-      if (mounted) {
+      if (_sesionCerrada) return;
+      setState(() {
+        _alta = null;
+        _estado = null;
+      });
+      await _autorizar(entrada: true);
+      if (mounted && !_sesionCerrada) {
+        setState(() {
+          _alta = null;
+          _estado = const Verificada();
+        });
+      }
+    } catch (e) {
+      if (mounted && !_sesionCerrada) {
+        _codigo.clear();
         setState(
           () => _error = e is ErrorAdmin
               ? e.mensaje
@@ -98,7 +238,10 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
   @override
   Widget build(BuildContext context) {
     if (_estado is Verificada && widget.paraPanel) {
-      return PanelAdmin(servicio: widget.servicio);
+      return PanelAdmin(
+        servicio: widget.servicio,
+        confirmarCodigo: _confirmarOperacion,
+      );
     }
     final alta = _alta;
     return Scaffold(
@@ -167,9 +310,10 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
                           ),
                         ),
                       ] else if (_estado is FaltaCodigo)
-                        const Text(
-                          'Escribe el código de 6 cifras de tu app de '
-                          'verificación para entrar al panel.',
+                        Text(
+                          widget.factorParaConfirmar == null
+                              ? 'Escribe el código de 6 cifras de tu app de verificación para entrar al panel.'
+                              : 'Confirma la operación con un nuevo código de tu app de verificación.',
                           textAlign: TextAlign.center,
                         ),
                       if (_estado != null)
@@ -205,6 +349,14 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
                             textAlign: TextAlign.center,
                             style: const TextStyle(color: TemaSquadra.negativo),
                           ),
+                        ),
+                      if (_error != null && _estado == null && !_sesionCerrada)
+                        TextButton(
+                          onPressed: () {
+                            setState(() => _error = null);
+                            _cargar();
+                          },
+                          child: const Text('Reintentar'),
                         ),
                       if (_estado != null)
                         FilledButton(

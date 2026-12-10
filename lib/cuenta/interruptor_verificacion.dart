@@ -22,6 +22,7 @@ class InterruptorVerificacion extends StatefulWidget {
 
 class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
   bool? _activa;
+  bool? _correo;
   bool _ocupado = false;
   String? _aviso;
 
@@ -37,6 +38,35 @@ class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
       if (mounted) setState(() => _activa = estado is! SinVerificacion);
     } catch (_) {
       // Sin Supabase (tests) o sin red: no se ofrece el interruptor.
+    }
+    try {
+      final correo = await widget.servicio.correoActivo();
+      if (mounted) setState(() => _correo = correo);
+    } catch (_) {}
+  }
+
+  Future<void> _cambiarCorreo(bool activar) async {
+    if (!activar && !await _confirmarQuitar()) return;
+    setState(() {
+      _ocupado = true;
+      _aviso = null;
+    });
+    try {
+      await widget.servicio.usarCorreo(activar);
+      if (mounted) {
+        setState(() {
+          _correo = activar;
+          _aviso = activar
+              ? 'Código por correo activado.'
+              : 'Código por correo desactivado.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _aviso = 'No se pudo cambiar. Vuelve a intentarlo.');
+      }
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
     }
   }
 
@@ -81,8 +111,8 @@ class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
         builder: (context) => AlertDialog(
           title: const Text('¿Quitar la verificación en dos pasos?'),
           content: const Text(
-            'Volverás a entrar solo con tu contraseña. Si alguien la '
-            'consigue, podrá entrar en tu cuenta.',
+            'Si no te queda otro método, volverás a entrar solo con tu '
+            'contraseña. Si alguien la consigue, podrá entrar en tu cuenta.',
           ),
           actions: [
             TextButton(
@@ -118,6 +148,21 @@ class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
                       'Authenticator o Duo Mobile, además de la contraseña.',
           ),
         ),
+        if (_correo case final correo?)
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            value: correo,
+            onChanged: _ocupado || widget.bloqueado ? null : _cambiarCorreo,
+            title: const Text('Código por correo'),
+            subtitle: Text(
+              correo
+                  ? 'Al entrar puedes recibir el código en tu correo'
+                        '${activa ? ' en lugar de usar la app.' : '.'}'
+                  : 'Pide un código enviado a tu correo además de la '
+                        'contraseña. Con la app también activa, eliges al '
+                        'entrar.',
+            ),
+          ),
         if (_aviso case final aviso?)
           Semantics(liveRegion: true, child: Text(aviso)),
       ],

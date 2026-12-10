@@ -90,6 +90,15 @@ typedef ActividadAdmin = ({
 /// no está en `privado.superadmins`: la app solo decide si enseña el botón.
 abstract interface class ServicioAdmin {
   Future<bool> soySuperadmin();
+  String? get sesionPanel;
+  Stream<String?> get cambiosSesionPanel;
+  Future<int> vigenciaPanel();
+  Future<void> registrarEntrada();
+  Future<String> factorPanel();
+
+  /// El código por correo como método de verificación en dos pasos.
+  Future<bool> correoActivo();
+  Future<void> usarCorreo(bool activar);
 
   /// Las funciones del panel exigen una sesión verificada con el código de
   /// una app como Google Authenticator o Duo Mobile.
@@ -161,6 +170,47 @@ class AdminSupabase implements ServicioAdmin {
       await _cliente.rpc<bool>('soy_superadmin');
 
   @override
+  String? get sesionPanel {
+    final sesion = _cliente.auth.currentSession;
+    if (sesion == null) return null;
+    final id = decodeJwt(sesion.accessToken).payload.claims['session_id'];
+    return id is String && id.isNotEmpty ? '${sesion.user.id}/$id' : null;
+  }
+
+  @override
+  Stream<String?> get cambiosSesionPanel =>
+      _cliente.auth.onAuthStateChange.map((_) => sesionPanel).distinct();
+
+  @override
+  Future<int> vigenciaPanel() => _cliente.rpc<int>('admin_vigencia');
+
+  @override
+  Future<bool> correoActivo() async {
+    final estado = await _cliente.rpc<Map<String, dynamic>?>(
+      'estado_segundo_paso',
+    );
+    return estado?['correo'] == true;
+  }
+
+  @override
+  Future<void> usarCorreo(bool activar) =>
+      _cliente.rpc('usar_verificacion_correo', params: {'p_activar': activar});
+
+  @override
+  Future<void> registrarEntrada() => _cliente.rpc('admin_registrar_entrada');
+
+  @override
+  Future<String> factorPanel() async {
+    final factores = await _cliente.auth.mfa.listFactors();
+    if (factores.totp.isEmpty) {
+      throw const ErrorAdmin(
+        'Vuelve a entrar al panel para verificar tu cuenta.',
+      );
+    }
+    return factores.totp.first.id;
+  }
+
+  @override
   Future<EstadoVerificacion> estadoVerificacion() async {
     final mfa = _cliente.auth.mfa;
     if (mfa.getAuthenticatorAssuranceLevel().currentLevel ==
@@ -202,7 +252,12 @@ class AdminSupabase implements ServicioAdmin {
         factorId: factor,
         code: codigo,
       );
-    } on AuthException {
+    } on AuthException catch (error) {
+      if (error.statusCode == '429') {
+        throw const ErrorAdmin(
+          'Demasiados intentos. Espera antes de probar de nuevo.',
+        );
+      }
       throw const ErrorAdmin(
         'Código incorrecto o caducado. Prueba con el siguiente.',
       );
@@ -336,6 +391,11 @@ class AdminSupabase implements ServicioAdmin {
       );
     } on FunctionException catch (e) {
       final detalle = e.details;
+      if (e.status == 403 &&
+          detalle is Map &&
+          detalle['codigo'] == 'verificacion_admin_caducada') {
+        throw const CodigoAdminCaducado();
+      }
       throw ErrorAdmin(
         detalle is Map && detalle['error'] is String
             ? detalle['error'] as String
@@ -423,4 +483,15 @@ class ErrorAdmin implements Exception {
   final String mensaje;
   @override
   String toString() => mensaje;
+}
+
+class CodigoAdminCaducado extends ErrorAdmin {
+  const CodigoAdminCaducado() : super(aviso);
+  static const aviso = 'Confirma de nuevo el código de tu app de verificación.';
+
+  static bool reconoce(Object error) =>
+      error is CodigoAdminCaducado ||
+      error is PostgrestException &&
+          error.code == '42501' &&
+          error.message == aviso;
 }
