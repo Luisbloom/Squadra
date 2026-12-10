@@ -327,7 +327,7 @@ class _InterruptorAvisosState extends State<InterruptorAvisos> {
           contentPadding: EdgeInsets.zero,
           value: _activos ?? false,
           onChanged: _activos == null || _ocupado ? null : _cambiar,
-          title: const Text('Avisos en este dispositivo'),
+          title: const Text('Notificaciones'),
           subtitle: Text(
             widget.servicio.bloqueados
                 ? 'Las notificaciones están bloqueadas en este navegador. '

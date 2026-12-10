@@ -1,7 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:squadra/admin/servicio_admin.dart';
 import 'package:squadra/admin/verificacion_admin.dart';
+import 'package:squadra/tema/marco_club.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
+
+/// «Mi perfil» → «Verificación en dos pasos»: los métodos en su propia
+/// pantalla, con lo que hacer si se pierde el móvil.
+class PantallaVerificacion extends StatelessWidget {
+  const PantallaVerificacion({super.key, required this.servicio});
+  final ServicioAdmin servicio;
+
+  @override
+  Widget build(BuildContext context) => MarcoClub(
+    titulo: 'Verificación en dos pasos',
+    descripcion: 'Además de la contraseña, al entrar te pedimos un código.',
+    alVolver: () => Navigator.maybePop(context),
+    etiquetaVolver: 'Volver a mi perfil',
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        const Text(
+          'Elige de dónde sale ese código: de una app del móvil, de tu '
+          'correo o de cualquiera de los dos. Con los dos activos, eliges '
+          'al entrar.',
+        ),
+        InterruptorVerificacion(servicio: servicio),
+        const Text(
+          '¿Has perdido el móvil? Al entrar, en la pantalla del código, pulsa '
+          '«¿Has perdido el móvil?»: te enviaremos un código a tu correo para '
+          'entrar y quitar la app. El panel de administración se abrirá 24 '
+          'horas después.',
+        ),
+      ],
+    ),
+  );
+}
 
 /// En «Mi perfil»: activar o quitar la verificación en dos pasos. Activarla
 /// abre el QR para la app del móvil; desde entonces el servidor exige el
@@ -84,7 +118,7 @@ class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
         if (hecha == true && mounted) {
           setState(() {
             _activa = true;
-            _aviso = 'Verificación en dos pasos activada.';
+            _aviso = 'App de verificación activada.';
           });
         }
       } else if (await _confirmarQuitar()) {
@@ -92,7 +126,7 @@ class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
         if (mounted) {
           setState(() {
             _activa = false;
-            _aviso = 'Verificación en dos pasos desactivada.';
+            _aviso = 'App de verificación desactivada.';
           });
         }
       }
@@ -139,7 +173,7 @@ class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
           contentPadding: EdgeInsets.zero,
           value: activa,
           onChanged: _ocupado || widget.bloqueado ? null : _cambiar,
-          title: const Text('Verificación en dos pasos'),
+          title: const Text('App de verificación'),
           subtitle: Text(
             activa
                 ? 'Al entrar con tu contraseña te pedimos el código de tu app '

@@ -58,18 +58,18 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
 
-    await tester.tap(find.text('Avisos en este dispositivo'));
+    await tester.tap(find.text('Notificaciones'));
     await tester.pumpAndSettle();
     expect(find.text('Los avisos aún no están configurados.'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
 
     avisos.errorActivar = null;
-    await tester.tap(find.text('Avisos en este dispositivo'));
+    await tester.tap(find.text('Notificaciones'));
     await tester.pumpAndSettle();
     expect(find.text('Avisos activados en este dispositivo.'), findsOneWidget);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isTrue);
 
-    await tester.tap(find.text('Avisos en este dispositivo'));
+    await tester.tap(find.text('Notificaciones'));
     await tester.pumpAndSettle();
     expect(avisos.llamadas, ['activar ana', 'activar ana', 'desactivar ana']);
     expect(tester.widget<Switch>(find.byType(Switch)).value, isFalse);
