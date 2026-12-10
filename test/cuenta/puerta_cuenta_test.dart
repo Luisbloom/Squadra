@@ -186,9 +186,9 @@ void main() {
         _campo('Correo electrónico'),
         'maria@example.test ',
       );
-      await tester.enterText(_campo('Contraseña'), '123');
+      await tester.enterText(_campo('Contraseña'), '1234567');
       await _pulsar(tester, 'Crear cuenta');
-      expect(find.text('Usa al menos 6 caracteres.'), findsOneWidget);
+      expect(find.text('Usa al menos 8 caracteres.'), findsOneWidget);
       await tester.enterText(_campo('Contraseña'), 'un-secreto');
       // Sin la casilla de edad y textos legales no se crea la cuenta.
       await _pulsar(tester, 'Crear cuenta');

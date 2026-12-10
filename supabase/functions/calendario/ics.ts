@@ -57,7 +57,11 @@ export function escapar(texto: string): string {
     .replace(/\\/g, "\\\\")
     .replace(/;/g, "\\;")
     .replace(/,/g, "\\,")
-    .replace(/\r?\n/g, "\\n");
+    // Cualquier salto (también un \r suelto) se escapa: si no, un título
+    // podía colar propiedades o eventos en el calendario de todo el equipo.
+    .replace(/\r\n|\r|\n/g, "\\n")
+    // deno-lint-ignore no-control-regex
+    .replace(/[\u0000-\u001f\u007f]/g, "");
 }
 
 /// Parte las líneas de más de 75 octetos sin cortar un carácter UTF-8.
