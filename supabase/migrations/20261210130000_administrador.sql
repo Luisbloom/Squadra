@@ -4,7 +4,10 @@
 --    sesiones cerradas seguía operando con su token hasta que caducaba (1 h).
 -- 2. Un administrador no puede bloquear a otro: antes hay que quitarle el rol
 --    (igual que para eliminarlo).
--- 3. Los mensajes dicen «administrador».
+-- 3. Las funciones del panel exigen la verificación en dos pasos: el token
+--    tiene que venir de una sesión confirmada con el código de una app como
+--    Google Authenticator o Duo Mobile (aal2). Con solo la contraseña, no.
+-- 4. Los mensajes dicen «administrador».
 begin;
 
 create or replace function privado.soy_superadmin() returns boolean
@@ -19,6 +22,19 @@ language sql stable security definer set search_path = '' as $$
           and u.deleted_at is null
           and (u.banned_until is null or u.banned_until <= now())
     )
+$$;
+
+create or replace function privado.exigir_superadmin() returns void
+language plpgsql stable security definer set search_path = '' as $$
+begin
+    if not privado.soy_superadmin() then
+        raise exception 'No tienes permiso para esta operación.' using errcode = '42501';
+    end if;
+    if coalesce((select auth.jwt()) ->> 'aal', '') <> 'aal2' then
+        raise exception 'Confirma antes tu identidad con el código de tu app de verificación.'
+            using errcode = '42501';
+    end if;
+end;
 $$;
 
 create or replace function privado.admin_bloquear_usuario(p_usuario uuid, p_bloquear boolean) returns void

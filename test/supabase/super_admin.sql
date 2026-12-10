@@ -21,7 +21,7 @@ begin
     insert into privado.superadmins(usuario_id) values(jefe);
     -- Ser administrador exige una sesión abierta: la del token es la de jefe.
     insert into auth.sessions(id,user_id) values(sesion,jefe);
-    perform set_config('request.jwt.claims',json_build_object('session_id',sesion)::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
     perform set_config('request.jwt.claim.role','authenticated',true);
 
     -- Un responsable normal no es administrador y no entra en ninguna función.

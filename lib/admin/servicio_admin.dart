@@ -47,6 +47,31 @@ typedef AccionAdmin = ({
   String? detalle,
 });
 
+/// Paso de la verificación en dos pasos para entrar al panel.
+sealed class EstadoVerificacion {
+  const EstadoVerificacion();
+}
+
+/// La sesión ya está verificada con el código.
+class Verificada extends EstadoVerificacion {
+  const Verificada();
+}
+
+/// Tiene la app de verificación dada de alta: falta el código.
+class FaltaCodigo extends EstadoVerificacion {
+  const FaltaCodigo(this.factor);
+  final String factor;
+}
+
+/// Aún no tiene app de verificación.
+class SinVerificacion extends EstadoVerificacion {
+  const SinVerificacion();
+}
+
+/// Alta de la app de verificación: el QR lleva [enlace]; [clave] es lo mismo
+/// para escribirlo a mano.
+typedef AltaVerificacion = ({String factor, String enlace, String clave});
+
 typedef MiembroAdmin = ({String id, String nombre, String cargo});
 
 typedef ActividadAdmin = ({
@@ -65,6 +90,12 @@ typedef ActividadAdmin = ({
 /// no está en `privado.superadmins`: la app solo decide si enseña el botón.
 abstract interface class ServicioAdmin {
   Future<bool> soySuperadmin();
+
+  /// Las funciones del panel exigen una sesión verificada con el código de
+  /// una app como Google Authenticator o Duo Mobile.
+  Future<EstadoVerificacion> estadoVerificacion();
+  Future<AltaVerificacion> altaVerificacion();
+  Future<void> verificar(String factor, String codigo);
 
   /// JSON de `admin_estadisticas`: totales, `mes` y `mes_anterior`, series de
   /// 12 meses (`[{mes, valor}]`), repartos (`{clave: valor}`) y `proximas`.
@@ -125,6 +156,47 @@ class AdminSupabase implements ServicioAdmin {
   @override
   Future<bool> soySuperadmin() async =>
       await _cliente.rpc<bool>('soy_superadmin');
+
+  @override
+  Future<EstadoVerificacion> estadoVerificacion() async {
+    final mfa = _cliente.auth.mfa;
+    if (mfa.getAuthenticatorAssuranceLevel().currentLevel ==
+        AuthenticatorAssuranceLevels.aal2) {
+      return const Verificada();
+    }
+    final factores = await mfa.listFactors();
+    return factores.totp.isEmpty
+        ? const SinVerificacion()
+        : FaltaCodigo(factores.totp.first.id);
+  }
+
+  @override
+  Future<AltaVerificacion> altaVerificacion() async {
+    final mfa = _cliente.auth.mfa;
+    // Un alta a medias (QR sin confirmar) bloquearía la siguiente.
+    for (final f in (await mfa.listFactors()).all) {
+      if (f.status == FactorStatus.unverified) await mfa.unenroll(f.id);
+    }
+    final alta = await mfa.enroll(
+      issuer: 'Squadra',
+      friendlyName: 'App de verificación',
+    );
+    return (factor: alta.id, enlace: alta.totp!.uri, clave: alta.totp!.secret);
+  }
+
+  @override
+  Future<void> verificar(String factor, String codigo) async {
+    try {
+      await _cliente.auth.mfa.challengeAndVerify(
+        factorId: factor,
+        code: codigo,
+      );
+    } on AuthException {
+      throw const ErrorAdmin(
+        'Código incorrecto o caducado. Prueba con el siguiente.',
+      );
+    }
+  }
 
   @override
   Future<Map<String, dynamic>> estadisticas() async =>

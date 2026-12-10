@@ -32,7 +32,7 @@ begin
     insert into privado.superadmins(usuario_id) values(jefe);
     -- Ser administrador exige una sesión abierta: la del token es la de jefe.
     insert into auth.sessions(id,user_id) values(sesion,jefe);
-    perform set_config('request.jwt.claims',json_build_object('session_id',sesion)::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
     perform set_config('request.jwt.claim.role','authenticated',true);
 
     -- Un pago con recibo en la Copa.
@@ -170,10 +170,19 @@ begin
         if sqlerrm <> 'Quita antes el rol de administrador a esa cuenta.' then raise; end if;
     end;
 
+    -- Sin el código de la app de verificación (solo contraseña), no.
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal1')::text,true);
+    begin
+        perform public.admin_usuarios();
+        raise exception 'Entró al panel sin la verificación en dos pasos';
+    exception when insufficient_privilege then
+        if sqlerrm not like 'Confirma antes tu identidad%' then raise; end if;
+    end;
+
     -- Un token de otra sesión, o de una cuenta bloqueada, ya no sirve.
-    perform set_config('request.jwt.claims',json_build_object('session_id',gen_random_uuid())::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',gen_random_uuid(),'aal','aal2')::text,true);
     if public.soy_superadmin() then raise exception 'Valió un token de una sesión cerrada'; end if;
-    perform set_config('request.jwt.claims',json_build_object('session_id',sesion)::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
     update auth.users set banned_until = now() + interval '1 day' where id = jefe;
     begin
         perform public.admin_usuarios();
