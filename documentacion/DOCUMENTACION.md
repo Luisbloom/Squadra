@@ -495,7 +495,7 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Tipo | Qué cubre | Cómo se lanza |
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
-| Widget y unidad (152) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Widget y unidad (153) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
 | SQL (21 archivos) | Verificación en dos pasos obligatoria, verificación por correo, vigencia del código del administrador, registro de accesos y borrados, códigos de invitación, tope de correos, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
 | Deno (6) | Segundo paso en las funciones, calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF, plantilla del correo | `deno test` en `supabase/functions/` |

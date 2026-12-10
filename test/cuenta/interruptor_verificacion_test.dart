@@ -70,7 +70,7 @@ void main() {
     await tester.enterText(find.byType(TextField), '123456');
     await tester.pumpAndSettle();
     expect(activa(), isTrue);
-    expect(find.text('Verificación en dos pasos activada.'), findsOneWidget);
+    expect(find.text('App de verificación activada.'), findsOneWidget);
 
     // Quitar: pide confirmación y Cancelar no cambia nada.
     await tester.tap(find.byType(SwitchListTile).first);

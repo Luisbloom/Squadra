@@ -64,7 +64,12 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
   late final ServicioAvisos _avisos =
       widget.servicioAvisos ?? avisosDeLaPlataforma();
   int _peticion = 0;
-  late final Future<_Perfil> _perfil = _leerPerfil();
+  late final Future<List<Temporada>> _listado =
+      (widget.servicioTemporadas ?? TemporadasSupabase()).listar(
+        widget.sesion.id,
+      );
+  late final Future<_Perfil> _inicial = _leerPerfil();
+  late Future<_Perfil> _perfil = _inicial;
   late final ServicioAdmin? _admin = (() {
     try {
       return widget.servicioAdmin ?? AdminSupabase();
@@ -81,13 +86,16 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     }
   })();
 
-  /// Tus temporadas y tu carta en la primera activa. Acompañan al formulario:
-  /// si no se pueden leer, la pantalla sigue sirviendo para editar y salir.
-  Future<_Perfil> _leerPerfil() async {
+  /// Tus temporadas y tu carta en [temporada] (por defecto, la primera
+  /// activa). Acompañan al formulario: si no se pueden leer, la pantalla sigue
+  /// sirviendo para editar y salir.
+  Future<_Perfil> _leerPerfil([String? temporada]) async {
     final id = widget.sesion.id;
-    final temporadas = await (widget.servicioTemporadas ?? TemporadasSupabase())
-        .listar(id);
-    final activa = temporadas.where((t) => !t.archivada).firstOrNull;
+    final temporadas = await _listado;
+    final activa =
+        temporadas.where((t) => t.id == temporada).firstOrNull ??
+        temporadas.where((t) => !t.archivada).firstOrNull ??
+        temporadas.firstOrNull;
     if (activa == null) {
       return (temporadas: temporadas, carta: null, en: null, cifras: false);
     }
@@ -449,9 +457,21 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
             alCaducar: widget.alCaducar,
           ),
           if (_admin case final servicio?)
-            InterruptorVerificacion(servicio: servicio, bloqueado: _guardando),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: OutlinedButton.icon(
+                onPressed: _guardando
+                    ? null
+                    : () => abrirPantallaTemporada<void>(
+                        context,
+                        PantallaVerificacion(servicio: servicio),
+                      ),
+                icon: const Icon(Icons.verified_user_outlined),
+                label: const Text('Verificación en dos pasos'),
+              ),
+            ),
           const SizedBox(height: 16),
-          _TusTemporadas(perfil: _perfil),
+          _TusTemporadas(perfil: _inicial),
           FutureBuilder<bool>(
             future: _soyAdmin,
             builder: (context, admin) => admin.data != true
@@ -513,6 +533,9 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     return _TuCarta(
       perfil: _perfil,
       grande: grande,
+      alElegir: (temporada) => setState(() {
+        _perfil = _leerPerfil(temporada);
+      }),
       nombre: _nombreGuardado,
       foto: bytes == null ? null : MemoryImage(bytes),
     );
@@ -526,15 +549,24 @@ typedef _Perfil = ({
   bool cifras,
 });
 
-/// Tu carta en la temporada activa.
+const _estiloNota = TextStyle(
+  fontFamily: TemaSquadra.mano,
+  fontSize: 17,
+  height: 1.3,
+  color: TemaSquadra.destacado,
+);
+
+/// Tu carta en la temporada elegida (al abrir, la primera activa).
 class _TuCarta extends StatelessWidget {
   const _TuCarta({
     required this.perfil,
+    required this.alElegir,
     required this.grande,
     required this.nombre,
     required this.foto,
   });
   final Future<_Perfil> perfil;
+  final ValueChanged<String> alElegir;
   final bool grande;
   final String nombre;
   final ImageProvider? foto;
@@ -554,8 +586,34 @@ class _TuCarta extends StatelessWidget {
         fotoRevision: carta?.$2.fotoRevision,
         estadisticas: carta?.$2.estadisticas,
       );
-      final nota = datos?.en?.datos.nombre;
       final en = datos?.en;
+      final temporadas = datos?.temporadas ?? const <Temporada>[];
+      final Widget? nota = en == null
+          ? null
+          : temporadas.length < 2
+          ? Text(en.datos.nombre, style: _estiloNota)
+          : DropdownButton<String>(
+              value: en.id,
+              isExpanded: true,
+              underline: const SizedBox.shrink(),
+              style: _estiloNota,
+              iconEnabledColor: TemaSquadra.destacado,
+              onChanged: (id) {
+                if (id != null && id != en.id) alElegir(id);
+              },
+              items: [
+                for (final t in temporadas)
+                  DropdownMenuItem(
+                    value: t.id,
+                    child: Text(
+                      t.archivada
+                          ? '${t.datos.nombre} (archivada)'
+                          : t.datos.nombre,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ),
+              ],
+            );
       final compartir = carta == null || en == null || !datos!.cifras
           ? null
           : TextButton.icon(
@@ -572,12 +630,6 @@ class _TuCarta extends StatelessWidget {
               icon: const Icon(Icons.ios_share),
               label: const Text('Compartir mi carta'),
             );
-      const estilo = TextStyle(
-        fontFamily: TemaSquadra.mano,
-        fontSize: 17,
-        height: 1.3,
-        color: TemaSquadra.destacado,
-      );
       if (grande) {
         return Column(
           spacing: 14,
@@ -585,8 +637,7 @@ class _TuCarta extends StatelessWidget {
             const SizedBox(height: 20),
             CartaJugador(modelo, ancho: 240, foto: foto),
             const TituloHoja('Tu carta'),
-            if (nota != null)
-              Text(nota, textAlign: TextAlign.center, style: estilo),
+            ?nota,
             ?compartir,
           ],
         );
@@ -600,7 +651,7 @@ class _TuCarta extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 const TituloHoja('Tu carta', tamano: 24),
-                if (nota != null) Text(nota, style: estilo),
+                ?nota,
                 ?compartir,
               ],
             ),
