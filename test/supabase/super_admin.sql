@@ -34,6 +34,16 @@ begin
     exception when insufficient_privilege then null;
     end;
     begin
+        perform public.admin_bloquear_usuario(jugador,true);
+        raise exception 'Un responsable bloqueó una cuenta';
+    exception when insufficient_privilege then null;
+    end;
+    begin
+        perform * from public.admin_pagos();
+        raise exception 'Un responsable leyó todos los pagos';
+    exception when insufficient_privilege then null;
+    end;
+    begin
         perform public.admin_cambiar_responsable(temporada,dueno);
         raise exception 'Un responsable usó el traspaso de admin';
     exception when insufficient_privilege then null;
@@ -71,6 +81,34 @@ begin
        or (select cargo from public.miembros where temporada_id=temporada and usuario_id=dueno) <> 'entrenador' then
         raise exception 'El traspaso no dejó al nuevo responsable y al anterior de entrenador';
     end if;
+
+    -- Bloquear cierra el acceso; la propia cuenta no se puede bloquear.
+    perform public.admin_bloquear_usuario(jugador,true);
+    if not exists(select from public.admin_usuarios() u where u.id=jugador and u.bloqueado) then
+        raise exception 'La cuenta no quedó bloqueada';
+    end if;
+    perform public.admin_bloquear_usuario(jugador,false);
+    if exists(select from public.admin_usuarios() u where u.id=jugador and u.bloqueado) then
+        raise exception 'La cuenta no se desbloqueó';
+    end if;
+    begin
+        perform public.admin_bloquear_usuario(jefe,true);
+        raise exception 'El super admin se bloqueó a sí mismo';
+    exception when raise_exception then
+        if sqlerrm <> 'No puedes bloquear tu propia cuenta.' then raise; end if;
+    end;
+
+    -- Cada acción queda en el registro, con quién la hizo.
+    if (select count(*) from public.admin_registro() r where r.admin='Admin') <> 5
+       or not exists(select from public.admin_registro() r where r.accion='Cambiar responsable'
+                     and r.detalle='Nuevo responsable: Jugador') then
+        raise exception 'El registro no recoge las acciones: %', (select jsonb_agg(r) from public.admin_registro() r);
+    end if;
+    if jsonb_typeof(public.admin_sistema()->'tareas') <> 'array'
+       or (public.admin_estadisticas()->'mes'->>'altas')::int < 3 then
+        raise exception 'Sistema o cifras del mes incorrectos';
+    end if;
+    perform * from public.admin_pagos();
 
     if exists(select from pg_proc where pronamespace='public'::regnamespace and prosecdef
               and (proname like 'admin\_%' or proname='soy_superadmin')) then

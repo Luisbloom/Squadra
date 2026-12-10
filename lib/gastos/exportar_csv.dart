@@ -65,8 +65,15 @@ String gastosCsv(
       ],
     ['Total', _importe(total), _importe(total), _importe(0), _importe(0)],
   ];
-  return '${filas.map((f) => f.map(_celda).join(';')).join('\r\n')}\r\n';
+  return tablaCsv(filas);
 }
+
+/// Cualquier tabla con las mismas reglas: «;», coma decimal y celdas a salvo
+/// de fórmulas. [fechaCsv] e [importeCsv] dan el formato de cada celda.
+String tablaCsv(List<List<String>> filas) =>
+    '${filas.map((f) => f.map(_celda).join(';')).join('\r\n')}\r\n';
+String fechaCsv(DateTime f) => _fecha(f);
+String importeCsv(int centimos) => _importe(centimos);
 
 /// Si ya se ha pagado lo que tocaba según los gastos o sigue pendiente.
 String estadoPendiente(int deGastos, int pendiente) {
