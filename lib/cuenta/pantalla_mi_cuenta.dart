@@ -1,5 +1,6 @@
 import 'package:squadra/admin/verificacion_admin.dart';
 import 'package:squadra/admin/servicio_admin.dart';
+import 'package:squadra/cuenta/interruptor_verificacion.dart';
 import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
@@ -447,6 +448,8 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
             servicio: _avisos,
             alCaducar: widget.alCaducar,
           ),
+          if (_admin case final servicio?)
+            InterruptorVerificacion(servicio: servicio, bloqueado: _guardando),
           const SizedBox(height: 16),
           _TusTemporadas(perfil: _perfil),
           FutureBuilder<bool>(
