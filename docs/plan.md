@@ -197,9 +197,9 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 - Por decisión del usuario, la entrega utiliza las claves de prueba actuales de Stripe y Resend.
 
-- Suscribir la agenda desde Google Calendar con «Suscribirme al calendario» en Mi perfil y comprobar que aparecen los partidos.
+- **Hecho (10/12):** el usuario suscribió la agenda desde Google Calendar con «Suscribirme al calendario» y aparecen los partidos.
 
-- **Publicado el 10/12:** refuerzo del panel, verificación por correo (el usuario confirmó que llega el código) y Mi perfil ordenado (PR #36 a #39). Falta comprobar en producción el selector de temporada de la carta y la pantalla de verificación, que no se pudieron ver en el navegador.
+- **Publicado el 10/12:** refuerzo del panel, verificación por correo (el usuario confirmó que llega el código) y Mi perfil ordenado (PR #36 a #39). El usuario lo probó todo en producción el mismo día, incluidos el selector de temporada de la carta y la ventana de verificación.
 
 ## Recibos en PDF · 09/12 (a petición del usuario)
 
