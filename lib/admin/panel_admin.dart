@@ -15,6 +15,7 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 enum _Seccion {
   resumen('Resumen', Icons.dashboard_outlined),
   temporadas('Temporadas', Icons.emoji_events_outlined),
+  actividades('Actividades', Icons.event_note_outlined),
   usuarios('Usuarios', Icons.group_outlined),
   pagos('Pagos', Icons.receipt_long_outlined),
   registro('Registro', Icons.history),
@@ -80,6 +81,7 @@ class _PanelAdminState extends State<PanelAdmin> {
   late Future<List<UsuarioAdmin>> _usuarios;
   late Future<List<PagoAdmin>> _pagos;
   late Future<List<AccionAdmin>> _registro;
+  late Future<List<ActividadAdmin>> _actividades;
   late Future<Map<String, dynamic>> _sistema;
 
   ServicioAdmin get _s => widget.servicio;
@@ -103,6 +105,7 @@ class _PanelAdminState extends State<PanelAdmin> {
     _usuarios = _s.usuarios()..ignore();
     _pagos = _s.pagos()..ignore();
     _registro = _s.registro()..ignore();
+    _actividades = _s.actividades()..ignore();
     _sistema = _s.sistema()..ignore();
   }
 
@@ -112,9 +115,11 @@ class _PanelAdminState extends State<PanelAdmin> {
     _busqueda.clear();
   });
 
-  String _mensaje(Object causa) => causa is PostgrestException
-      ? causa.message
-      : interpretarErrorCuenta(causa).mensaje;
+  String _mensaje(Object causa) => switch (causa) {
+    PostgrestException(:final message) => message,
+    ErrorAdmin(:final mensaje) => mensaje,
+    _ => interpretarErrorCuenta(causa).mensaje,
+  };
 
   void _avisar(String texto) {
     if (!mounted) return;
@@ -181,44 +186,6 @@ class _PanelAdminState extends State<PanelAdmin> {
     }
   }
 
-  Future<void> _verMiembros(TemporadaAdmin t) async {
-    final miembros = await _leerMiembros(t);
-    if (miembros == null || !mounted) return;
-    await showDialog<void>(
-      context: context,
-      useRootNavigator: false,
-      builder: (context) => AlertDialog(
-        title: Text('Plantilla de «${t.nombre}»'),
-        content: SizedBox(
-          width: 420,
-          child: ListView(
-            shrinkWrap: true,
-            children: [
-              for (final m in miembros)
-                ListTile(
-                  dense: true,
-                  leading: _Inicial(m.nombre),
-                  title: Text(m.nombre),
-                  trailing: _Pastilla(
-                    _cargos[m.cargo] ?? m.cargo,
-                    m.cargo == 'responsable'
-                        ? TemaSquadra.accion
-                        : TemaSquadra.tenue,
-                  ),
-                ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cerrar'),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _cambiarResponsable(TemporadaAdmin t) async {
     final miembros = await _leerMiembros(t);
     if (miembros == null || !mounted) return;
@@ -270,6 +237,216 @@ class _PanelAdminState extends State<PanelAdmin> {
     await _hacer(
       () => _s.bloquear(u.id, bloquear),
       bloquear ? 'Cuenta bloqueada.' : 'Cuenta desbloqueada.',
+    );
+  }
+
+  /// Confirmación fuerte para lo que no se puede deshacer: hay que escribir
+  /// ELIMINAR.
+  Future<bool> _confirmarBorrado(String titulo, String texto) async =>
+      await showDialog<bool>(
+        context: context,
+        useRootNavigator: false,
+        builder: (context) => _DialogoBorrado(titulo: titulo, texto: texto),
+      ) ??
+      false;
+
+  Future<String?> _pedirTexto(String titulo, String etiqueta, String inicial) {
+    final campo = TextEditingController(text: inicial);
+    return showDialog<String>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => AlertDialog(
+        title: Text(titulo),
+        content: TextField(
+          controller: campo,
+          autofocus: true,
+          maxLength: 100,
+          decoration: InputDecoration(labelText: etiqueta),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancelar'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, campo.text.trim()),
+            child: const Text('Guardar'),
+          ),
+        ],
+      ),
+    ).whenComplete(campo.dispose);
+  }
+
+  Future<void> _renombrar(UsuarioAdmin u) async {
+    final nombre = await _pedirTexto(
+      'Cambiar nombre',
+      'Nombre visible',
+      u.nombre,
+    );
+    if (nombre == null || nombre.isEmpty || nombre == u.nombre) return;
+    await _hacer(() => _s.renombrar(u.id, nombre), 'Nombre cambiado.');
+  }
+
+  Future<void> _darSuperadmin(UsuarioAdmin u) async {
+    final dar = !u.superadmin;
+    if (!await _confirmar(
+      dar ? 'Hacer super admin' : 'Quitar super admin',
+      dar
+          ? '${u.nombre} tendrá control total sobre Squadra: todas las '
+                'temporadas, cuentas y pagos.'
+          : '${u.nombre} dejará de ver el panel de administración.',
+    )) {
+      return;
+    }
+    await _hacer(
+      () => _s.darSuperadmin(u.id, dar),
+      dar ? 'Ahora es super admin.' : 'Ya no es super admin.',
+    );
+  }
+
+  Future<void> _cerrarSesiones(UsuarioAdmin u) async {
+    if (!await _confirmar(
+      'Cerrar sesiones',
+      '${u.nombre} tendrá que volver a entrar en todos sus dispositivos.',
+    )) {
+      return;
+    }
+    await _hacer(() => _s.cerrarSesiones(u.id), 'Sesiones cerradas.');
+  }
+
+  Future<void> _eliminarUsuario(UsuarioAdmin u) async {
+    if (!await _confirmarBorrado(
+      'Eliminar la cuenta de ${u.nombre}',
+      'Se borran su acceso, su correo, su foto, sus avisos y las temporadas '
+          'en las que está solo sin pagos cobrados. En sus equipos quedará como '
+          '«Usuario eliminado» para que las cuentas cuadren, y sus pagos con '
+          'recibo se conservan 6 años por ley. No se puede deshacer.',
+    )) {
+      return;
+    }
+    await _hacer(() => _s.eliminarUsuario(u.id), 'Cuenta eliminada.');
+  }
+
+  Future<void> _eliminarTemporada(TemporadaAdmin t) async {
+    if (!await _confirmarBorrado(
+      'Eliminar «${t.nombre}»',
+      'Se borran la temporada, su plantilla, su agenda, sus gastos, sus '
+          'cuotas y sus documentos. Si tiene pagos con recibo no se puede '
+          'borrar (se conservan 6 años): archívala. No se puede deshacer.',
+    )) {
+      return;
+    }
+    await _hacer(() => _s.eliminarTemporada(t.id), 'Temporada eliminada.');
+  }
+
+  Future<void> _editarTemporada(TemporadaAdmin t) async {
+    final datos = await showDialog<_DatosTemporada>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => _DialogoTemporada(temporada: t),
+    );
+    if (datos == null) return;
+    await _hacer(
+      () => _s.editarTemporada(
+        t.id,
+        nombre: datos.nombre,
+        equipo: datos.equipo,
+        sede: datos.sede,
+        inicio: datos.inicio,
+        fin: datos.fin,
+        descripcion: datos.descripcion,
+      ),
+      'Temporada guardada.',
+    );
+  }
+
+  /// Plantilla con cambio de cargo y baja por miembro. Se vuelve a abrir tras
+  /// cada cambio para enseñar la plantilla al día.
+  Future<void> _gestionarPlantilla(TemporadaAdmin t) async {
+    final miembros = await _leerMiembros(t);
+    if (miembros == null || !mounted) return;
+    final eleccion = await showDialog<(MiembroAdmin, String)>(
+      context: context,
+      useRootNavigator: false,
+      builder: (context) => AlertDialog(
+        title: Text('Plantilla de «${t.nombre}»'),
+        content: SizedBox(
+          width: 480,
+          child: ListView(
+            shrinkWrap: true,
+            children: [
+              for (final m in miembros)
+                ListTile(
+                  dense: true,
+                  leading: _Inicial(m.nombre),
+                  title: Text(m.nombre),
+                  subtitle: Text(_cargos[m.cargo] ?? m.cargo),
+                  trailing: m.cargo == 'responsable'
+                      ? const _Pastilla('Responsable', TemaSquadra.accion)
+                      : PopupMenuButton<String>(
+                          tooltip: 'Acciones de ${m.nombre}',
+                          onSelected: (accion) =>
+                              Navigator.pop(context, (m, accion)),
+                          itemBuilder: (_) => [
+                            for (final c in const [
+                              'entrenador',
+                              'capitan',
+                              'jugador',
+                            ])
+                              if (c != m.cargo)
+                                PopupMenuItem(
+                                  value: c,
+                                  child: Text('Pasar a ${_cargos[c]}'),
+                                ),
+                            const PopupMenuItem(
+                              value: 'quitar',
+                              child: Text('Quitar de la temporada'),
+                            ),
+                          ],
+                        ),
+                ),
+            ],
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cerrar'),
+          ),
+        ],
+      ),
+    );
+    if (eleccion == null || !mounted) return;
+    final (m, accion) = eleccion;
+    if (accion == 'quitar') {
+      if (!await _confirmar(
+        'Quitar de la temporada',
+        '${m.nombre} dejará de estar en «${t.nombre}». Solo es posible si no '
+            'tiene actividades, gastos, cuotas ni pagos en ella.',
+      )) {
+        return;
+      }
+      await _hacer(() => _s.quitarMiembro(t.id, m.id), 'Miembro quitado.');
+    } else {
+      await _hacer(
+        () => _s.cambiarCargo(t.id, m.id, accion),
+        'Cargo cambiado.',
+      );
+    }
+    if (mounted) await _gestionarPlantilla(t);
+  }
+
+  Future<void> _eliminarActividad(ActividadAdmin a) async {
+    if (!await _confirmar(
+      'Eliminar actividad',
+      '«${a.titulo}» (${a.temporada}, ${_fecha(a.fecha)}) desaparecerá de la '
+          'agenda junto con sus respuestas${a.conActa ? ', su acta y sus estadísticas' : ''}.',
+    )) {
+      return;
+    }
+    await _hacer(
+      () => _s.eliminarActividad(a.temporadaId, a.id),
+      'Actividad eliminada.',
     );
   }
 
@@ -356,6 +533,7 @@ class _PanelAdminState extends State<PanelAdmin> {
                       child: switch (_seccion) {
                         _Seccion.resumen => _resumen(),
                         _Seccion.temporadas => _seccionTemporadas(),
+                        _Seccion.actividades => _seccionActividades(),
                         _Seccion.usuarios => _seccionUsuarios(),
                         _Seccion.pagos => _seccionPagos(),
                         _Seccion.registro => _seccionRegistro(),
@@ -375,6 +553,7 @@ class _PanelAdminState extends State<PanelAdmin> {
   Widget _barraSuperior(bool ancho) {
     final conBusqueda = const {
       _Seccion.temporadas,
+      _Seccion.actividades,
       _Seccion.usuarios,
       _Seccion.pagos,
       _Seccion.registro,
@@ -792,19 +971,165 @@ class _PanelAdminState extends State<PanelAdmin> {
                 icon: const Icon(Icons.more_horiz),
                 onSelected: (accion) => accion(),
                 itemBuilder: (_) => [
-                  PopupMenuItem(
-                    value: () => _verMiembros(t),
-                    child: const Text('Ver plantilla'),
+                  _opcion(
+                    () => _gestionarPlantilla(t),
+                    Icons.groups_outlined,
+                    'Plantilla y cargos',
                   ),
-                  PopupMenuItem(
-                    value: () => _cambiarResponsable(t),
-                    child: const Text('Cambiar responsable'),
+                  _opcion(
+                    () => _editarTemporada(t),
+                    Icons.edit_outlined,
+                    'Editar datos',
                   ),
-                  PopupMenuItem(
-                    value: () => _archivar(t),
-                    child: Text(t.archivada ? 'Reactivar' : 'Archivar'),
+                  _opcion(
+                    () => _cambiarResponsable(t),
+                    Icons.swap_horiz,
+                    'Cambiar responsable',
+                  ),
+                  _opcion(
+                    () => _archivar(t),
+                    t.archivada
+                        ? Icons.unarchive_outlined
+                        : Icons.archive_outlined,
+                    t.archivada ? 'Reactivar' : 'Archivar',
+                  ),
+                  const PopupMenuDivider(),
+                  _opcion(
+                    () => _eliminarTemporada(t),
+                    Icons.delete_forever_outlined,
+                    'Eliminar temporada',
+                    peligro: true,
                   ),
                 ],
+              ),
+            ),
+          ],
+        ),
+      ],
+    );
+  });
+
+  PopupMenuItem<void Function()> _opcion(
+    void Function() accion,
+    IconData icono,
+    String texto, {
+    bool peligro = false,
+  }) {
+    final color = peligro ? TemaSquadra.negativo : null;
+    return PopupMenuItem(
+      value: accion,
+      child: Row(
+        spacing: 10,
+        children: [
+          Icon(icono, size: 18, color: color),
+          Flexible(
+            child: Text(
+              texto,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(color: color),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // Actividades ------------------------------------------------------------
+
+  Widget _seccionActividades() => _con(_actividades, (as) {
+    final hoy = DateUtils.dateOnly(DateTime.now());
+    final visibles = [
+      for (final a in as)
+        if (switch (_filtro) {
+              'proximas' => !a.fecha.isBefore(hoy),
+              'pasadas' => a.fecha.isBefore(hoy),
+              'partidos' => a.categoria == 'partido',
+              _ => true,
+            } &&
+            _coincide([a.titulo, a.temporada, a.autor]))
+          a,
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      spacing: 16,
+      children: [
+        _Rejilla(
+          children: [
+            CifraAdmin(
+              icono: Icons.event_outlined,
+              valor: '${as.length}',
+              etiqueta: 'Actividades',
+            ),
+            CifraAdmin(
+              icono: Icons.upcoming_outlined,
+              valor: '${as.where((a) => !a.fecha.isBefore(hoy)).length}',
+              etiqueta: 'Próximas',
+            ),
+            CifraAdmin(
+              icono: Icons.sports_soccer,
+              valor: '${as.where((a) => a.categoria == 'partido').length}',
+              etiqueta: 'Partidos',
+            ),
+            CifraAdmin(
+              icono: Icons.fact_check_outlined,
+              valor: '${as.where((a) => a.conActa).length}',
+              etiqueta: 'Con acta',
+            ),
+          ],
+        ),
+        _filtros(const {
+          'todas': 'Todas',
+          'proximas': 'Próximas',
+          'pasadas': 'Pasadas',
+          'partidos': 'Partidos',
+        }),
+        _Tabla<ActividadAdmin>(
+          clave: 'actividades',
+          filas: visibles,
+          columnas: [
+            _Columna(
+              'Fecha',
+              (a) => a.fecha,
+              (a) => Text('${_fecha(a.fecha)} ${a.hora}'),
+            ),
+            _Columna(
+              'Actividad',
+              (a) => a.titulo.toLowerCase(),
+              (a) =>
+                  _DosLineas(a.titulo, _categorias[a.categoria] ?? a.categoria),
+            ),
+            _Columna(
+              'Temporada',
+              (a) => a.temporada.toLowerCase(),
+              (a) => Text(a.temporada),
+            ),
+            _Columna(
+              'Creada por',
+              (a) => (a.autor ?? '').toLowerCase(),
+              (a) => Text(a.autor ?? '—'),
+            ),
+            _Columna(
+              'Acta',
+              (a) => a.conActa ? 1 : 0,
+              (a) => a.conActa
+                  ? const _Pastilla(
+                      'Con acta',
+                      TemaSquadra.destacado,
+                      icono: Icons.check_circle,
+                    )
+                  : const Text('—'),
+            ),
+            _Columna(
+              '',
+              null,
+              (a) => IconButton(
+                tooltip: 'Eliminar ${a.titulo}',
+                icon: const Icon(
+                  Icons.delete_outline,
+                  size: 20,
+                  color: TemaSquadra.negativo,
+                ),
+                onPressed: _ocupado ? null : () => _eliminarActividad(a),
               ),
             ),
           ],
@@ -932,17 +1257,46 @@ class _PanelAdminState extends State<PanelAdmin> {
             _Columna(
               '',
               null,
-              (u) => u.eliminado || u.superadmin
+              (u) => u.eliminado
                   ? const SizedBox(width: 40)
-                  : IconButton(
-                      tooltip: u.bloqueado
-                          ? 'Desbloquear a ${u.nombre}'
-                          : 'Bloquear a ${u.nombre}',
-                      icon: Icon(
-                        u.bloqueado ? Icons.lock_open : Icons.block,
-                        size: 20,
-                      ),
-                      onPressed: _ocupado ? null : () => _bloquear(u),
+                  : PopupMenuButton<void Function()>(
+                      enabled: !_ocupado,
+                      tooltip: 'Acciones de ${u.nombre}',
+                      icon: const Icon(Icons.more_horiz),
+                      onSelected: (accion) => accion(),
+                      itemBuilder: (_) => [
+                        _opcion(
+                          () => _renombrar(u),
+                          Icons.badge_outlined,
+                          'Cambiar nombre',
+                        ),
+                        _opcion(
+                          () => _cerrarSesiones(u),
+                          Icons.logout,
+                          'Cerrar sesiones',
+                        ),
+                        _opcion(
+                          () => _darSuperadmin(u),
+                          Icons.shield_outlined,
+                          u.superadmin
+                              ? 'Quitar super admin'
+                              : 'Hacer super admin',
+                        ),
+                        if (!u.superadmin) ...[
+                          _opcion(
+                            () => _bloquear(u),
+                            u.bloqueado ? Icons.lock_open : Icons.block,
+                            u.bloqueado ? 'Desbloquear' : 'Bloquear',
+                          ),
+                          const PopupMenuDivider(),
+                          _opcion(
+                            () => _eliminarUsuario(u),
+                            Icons.delete_forever_outlined,
+                            'Eliminar cuenta',
+                            peligro: true,
+                          ),
+                        ],
+                      ],
                     ),
             ),
           ],
@@ -1587,5 +1941,184 @@ class _Elemento extends StatelessWidget {
         Expanded(child: _DosLineas(titulo, detalle)),
       ],
     ),
+  );
+}
+
+class _DialogoBorrado extends StatefulWidget {
+  const _DialogoBorrado({required this.titulo, required this.texto});
+  final String titulo, texto;
+
+  @override
+  State<_DialogoBorrado> createState() => _DialogoBorradoState();
+}
+
+class _DialogoBorradoState extends State<_DialogoBorrado> {
+  bool _listo = false;
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    icon: const Icon(Icons.warning_amber_rounded, color: TemaSquadra.negativo),
+    title: Text(widget.titulo),
+    content: SizedBox(
+      width: 440,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 12,
+        children: [
+          Text(widget.texto),
+          TextField(
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Escribe ELIMINAR para confirmar',
+            ),
+            onChanged: (v) => setState(() => _listo = v.trim() == 'ELIMINAR'),
+          ),
+        ],
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context, false),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        style: FilledButton.styleFrom(
+          backgroundColor: TemaSquadra.negativo,
+          foregroundColor: TemaSquadra.superficie,
+        ),
+        onPressed: _listo ? () => Navigator.pop(context, true) : null,
+        child: const Text('Eliminar'),
+      ),
+    ],
+  );
+}
+
+typedef _DatosTemporada = ({
+  String nombre,
+  String equipo,
+  String sede,
+  DateTime inicio,
+  DateTime fin,
+  String? descripcion,
+});
+
+class _DialogoTemporada extends StatefulWidget {
+  const _DialogoTemporada({required this.temporada});
+  final TemporadaAdmin temporada;
+
+  @override
+  State<_DialogoTemporada> createState() => _DialogoTemporadaState();
+}
+
+class _DialogoTemporadaState extends State<_DialogoTemporada> {
+  final _formulario = GlobalKey<FormState>();
+  late final _nombre = TextEditingController(text: widget.temporada.nombre);
+  late final _equipo = TextEditingController(text: widget.temporada.equipo);
+  late final _sede = TextEditingController(text: widget.temporada.sede);
+  late final _descripcion = TextEditingController(
+    text: widget.temporada.descripcion ?? '',
+  );
+  late DateTime _inicio = widget.temporada.inicio;
+  late DateTime _fin = widget.temporada.fin;
+
+  @override
+  void dispose() {
+    for (final c in [_nombre, _equipo, _sede, _descripcion]) {
+      c.dispose();
+    }
+    super.dispose();
+  }
+
+  Future<void> _elegir(bool inicio) async {
+    final dia = await showDatePicker(
+      context: context,
+      initialDate: inicio ? _inicio : _fin,
+      firstDate: DateTime(2000),
+      lastDate: DateTime(2100),
+    );
+    if (dia == null) return;
+    setState(() => inicio ? _inicio = dia : _fin = dia);
+  }
+
+  Widget _campo(TextEditingController c, String etiqueta, {int tope = 120}) =>
+      TextFormField(
+        controller: c,
+        maxLength: tope,
+        decoration: InputDecoration(labelText: etiqueta, counterText: ''),
+        validator: (v) =>
+            (v ?? '').trim().isEmpty ? 'Escribe $etiqueta'.toLowerCase() : null,
+      );
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Editar temporada'),
+    content: SizedBox(
+      width: 460,
+      child: Form(
+        key: _formulario,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          spacing: 12,
+          children: [
+            _campo(_nombre, 'Nombre'),
+            _campo(_equipo, 'Equipo'),
+            _campo(_sede, 'Sede'),
+            Row(
+              spacing: 12,
+              children: [
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _elegir(true),
+                    icon: const Icon(Icons.event, size: 18),
+                    label: Text('Inicio ${_fecha(_inicio)}'),
+                  ),
+                ),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: () => _elegir(false),
+                    icon: const Icon(Icons.event, size: 18),
+                    label: Text('Fin ${_fecha(_fin)}'),
+                  ),
+                ),
+              ],
+            ),
+            if (_fin.isBefore(_inicio))
+              const Text(
+                'La fecha de fin no puede ser anterior al inicio.',
+                style: TextStyle(color: TemaSquadra.negativo),
+              ),
+            TextFormField(
+              controller: _descripcion,
+              maxLength: 1000,
+              maxLines: 3,
+              decoration: const InputDecoration(labelText: 'Descripción'),
+            ),
+          ],
+        ),
+      ),
+    ),
+    actions: [
+      TextButton(
+        onPressed: () => Navigator.pop(context),
+        child: const Text('Cancelar'),
+      ),
+      FilledButton(
+        onPressed: _fin.isBefore(_inicio)
+            ? null
+            : () {
+                if (!_formulario.currentState!.validate()) return;
+                Navigator.pop<_DatosTemporada>(context, (
+                  nombre: _nombre.text.trim(),
+                  equipo: _equipo.text.trim(),
+                  sede: _sede.text.trim(),
+                  inicio: _inicio,
+                  fin: _fin,
+                  descripcion: _descripcion.text.trim(),
+                ));
+              },
+        child: const Text('Guardar'),
+      ),
+    ],
   );
 }

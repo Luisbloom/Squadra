@@ -4,6 +4,8 @@ typedef TemporadaAdmin = ({
   String id,
   String nombre,
   String equipo,
+  String sede,
+  String? descripcion,
   DateTime inicio,
   DateTime fin,
   bool archivada,
@@ -47,6 +49,18 @@ typedef AccionAdmin = ({
 
 typedef MiembroAdmin = ({String id, String nombre, String cargo});
 
+typedef ActividadAdmin = ({
+  String id,
+  String temporadaId,
+  String temporada,
+  DateTime fecha,
+  String hora,
+  String titulo,
+  String categoria,
+  String? autor,
+  bool conActa,
+});
+
 /// Panel del super admin. La base de datos rechaza cada llamada si la cuenta
 /// no está en `privado.superadmins`: la app solo decide si enseña el botón.
 abstract interface class ServicioAdmin {
@@ -66,6 +80,30 @@ abstract interface class ServicioAdmin {
   Future<void> archivar(String temporada, bool archivar);
   Future<void> cambiarResponsable(String temporada, String usuario);
   Future<void> bloquear(String usuario, bool bloquear);
+  Future<void> renombrar(String usuario, String nombre);
+  Future<void> darSuperadmin(String usuario, bool dar);
+  Future<void> cerrarSesiones(String usuario);
+
+  /// Borra la cuenta, sus archivos y lo que solo era suyo; lo compartido se
+  /// anonimiza (igual que «Eliminar mi cuenta»).
+  Future<void> eliminarUsuario(String usuario);
+  Future<void> editarTemporada(
+    String temporada, {
+    required String nombre,
+    required String equipo,
+    required String sede,
+    required DateTime inicio,
+    required DateTime fin,
+    String? descripcion,
+  });
+
+  /// Borra la temporada entera con sus documentos. Se niega si tiene pagos
+  /// con recibo.
+  Future<void> eliminarTemporada(String temporada);
+  Future<void> cambiarCargo(String temporada, String usuario, String cargo);
+  Future<void> quitarMiembro(String temporada, String usuario);
+  Future<List<ActividadAdmin>> actividades();
+  Future<void> eliminarActividad(String temporada, String actividad);
 }
 
 class AdminSupabase implements ServicioAdmin {
@@ -105,6 +143,8 @@ class AdminSupabase implements ServicioAdmin {
         id: f['id'] as String,
         nombre: f['nombre'] as String,
         equipo: f['nombre_equipo'] as String,
+        sede: f['sede'] as String,
+        descripcion: f['descripcion'] as String?,
         inicio: _fecha(f['fecha_inicio'])!,
         fin: _fecha(f['fecha_fin'])!,
         archivada: f['archivada'] as bool,
@@ -187,4 +227,117 @@ class AdminSupabase implements ServicioAdmin {
     'admin_bloquear_usuario',
     params: {'p_usuario': usuario, 'p_bloquear': bloquear},
   );
+
+  @override
+  Future<void> renombrar(String usuario, String nombre) => _cliente.rpc(
+    'admin_renombrar_usuario',
+    params: {'p_usuario': usuario, 'p_nombre': nombre},
+  );
+
+  @override
+  Future<void> darSuperadmin(String usuario, bool dar) => _cliente.rpc(
+    'admin_dar_superadmin',
+    params: {'p_usuario': usuario, 'p_dar': dar},
+  );
+
+  @override
+  Future<void> cerrarSesiones(String usuario) =>
+      _cliente.rpc('admin_cerrar_sesiones', params: {'p_usuario': usuario});
+
+  /// Los borrados con archivos van por la Edge Function «admin».
+  Future<void> _borrar(String accion, String id) async {
+    try {
+      await _cliente.functions.invoke(
+        'admin',
+        body: {'accion': accion, 'id': id},
+      );
+    } on FunctionException catch (e) {
+      final detalle = e.details;
+      throw ErrorAdmin(
+        detalle is Map && detalle['error'] is String
+            ? detalle['error'] as String
+            : 'No se pudo completar. Vuelve a intentarlo.',
+      );
+    }
+  }
+
+  @override
+  Future<void> eliminarUsuario(String usuario) =>
+      _borrar('eliminar_usuario', usuario);
+
+  @override
+  Future<void> eliminarTemporada(String temporada) =>
+      _borrar('eliminar_temporada', temporada);
+
+  static String _dia(DateTime d) => d.toIso8601String().split('T').first;
+
+  @override
+  Future<void> editarTemporada(
+    String temporada, {
+    required String nombre,
+    required String equipo,
+    required String sede,
+    required DateTime inicio,
+    required DateTime fin,
+    String? descripcion,
+  }) => _cliente.rpc(
+    'admin_editar_temporada',
+    params: {
+      'p_temporada': temporada,
+      'p_nombre': nombre,
+      'p_nombre_equipo': equipo,
+      'p_sede': sede,
+      'p_fecha_inicio': _dia(inicio),
+      'p_fecha_fin': _dia(fin),
+      'p_descripcion': descripcion ?? '',
+    },
+  );
+
+  @override
+  Future<void> cambiarCargo(String temporada, String usuario, String cargo) =>
+      _cliente.rpc(
+        'admin_cambiar_cargo',
+        params: {
+          'p_temporada': temporada,
+          'p_usuario': usuario,
+          'p_cargo': cargo,
+        },
+      );
+
+  @override
+  Future<void> quitarMiembro(String temporada, String usuario) => _cliente.rpc(
+    'admin_quitar_miembro',
+    params: {'p_temporada': temporada, 'p_usuario': usuario},
+  );
+
+  @override
+  Future<List<ActividadAdmin>> actividades() async => [
+    for (final f in await _filas('admin_actividades'))
+      (
+        id: f['id'] as String,
+        temporadaId: f['temporada_id'] as String,
+        temporada: f['temporada'] as String,
+        fecha: _fecha(f['fecha'])!,
+        hora: f['hora'] as String,
+        titulo: f['titulo'] as String,
+        categoria: f['categoria'] as String,
+        autor: f['autor'] as String?,
+        conActa: f['con_acta'] as bool,
+      ),
+  ];
+
+  @override
+  Future<void> eliminarActividad(String temporada, String actividad) =>
+      _cliente.rpc(
+        'admin_eliminar_actividad',
+        params: {'p_temporada': temporada, 'p_id': actividad},
+      );
+}
+
+/// Error con el mensaje que da el servidor, listo para enseñar.
+class ErrorAdmin implements Exception {
+  const ErrorAdmin(this.mensaje);
+  final String mensaje;
+  @override
+  String toString() => mensaje;
 }
