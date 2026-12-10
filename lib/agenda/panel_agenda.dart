@@ -577,12 +577,29 @@ class _PanelAgendaState extends State<PanelAgenda> with WidgetsBindingObserver {
                   vertical: 14,
                   horizontal: 8,
                 ),
-                child: Wrap(
-                  spacing: 6,
-                  children: [
-                    const Icon(Icons.filter_list),
-                    Text(_categoria?.etiqueta ?? 'Todas las categorías'),
-                  ],
+                // Mismo aspecto que los botones de texto de al lado.
+                child: Builder(
+                  builder: (context) {
+                    final color = Theme.of(context)
+                        .textButtonTheme
+                        .style
+                        ?.foregroundColor
+                        ?.resolve({});
+                    return Wrap(
+                      spacing: 6,
+                      children: [
+                        Icon(Icons.filter_list, color: color, size: 18),
+                        Text(
+                          _categoria?.etiqueta ?? 'Todas las categorías',
+                          style: TextStyle(
+                            color: color,
+                            fontSize: 15,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
