@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:squadra/cuenta/intencion_web.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/cuenta/textos_legales.dart';
@@ -36,7 +37,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
   // «Crea tu equipo» en la landing llega con ?alta y abre la inscripción.
   late _Paso _paso = widget.recuperacion != null
       ? _Paso.cambiarClave
-      : Uri.base.queryParameters.containsKey('alta')
+      : tomarAlta()
       ? _Paso.alta
       : _Paso.entrar;
   var _formulario = GlobalKey<FormState>();
