@@ -310,6 +310,33 @@ abstract final class TemaSquadra {
         ),
       ),
     ),
+    // Barra de desplazamiento fina y del tono de los controles: la gris
+    // clara por defecto destacaba sobre el fondo oscuro.
+    scrollbarTheme: ScrollbarThemeData(
+      thumbColor: WidgetStateProperty.resolveWith(
+        (estados) =>
+            estados.contains(WidgetState.dragged) ||
+                estados.contains(WidgetState.hovered)
+            ? icono
+            : control,
+      ),
+      thickness: const WidgetStatePropertyAll(6),
+      radius: const Radius.circular(6),
+    ),
+    tooltipTheme: TooltipThemeData(
+      decoration: BoxDecoration(
+        color: elevada,
+        borderRadius: BorderRadius.circular(6),
+        border: Border.all(color: borde),
+      ),
+      textStyle: const TextStyle(
+        fontFamily: _fuente,
+        fontSize: 13,
+        color: tinta,
+      ),
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+      waitDuration: const Duration(milliseconds: 400),
+    ),
     progressIndicatorTheme: const ProgressIndicatorThemeData(
       color: acento,
       linearTrackColor: elevada,
