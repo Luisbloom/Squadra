@@ -2,11 +2,20 @@ import 'package:flutter/foundation.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 class SesionCuenta {
-  const SesionCuenta(this.id, this.correo, {this.recuperando = false});
+  const SesionCuenta(
+    this.id,
+    this.correo, {
+    this.recuperando = false,
+    this.faltaCodigo = false,
+  });
 
   final String id;
   final String correo;
   final bool recuperando;
+
+  /// La cuenta tiene una app de verificación y aún no se ha escrito el código:
+  /// el servidor rechaza todo hasta entonces.
+  final bool faltaCodigo;
 }
 
 class ErrorCuenta implements Exception {
@@ -30,6 +39,9 @@ abstract interface class ServicioCuenta {
   Future<String> leerNombre(String id);
   Future<void> guardarNombre(String id, String nombre);
   Future<void> salir();
+
+  /// Confirma el código de 6 cifras de la app de verificación.
+  Future<void> confirmarCodigo(String codigo);
 
   /// Borra la cuenta (RGPD) y cierra la sesión en este dispositivo.
   Future<void> eliminarCuenta(String id);
@@ -86,8 +98,39 @@ class CuentaSupabase implements ServicioCuenta {
           id,
           sesion.user.email ?? '',
           recuperando: pendiente == id,
+          faltaCodigo: _faltaCodigo(),
         );
       });
+
+  // La app solo decide qué pantalla mostrar: quien manda es el servidor, que
+  // rechaza toda petición sin el código aunque aquí no se pudiera leer.
+  bool _faltaCodigo() {
+    try {
+      final nivel = _cliente.auth.mfa.getAuthenticatorAssuranceLevel();
+      return nivel.currentLevel == AuthenticatorAssuranceLevels.aal1 &&
+          nivel.nextLevel == AuthenticatorAssuranceLevels.aal2;
+    } on AuthException {
+      return false;
+    }
+  }
+
+  @override
+  Future<void> confirmarCodigo(String codigo) async {
+    final factores = await _cliente.auth.mfa.listFactors();
+    if (factores.totp.isEmpty) {
+      throw const ErrorCuenta('No hay ninguna app de verificación activa.');
+    }
+    try {
+      await _cliente.auth.mfa.challengeAndVerify(
+        factorId: factores.totp.first.id,
+        code: codigo,
+      );
+    } on AuthException {
+      throw const ErrorCuenta(
+        'Código incorrecto o caducado. Prueba con el siguiente.',
+      );
+    }
+  }
 
   @override
   Future<void> entrar(String correo, String clave) async {
