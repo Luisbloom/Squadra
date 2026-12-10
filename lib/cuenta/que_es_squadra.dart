@@ -98,72 +98,42 @@ class QueEsSquadra extends StatelessWidget {
   @override
   Widget build(BuildContext context) => plegable ? _plegable() : _panel();
 
-  Widget _panel() => Column(
-    crossAxisAlignment: CrossAxisAlignment.start,
-    spacing: 36,
-    children: [
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          spacing: 16,
-          children: [
-            Semantics(
-              header: true,
-              child: Text.rich(
-                const TextSpan(
-                  text: 'LA TEMPORADA DE TU CLUB, ',
-                  children: [
-                    TextSpan(
-                      text: 'EN UN SOLO SITIO',
-                      style: TextStyle(color: TemaSquadra.acento),
-                    ),
-                  ],
-                ),
-                style: const TextStyle(
-                  fontFamily: TemaSquadra.titular,
-                  fontSize: 54,
-                  height: 1.02,
-                  letterSpacing: .5,
-                  color: TemaSquadra.tinta,
-                ),
-              ),
-            ),
-            const Text(
-              _resumen,
-              style: TextStyle(
-                fontSize: 19,
-                height: 1.5,
-                color: TemaSquadra.tenue,
-              ),
-            ),
-          ],
+  // En portátil, sobre la foto: el resumen, las cuatro secciones como las
+  // tarjetas de la landing (franja de color arriba) y la invitación.
+  Widget _panel() => ConstrainedBox(
+    constraints: const BoxConstraints(maxWidth: 680),
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      spacing: 22,
+      children: [
+        const Text(
+          _resumen,
+          style: TextStyle(fontSize: 18, height: 1.5, color: TemaSquadra.tinta),
         ),
-      ),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: LayoutBuilder(
+        LayoutBuilder(
           builder: (context, limites) {
             final columnas = limites.maxWidth >= 480 ? 2 : 1;
-            final ancho = (limites.maxWidth - 14 * (columnas - 1)) / columnas;
+            final ancho = (limites.maxWidth - 12 * (columnas - 1)) / columnas;
             return Wrap(
-              spacing: 14,
-              runSpacing: 14,
+              spacing: 12,
+              runSpacing: 12,
               children: [
                 for (final (icono, color, titulo, texto) in _secciones)
                   Container(
                     width: ancho,
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
                     decoration: BoxDecoration(
-                      color: TemaSquadra.superficie,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: TemaSquadra.borde),
+                      color: TemaSquadra.superficie.withValues(alpha: .92),
+                      borderRadius: const BorderRadius.vertical(
+                        bottom: Radius.circular(6),
+                      ),
+                      border: Border(top: BorderSide(color: color, width: 3)),
                     ),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       spacing: 14,
                       children: [
-                        _icono(icono, color, 40),
+                        _icono(icono, color, 38),
                         Expanded(
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -195,12 +165,9 @@ class QueEsSquadra extends StatelessWidget {
             );
           },
         ),
-      ),
-      ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 640),
-        child: _invitacion(compacta: false),
-      ),
-    ],
+        _invitacion(compacta: false),
+      ],
+    ),
   );
 
   Widget _plegable() => Material(

@@ -17,6 +17,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Gestión de temporadas para equipos de fútbol sala.">
   <meta name="theme-color" content="#0A0E16">
@@ -35,15 +36,308 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <!-- Landing en el navegador (la APK no usa este archivo). Solo se muestra sin
+       sesión abierta, fuera de la PWA instalada y sin ruta ni parámetros
+       (invitaciones, vuelta de Stripe o de Google). Si no, arranca la app. -->
+  <div id="landing" hidden>
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-entrar" viewBox="0 0 24 24"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4M10 17l5-5-5-5M15 12H3"/></symbol>
+      <symbol id="i-flecha" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+      <symbol id="i-abajo" viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></symbol>
+      <symbol id="i-check" viewBox="0 0 24 24"><path d="M4 12.5l5 5L20 6.5"/></symbol>
+      <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
+      <symbol id="i-agenda" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18M9 16l2 2 4-4"/></symbol>
+      <symbol id="i-tarjeta" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+      <symbol id="i-aviso" viewBox="0 0 24 24"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9M10.3 21a1.94 1.94 0 0 0 3.4 0"/></symbol>
+      <symbol id="i-escudo" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="M9 12l2 2 4-4"/></symbol>
+      <symbol id="i-movil" viewBox="0 0 24 24"><rect x="5" y="2" width="14" height="20" rx="2"/><path d="M12 18h.01"/></symbol>
+      <symbol id="i-web" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15 15 0 0 1 0 20M12 2a15 15 0 0 0 0 20"/></symbol>
+    </svg>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+    <header class="l-cab">
+      <div class="l-caja l-cab-fila">
+        <a class="l-marca" href="./" aria-label="Squadra, inicio">
+          <img src="landing/img/marca-squadra.png" alt="" width="48" height="48">
+          <strong>SQUADRA</strong>
+        </a>
+        <div class="l-cab-acciones">
+          <button class="l-enlace-icono" type="button" data-entrar><svg class="l-ico"><use href="#i-entrar"/></svg>Entrar</button>
+          <button class="l-boton" type="button" data-entrar="alta">Crea tu equipo</button>
+        </div>
+      </div>
+    </header>
+
+    <nav class="l-menu" aria-label="Secciones">
+      <div class="l-caja">
+        <a href="#inicio" class="activo">Inicio</a>
+        <a href="#funciones">Funciones</a>
+        <a href="#temporada">La temporada</a>
+        <a href="#carta">Tu carta</a>
+        <a href="#que-es">Qué es Squadra</a>
+        <a href="#preguntas">Preguntas</a>
+      </div>
+    </nav>
+
+    <main>
+      <section class="l-portada" id="inicio">
+        <img class="l-portada-foto" src="landing/img/portada.webp" alt="Pabellón lleno durante un partido de fútbol sala" width="1920" height="1440">
+        <p class="l-gigante" aria-hidden="true">SQUADRA</p>
+        <div class="l-portada-texto">
+          <h1>La app de tu equipo de fútbol sala</h1>
+          <p class="l-dorado">Convocatorias, alineaciones, cuotas y gastos en un solo sitio</p>
+          <div class="l-botones">
+            <button class="l-boton l-boton--grande" type="button" data-entrar="alta">Crea tu equipo</button>
+            <button class="l-boton l-boton--borde l-boton--grande" type="button" data-entrar>Ya tengo cuenta</button>
+          </div>
+          <p class="l-plataformas"><span><svg class="l-ico"><use href="#i-web"/></svg>Web</span><span><svg class="l-ico"><use href="#i-movil"/></svg>Android</span></p>
+        </div>
+      </section>
+
+      <section class="l-banda" aria-labelledby="l-banda-titulo">
+        <div class="l-caja l-banda-fila">
+          <div>
+            <h2 id="l-banda-titulo" class="l-titulo l-titulo--xl">Squadra en tu móvil</h2>
+            <p class="l-banda-sub">Cada jugador responde a la convocatoria con un toque</p>
+            <span class="l-sello">Avisos al instante</span>
+          </div>
+          <div class="l-movil" data-ui aria-label="Ejemplo de convocatoria en la app">
+            <div class="l-movil-pantalla">
+              <div class="l-movil-isla"></div>
+              <div class="l-app-cab"><span class="l-app-logo">S</span>SQUADRA FS</div>
+              <div class="l-app-tarjeta">
+                <p class="l-app-mini">Próximo partido</p>
+                <p class="l-app-hora">18:00</p>
+                <p class="l-app-rival">Jornada 8 · CD Las Acacias</p>
+                <p class="l-app-mini">Sábado 5 dic · Pabellón Municipal Norte</p>
+                <p class="l-app-mini">Convocatoria a las 17:15</p>
+              </div>
+              <div class="l-app-respuesta" role="group" aria-label="Tu respuesta">
+                <button type="button" aria-pressed="false" data-respuesta="voy"><svg class="l-ico"><use href="#i-check"/></svg>Voy</button>
+                <button type="button" aria-pressed="false" data-respuesta="novoy"><svg class="l-ico"><use href="#i-x"/></svg>No voy</button>
+              </div>
+              <p class="l-app-cuenta"><strong data-cuenta>7</strong> de 14 convocados han dicho que van</p>
+              <ul class="l-app-lista">
+                <li><span class="si"></span>Ana · Pívot</li>
+                <li><span class="si"></span>Marcos · Ala</li>
+                <li><span class="si"></span>Dani · Cierre</li>
+                <li><span class="no"></span>Sergio · Ala</li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="l-cinta" aria-hidden="true">
+        <div class="l-cinta-pista">
+          <span>¡Voy!</span><span>Convocatoria a las 17:15</span><span>Jornada 8</span><span>MVP del partido</span><span>Cuota pagada</span><span>Recibo en PDF</span><span>5 en pista</span><span>Acta cerrada</span>
+          <span>¡Voy!</span><span>Convocatoria a las 17:15</span><span>Jornada 8</span><span>MVP del partido</span><span>Cuota pagada</span><span>Recibo en PDF</span><span>5 en pista</span><span>Acta cerrada</span>
+        </div>
+      </div>
+
+      <section class="l-marcador-banda" aria-labelledby="l-marcador-titulo">
+        <img src="landing/img/pina.webp" alt="Un equipo de fútbol sala hace piña en la pista" width="1920" height="1440" loading="lazy">
+        <div class="l-caja">
+          <h2 id="l-marcador-titulo" class="l-marcador" aria-label="Temporada 2026-27">
+            <span class="l-fila-fichas"><b>T</b><b>E</b><b>M</b><b>P</b><b>O</b><b>R</b><b>A</b><b>D</b><b>A</b></span>
+            <span class="l-fila-fichas l-fila-fichas--peq"><b>2</b><b>0</b><b>2</b><b>6</b><i></i><b>2</b><b>7</b></span>
+          </h2>
+          <p>Monta la temporada de tu equipo en dos minutos</p>
+        </div>
+      </section>
+
+      <section class="l-seccion" id="funciones" aria-labelledby="l-funciones-titulo">
+        <div class="l-caja">
+          <div class="l-cabecera-seccion">
+            <h2 id="l-funciones-titulo" class="l-titulo">Todo tu equipo</h2>
+            <button class="l-enlace-dorado" type="button" data-entrar="alta">Empezar ahora <svg class="l-ico"><use href="#i-flecha"/></svg></button>
+          </div>
+          <div class="l-tarjetas">
+            <article class="l-tarjeta" style="--color: var(--agenda)">
+              <h3>Agenda y convocatorias</h3>
+              <p class="l-tarjeta-sub">Partidos, entrenamientos y quién viene</p>
+              <ul><li>Convocatoria con hora y pabellón</li><li>«Voy» o «No voy» con un toque</li><li>Cómo llegar al pabellón</li><li>Los partidos en tu calendario</li></ul>
+            </article>
+            <article class="l-tarjeta" style="--color: var(--plantilla)">
+              <h3>Plantilla y alineación</h3>
+              <p class="l-tarjeta-sub">Los cinco en pista y el banquillo</p>
+              <ul><li>Alineación sobre la pista</li><li>Acta con goles y asistencias</li><li>Voto al MVP del partido</li><li>Carta de cada jugador</li></ul>
+            </article>
+            <article class="l-tarjeta" style="--color: var(--tesoreria)">
+              <h3>Tesorería y cuotas</h3>
+              <p class="l-tarjeta-sub">Cada uno paga lo suyo, con tarjeta</p>
+              <ul><li>Cuotas con fecha límite</li><li>Pago con tarjeta desde la app</li><li>Recibo en PDF por correo</li><li>Caja del equipo al día</li></ul>
+            </article>
+            <article class="l-tarjeta" style="--color: var(--gastos)">
+              <h3>Gastos y documentos</h3>
+              <p class="l-tarjeta-sub">Pista, balones, fichas y reglamentos</p>
+              <ul><li>Gastos repartidos entre todos</li><li>Saldo de cada jugador</li><li>Reservas y reglamentos guardados</li><li>Solo para los del equipo</li></ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <section class="l-seccion l-seccion--alterna" id="temporada" aria-labelledby="l-temporada-titulo">
+        <div class="l-caja">
+          <h2 id="l-temporada-titulo" class="l-titulo">Una temporada con Squadra</h2>
+          <ol class="l-linea">
+            <li class="arriba"><time>Agosto</time><strong>Creas la temporada</strong><span>Nombre, liga y categoría. Tú eres el responsable.</span></li>
+            <li class="abajo"><time>Septiembre</time><strong>Llega la plantilla</strong><span>Mandas el enlace y cada uno se hace su ficha.</span></li>
+            <li class="arriba"><time>Octubre</time><strong>Primera jornada</strong><span>Convocatoria, respuestas y alineación.</span></li>
+            <li class="abajo"><time>Noviembre</time><strong>Las cuotas</strong><span>Cada jugador paga con tarjeta y recibe su recibo.</span></li>
+            <li class="arriba"><time>Diciembre</time><strong>Gastos compartidos</strong><span>Pista, balones y gasolina, repartidos sin libreta.</span></li>
+            <li class="abajo"><time>Marzo</time><strong>La recta final</strong><span>Actas, goles y el MVP de cada partido.</span></li>
+            <li class="arriba futuro"><time>Junio <em>Fin</em></time><strong>Temporada cerrada</strong><span>Se archiva con sus cartas, y a por la siguiente.</span></li>
+          </ol>
+        </div>
+      </section>
+
+      <section class="l-seccion" id="carta" aria-labelledby="l-carta-titulo">
+        <div class="l-caja">
+          <h2 id="l-carta-titulo" class="l-titulo">Así se vive en la pista</h2>
+          <p class="l-intro">Cada jugador tiene su carta de la temporada, con sus partidos, goles y MVP, y la puede compartir.</p>
+          <div class="l-dos">
+            <div class="l-taller">
+              <h3><svg class="l-ico"><use href="#i-movil"/></svg>Hazte tu carta</h3>
+              <p class="l-nota">Prueba cómo queda la tuya.</p>
+              <div class="l-taller-fila">
+                <div class="l-carta-marco">
+                  <div class="l-carta" data-ui role="img" aria-live="polite" aria-label="Tu carta: Ala, dorsal 7">
+                    <div class="l-carta-izq">
+                      <span class="l-carta-pos" data-carta="pos">ALA</span>
+                      <span class="l-carta-dorsal" data-carta="dorsal">7</span>
+                      <span class="l-carta-escudo">SQ</span>
+                    </div>
+                    <svg class="l-carta-silueta" viewBox="0 0 98 98" aria-hidden="true">
+                      <circle cx="49" cy="31.4" r="16.7" fill="#ffffff" fill-opacity=".18"/>
+                      <path class="l-carta-camiseta" d="M13.7 98C13.7 66.6 29.4 55.9 49 55.9S84.3 66.6 84.3 98Z"/>
+                      <path d="M39.2 57.8 49 68.6 58.8 57.8" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2.5"/>
+                    </svg>
+                    <div class="l-carta-nombre" data-carta="nombre">TU NOMBRE</div>
+                    <div class="l-carta-puesto" data-carta="puesto">ALA</div>
+                    <div class="l-carta-cifras"><span><b>12</b>PJ</span><span><b>9</b>G</span><span><b>4</b>A</span></div>
+                    <span class="l-carta-mvp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>MVP</span>
+                  </div>
+                </div>
+                <form class="l-formulario" onsubmit="return false">
+                  <label>Nombre<input name="nombre" maxlength="14" autocomplete="off" placeholder="Tu nombre"></label>
+                  <label>Dorsal<input name="dorsal" type="number" min="1" max="99" value="7"></label>
+                  <label>Posición<select name="pos"><option value="POR">Portero</option><option value="CIE">Cierre</option><option value="ALA" selected>Ala</option><option value="PIV">Pívot</option></select></label>
+                  <label class="l-casilla"><input name="mvp" type="checkbox">MVP del último partido</label>
+                </form>
+              </div>
+            </div>
+            <div class="l-galeria">
+              <h3>En la pista</h3>
+              <div class="l-fotos">
+                <figure class="grande"><img src="landing/img/penalti.webp" alt="Lanzamiento de penalti en un partido de fútbol sala" width="1200" height="800" loading="lazy"></figure>
+                <figure><img src="landing/img/regate.webp" alt="Una jugadora conduce el balón en una pista cubierta" width="1000" height="1250" loading="lazy"></figure>
+                <figure><img src="landing/img/carrera.webp" alt="Dos jugadores disputan el balón junto a la banda" width="1200" height="800" loading="lazy"></figure>
+                <figure><img src="landing/img/equipo.webp" alt="Un equipo amateur posa después del partido" width="1200" height="800" loading="lazy"></figure>
+                <figure><img src="landing/img/celebracion.webp" alt="Un equipo celebra en la pista al final del partido" width="1200" height="900" loading="lazy"></figure>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="l-seccion l-seccion--alterna" id="que-es" aria-labelledby="l-que-titulo">
+        <div class="l-caja">
+          <h2 id="l-que-titulo" class="l-titulo">¿Qué es Squadra?</h2>
+          <div class="l-dos">
+            <p class="l-explica">Squadra es la app para llevar un equipo de <strong>fútbol sala amateur</strong>. El responsable crea la temporada e invita a la plantilla, y a partir de ahí cada jugador ve sus partidos, responde a las convocatorias y paga sus cuotas <strong>desde el móvil o el ordenador</strong>. Se acabaron los cinco grupos de chat, la libreta de las cuentas y perseguir a nadie para que pague.</p>
+            <ul class="l-ventajas">
+              <li><span class="l-ventaja-ico"><svg class="l-ico"><use href="#i-agenda"/></svg></span><div><h3>Convocatorias</h3><p>Sabes quién viene antes de hacer la alineación, sin preguntar uno a uno por el grupo.</p></div></li>
+              <li><span class="l-ventaja-ico"><svg class="l-ico"><use href="#i-tarjeta"/></svg></span><div><h3>Pagos con tarjeta</h3><p>Cada jugador paga su cuota con Stripe y le llega el recibo por correo. La tarjeta nunca pasa por Squadra.</p></div></li>
+              <li><span class="l-ventaja-ico"><svg class="l-ico"><use href="#i-aviso"/></svg></span><div><h3>Avisos al móvil</h3><p>Convocatorias, cambios de hora y cobros pendientes llegan como notificación.</p></div></li>
+              <li><span class="l-ventaja-ico"><svg class="l-ico"><use href="#i-escudo"/></svg></span><div><h3>Datos del equipo protegidos</h3><p>Cada equipo solo ve lo suyo, y puedes activar la verificación en dos pasos.</p></div></li>
+            </ul>
+          </div>
+        </div>
+      </section>
+
+      <section class="l-seccion" id="preguntas" aria-labelledby="l-preguntas-titulo">
+        <div class="l-caja l-estrecha">
+          <h2 id="l-preguntas-titulo" class="l-titulo">Preguntas</h2>
+          <details class="l-pregunta"><summary>¿Quién crea el equipo?<svg class="l-ico"><use href="#i-abajo"/></svg></summary><p>El responsable (el capitán, el delegado o quien lleve las cuentas). Crea la temporada y manda el enlace de invitación al resto.</p></details>
+          <details class="l-pregunta"><summary>¿Los jugadores tienen que instalar algo?<svg class="l-ico"><use href="#i-abajo"/></svg></summary><p>No hace falta: Squadra funciona en el navegador del móvil y del ordenador. En Android también hay app.</p></details>
+          <details class="l-pregunta"><summary>¿Cómo se paga una cuota?<svg class="l-ico"><use href="#i-abajo"/></svg></summary><p>Con tarjeta desde la propia app, a través de Stripe. Al pagar llega el recibo en PDF por correo y la caja del equipo se actualiza sola.</p></details>
+          <details class="l-pregunta"><summary>¿Puedo estar en más de un equipo?<svg class="l-ico"><use href="#i-abajo"/></svg></summary><p>Sí. Con la misma cuenta puedes estar en varias temporadas y cambiar entre ellas.</p></details>
+          <details class="l-pregunta"><summary>¿Cómo entro?<svg class="l-ico"><use href="#i-abajo"/></svg></summary><p>Con tu correo y contraseña o con tu cuenta de Google.</p></details>
+        </div>
+      </section>
+
+      <section class="l-llamada" aria-labelledby="l-llamada-titulo">
+        <div class="l-caja l-llamada-fila">
+          <div>
+            <h2 id="l-llamada-titulo" class="l-titulo">¿Tienes un equipo?</h2>
+            <p>Crea la temporada, invita a tu plantilla y olvídate de las cuentas.</p>
+          </div>
+          <button class="l-boton l-boton--oscuro l-boton--grande" type="button" data-entrar="alta">Crear mi equipo</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="l-pie">
+      <div class="l-caja l-pie-fila">
+        <div>
+          <a class="l-marca" href="./"><img src="landing/img/marca-squadra.png" alt="" width="40" height="40"><strong>SQUADRA</strong></a>
+          <nav class="l-pie-enlaces" aria-label="Secciones">
+            <a href="#funciones">Funciones</a><a href="#temporada">La temporada</a><a href="#carta">Tu carta</a><a href="#que-es">Qué es Squadra</a><a href="#preguntas">Preguntas</a>
+          </nav>
+        </div>
+        <div class="l-pie-empieza">
+          <h2 class="l-titulo l-titulo--s">Empieza ya</h2>
+          <div class="l-pie-botones">
+            <button class="l-boton l-boton--borde" type="button" data-entrar><svg class="l-ico"><use href="#i-entrar"/></svg>Entrar</button>
+            <button class="l-boton" type="button" data-entrar="alta">Crear cuenta</button>
+          </div>
+        </div>
+      </div>
+      <div class="l-pie-final">
+        <div class="l-caja l-pie-final-fila">
+          <p>© 2026 Squadra</p>
+          <nav aria-label="Legal"><a href="legal/aviso-legal.html">Aviso legal</a><a href="legal/privacidad.html">Privacidad</a><a href="legal/terminos.html">Términos</a><a href="legal/cookies.html">Cookies</a></nav>
+        </div>
+        <p class="l-caja l-creditos">Fotos de Wikimedia Commons:
+          <a href="https://commons.wikimedia.org/wiki/File:Xerez_DFC_F%C3%BAtbol_Sala_-_P1240661.jpg">pabellón</a>, <a href="https://commons.wikimedia.org/wiki/File:Xerez_DFC_F%C3%BAtbol_Sala_-_P1240671.jpg">piña</a> y <a href="https://commons.wikimedia.org/wiki/File:Xerez_DFC_F%C3%BAtbol_Sala_-_P1240706.jpg">celebración</a> de El Pantera (<a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>);
+          <a href="https://commons.wikimedia.org/w/index.php?curid=6981162">penalti</a> y <a href="https://commons.wikimedia.org/w/index.php?curid=6981117">carrera</a> de Frettie (<a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a>);
+          <a href="https://commons.wikimedia.org/wiki/File:Futsal_indoor.jpg">regate</a> de Christopherjeffrey04 (<a href="https://creativecommons.org/licenses/by-sa/4.0">CC BY-SA 4.0</a>);
+          <a href="https://commons.wikimedia.org/w/index.php?curid=73711857">equipo</a> de Juliandes (<a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>).</p>
+        <p class="l-caja l-autor">Desarrollada por <strong>Luis Miguel Pablos Orge</strong></p>
+      </div>
+    </footer>
+  </div>
+
   <script src="avisos_push.js"></script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    (function () {
+      var claves = [];
+      try { claves = Object.keys(localStorage); } catch (e) {}
+      var conSesion = claves.some(function (k) { return k.indexOf('auth-token') !== -1; });
+      // Instalada como app (PWA) se comporta como la APK: directa al login.
+      var instalada = matchMedia('(display-mode: standalone)').matches;
+      var limpia = !location.search && !location.hash;
+      // ?landing la enseña siempre (para revisarla en cualquier pantalla).
+      var forzada = location.search === '?landing';
+      if (forzada || (!instalada && limpia && !conSesion)) {
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'landing/landing.css';
+        css.onload = function () {
+          document.body.style.backgroundColor = '#14171c';
+          document.getElementById('landing').hidden = false;
+        };
+        document.head.appendChild(css);
+        var js = document.createElement('script');
+        js.src = 'landing/landing.js';
+        document.body.appendChild(js);
+      } else {
+        var app = document.createElement('script');
+        app.src = 'flutter_bootstrap.js';
+        app.async = true;
+        document.body.appendChild(app);
+      }
+    })();
+  </script>
 </body>
 </html>
