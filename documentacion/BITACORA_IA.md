@@ -53,6 +53,7 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 | 10/12 | Claude | Revisión de seguridad del administrador: sesión viva y cuenta no bloqueada, verificación en dos pasos con app (QR y código) y batería de 58 ataques de inyección SQL contra la demo local | El rol pasa a llamarse «Administrador»; los nombres internos (`superadmins`) se mantienen para no tocar producción |
 | 10/12 | Claude | Invitaciones con código corto (8 caracteres) y QR que abre Squadra con el código escrito; el botón del correo lleva al mismo enlace | Los códigos antiguos (UUID) siguen valiendo; la invitación sigue atada al correo invitado |
 | 10/12 | Claude | Escaneo 360 de seguridad con ataques locales: corregidas la inyección en el calendario (`
+| 10/12 | Claude | Verificación en dos pasos para toda la app: con solo la contraseña de una cuenta con app de verificación se podía usar la app y borrar la cuenta. Pre-request de PostgREST, políticas restrictivas, comprobación en las funciones y pantalla del código al entrar | Reproducido y bloqueado con ataques locales; probado en el navegador (código erróneo, correcto y recarga) |
 ` suelto), el agotamiento del cupo de correo (200 correos al día desde una cuenta) y la contraseña mínima (8) | Validado con pruebas de ataque; DMARC `p=quarantine`, mínimo de 8 en Auth y token de 15 min aplicados en los paneles |
 
 En total, 114 commits entre el 20 y el 30 de noviembre de 2026 y 162 hasta el 4 de diciembre, sin contar las fusiones de ramas.
@@ -63,7 +64,7 @@ En total, 114 commits entre el 20 y el 30 de noviembre de 2026 y 162 hasta el 4 
 
 La IA escribe código que parece correcto y no siempre lo es, así que nada se dio por bueno sin una prueba:
 
-- **Pruebas automáticas** en cada módulo: 143 de widget y unidad, 7 de pagos y correo, 17 archivos SQL, 5 de Deno para las funciones y 2 recorridos contra Supabase real.
+- **Pruebas automáticas** en cada módulo: 145 de widget y unidad, 7 de pagos y correo, 18 archivos SQL, 6 de Deno para las funciones y 2 recorridos contra Supabase real.
 - **Contra el sistema real, no contra un simulacro.** Tras descubrir que la primera versión solo se había probado en local, cada módulo se comprobó contra el Supabase alojado con varias cuentas: un lector que intenta escribir, una cuenta ajena que intenta descargar, dos sesiones que se ven en directo.
 - **Pruebas que fallan sin el arreglo.** Al corregir un fallo, se comprobaba que la prueba nueva fallaba con el código anterior.
 - **Capturas de la app real** para revisar el diseño frente a la maqueta.

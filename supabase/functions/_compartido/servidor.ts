@@ -3,6 +3,7 @@
 // solo se leen aquí, del entorno del servidor; nunca llegan a la app.
 
 import { plantillaCorreo, type TipoCorreo, webSquadra } from "./plantilla_correo.ts";
+import { faltaSegundoPaso } from "./segundo_paso.ts";
 
 const URL_SUPABASE = Deno.env.get("SUPABASE_URL")!;
 const CLAVE_SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -90,7 +91,10 @@ export async function quienLlama(peticion: Request): Promise<Llamada> {
     headers: { apikey, Authorization: `Bearer ${token}` },
   });
   if (!respuesta.ok) throw new ErrorBase("La sesión ha caducado.", 401);
-  const { id, email } = await respuesta.json();
+  const { id, email, factors } = await respuesta.json();
+  if (faltaSegundoPaso(token, factors)) {
+    throw new ErrorBase("Confirma tu identidad con el código de tu app de verificación.", 403);
+  }
   return { token, apikey, id: id as string, correo: email as string | undefined };
 }
 

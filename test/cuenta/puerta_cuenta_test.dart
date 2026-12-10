@@ -88,6 +88,16 @@ class _CuentaMemoria extends Fake
       : [];
   @override
   Future<void> salir() async => eventos.add(null);
+
+  @override
+  Future<void> confirmarCodigo(String codigo) async {
+    if (codigo != '123456') {
+      throw const ErrorCuenta(
+        'Código incorrecto o caducado. Prueba con el siguiente.',
+      );
+    }
+    eventos.add(_ana);
+  }
 }
 
 Future<void> _montar(
@@ -156,6 +166,45 @@ void main() {
     await _pulsar(tester, '¿Olvidaste tu contraseña?');
     await _pulsar(tester, 'Volver al acceso');
     expect(find.text('ENTRAR AL CLUB'), findsOneWidget);
+  });
+
+  testWidgets(
+    'con app de verificación, pide el código antes de abrir el club',
+    (tester) async {
+      final cuenta = _CuentaMemoria(
+        const SesionCuenta('ana', 'ana@example.test', faltaCodigo: true),
+      );
+      await _montar(tester, cuenta);
+      expect(find.text('Verificación en dos pasos'), findsOneWidget);
+      expect(find.text('Liga de otoño'), findsNothing);
+      await tester.enterText(_campo('Código de 6 cifras'), '000000');
+      await tester.pumpAndSettle();
+      expect(
+        find.text('Código incorrecto o caducado. Prueba con el siguiente.'),
+        findsOneWidget,
+      );
+      await tester.enterText(_campo('Código de 6 cifras'), '123456');
+      await tester.pumpAndSettle();
+      expect(find.text('Liga de otoño'), findsWidgets);
+    },
+  );
+
+  testWidgets('al recuperar la contraseña, el código va antes que la clave', (
+    tester,
+  ) async {
+    await _montar(
+      tester,
+      _CuentaMemoria(
+        const SesionCuenta(
+          'ana',
+          'ana@example.test',
+          recuperando: true,
+          faltaCodigo: true,
+        ),
+      ),
+    );
+    expect(find.text('Verificación en dos pasos'), findsOneWidget);
+    expect(find.text('Nueva contraseña'), findsNothing);
   });
 
   testWidgets('un error de enlace muestra el motivo en acceso', (tester) async {

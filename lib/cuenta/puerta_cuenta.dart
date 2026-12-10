@@ -5,6 +5,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:squadra/cuenta/formulario_acceso.dart';
 import 'package:squadra/cuenta/pantalla_mi_cuenta.dart';
+import 'package:squadra/cuenta/pedir_codigo.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/marco_club.dart';
@@ -101,6 +102,11 @@ class _PuertaCuentaState extends State<PuertaCuenta> {
         titulo: 'Abriendo el club',
         child: LinearProgressIndicator(semanticsLabel: 'Comprobando la sesión'),
       );
+    }
+    // Va antes que la recuperación: sin el código, Auth tampoco deja cambiar
+    // la contraseña (insufficient_aal).
+    if (sesion != null && sesion.faltaCodigo) {
+      return PedirCodigo(key: ValueKey(sesion.id), servicio: _servicio);
     }
     if (sesion == null || sesion.recuperando) {
       return FormularioAcceso(
