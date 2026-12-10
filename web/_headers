@@ -1,7 +1,15 @@
-# Cabeceras de Cloudflare Pages (auditoría H-06). Nadie puede incrustar la app
-# en otra web (clickjacking en pagos y convocatorias) y el navegador recuerda
-# usar siempre HTTPS. Sin CSP completa: Flutter carga fuentes y wasm externos.
+# Cabeceras de Cloudflare Pages. La CSP sirve a la vez a la landing y a la app
+# Flutter (es el mismo index.html):
+# - scripts solo propios; CanvasKit puede venir de www.gstatic.com y necesita
+#   compilar wasm ('wasm-unsafe-eval');
+# - estilos en línea permitidos: Flutter los inyecta al pintar;
+# - conexiones solo a Supabase (API y tiempo real) y a las fuentes de respaldo
+#   de Flutter en gstatic;
+# - nadie puede incrustar la web (clickjacking en pagos y convocatorias).
 /*
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://www.gstatic.com; style-src 'self' 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; connect-src 'self' https://yjajovrwnpobcwxffhsz.supabase.co wss://yjajovrwnpobcwxffhsz.supabase.co https://www.gstatic.com https://fonts.gstatic.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; upgrade-insecure-requests
   X-Frame-Options: DENY
-  Content-Security-Policy: frame-ancestors 'none'
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()
   Strict-Transport-Security: max-age=31536000

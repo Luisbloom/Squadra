@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:squadra/cuenta/intencion_web.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/cuenta/textos_legales.dart';
@@ -36,7 +38,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
   // «Crea tu equipo» en la landing llega con ?alta y abre la inscripción.
   late _Paso _paso = widget.recuperacion != null
       ? _Paso.cambiarClave
-      : Uri.base.queryParameters.containsKey('alta')
+      : tomarAlta()
       ? _Paso.alta
       : _Paso.entrar;
   var _formulario = GlobalKey<FormState>();
@@ -478,7 +480,8 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
     final ancho = MediaQuery.sizeOf(context).width;
     // Móvil en horizontal: la portada se encoge para que se vea el formulario.
     final bajo = MediaQuery.sizeOf(context).height < 560;
-    final marca = Row(
+    final fila = Row(
+      mainAxisSize: MainAxisSize.min,
       spacing: 12,
       children: [
         MarcaSquadra(tamano: amplio ? 40 : 34),
@@ -493,6 +496,22 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
         ),
       ],
     );
+    // En la web, la marca vuelve a la landing (en la APK no hay landing).
+    final marca = kIsWeb
+        ? Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: Semantics(
+              link: true,
+              label: 'Squadra, volver a la portada',
+              excludeSemantics: true,
+              child: InkWell(
+                onTap: volverALanding,
+                borderRadius: BorderRadius.circular(8),
+                child: Padding(padding: const EdgeInsets.all(4), child: fila),
+              ),
+            ),
+          )
+        : fila;
     // Como la portada de la landing: el nombre en gigante y el lema en dorado.
     Widget portada(double gigante) => Column(
       crossAxisAlignment: CrossAxisAlignment.start,
