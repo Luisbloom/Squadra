@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
@@ -35,9 +33,12 @@ class FormularioAcceso extends StatefulWidget {
 }
 
 class _FormularioAccesoState extends State<FormularioAcceso> {
-  late _Paso _paso = widget.recuperacion == null
-      ? _Paso.entrar
-      : _Paso.cambiarClave;
+  // «Crea tu equipo» en la landing llega con ?alta y abre la inscripción.
+  late _Paso _paso = widget.recuperacion != null
+      ? _Paso.cambiarClave
+      : Uri.base.queryParameters.containsKey('alta')
+      ? _Paso.alta
+      : _Paso.entrar;
   var _formulario = GlobalKey<FormState>();
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
@@ -178,7 +179,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
           );
     final cabecera = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
-      spacing: 6,
+      spacing: 10,
       children: [
         Semantics(
           header: true,
@@ -186,11 +187,17 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
             titulo.toUpperCase(),
             style: TextStyle(
               fontFamily: TemaSquadra.titular,
-              fontSize: amplio ? 34 : 30,
+              fontSize: amplio ? 44 : 36,
+              height: 1.05,
               letterSpacing: .5,
               color: TemaSquadra.tinta,
             ),
           ),
+        ),
+        const SizedBox(
+          width: 56,
+          height: 4,
+          child: ColoredBox(color: TemaSquadra.acento),
         ),
         Text(
           descripcion,
@@ -350,6 +357,13 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
             const SizedBox(height: 16),
             FilledButton(
               onPressed: _enviando ? null : _enviar,
+              style: FilledButton.styleFrom(
+                minimumSize: const Size(0, 52),
+                textStyle: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
               child: _enviando
                   ? const SizedBox.square(
                       dimension: 20,
@@ -459,9 +473,11 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
         ],
       ),
     );
-    // Quien llega sin conocer la app ve qué es antes de entrar o inscribirse:
-    // en portátil, un panel a la izquierda; en móvil, plegable encima.
+    // Quien llega sin conocer la app ve qué es antes de entrar o inscribirse.
     final presenta = _paso == _Paso.entrar || _paso == _Paso.alta;
+    final ancho = MediaQuery.sizeOf(context).width;
+    // Móvil en horizontal: la portada se encoge para que se vea el formulario.
+    final bajo = MediaQuery.sizeOf(context).height < 560;
     final marca = Row(
       spacing: 12,
       children: [
@@ -477,51 +493,105 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
         ),
       ],
     );
+    // Como la portada de la landing: el nombre en gigante y el lema en dorado.
+    Widget portada(double gigante) => Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        ExcludeSemantics(
+          child: Text(
+            'SQUADRA',
+            maxLines: 1,
+            style: TextStyle(
+              fontFamily: TemaSquadra.titular,
+              fontSize: gigante,
+              height: 1,
+              letterSpacing: gigante * .02,
+              color: TemaSquadra.tinta,
+            ),
+          ),
+        ),
+        Text(
+          'La temporada de tu club, en un solo sitio',
+          style: TextStyle(
+            fontSize: amplio ? 22 : 16,
+            fontWeight: FontWeight.w700,
+            color: TemaSquadra.acento,
+          ),
+        ),
+      ],
+    );
+    Widget foto(Alignment encuadre, Gradient velo) => Stack(
+      fit: StackFit.expand,
+      children: [
+        Image.asset(
+          'recursos/imagenes/acceso.jpg',
+          fit: BoxFit.cover,
+          alignment: encuadre,
+          excludeFromSemantics: true,
+        ),
+        DecoratedBox(decoration: BoxDecoration(gradient: velo)),
+      ],
+    );
+    // Costura dorada entre la foto y el formulario, como la banda de la landing.
+    const costura = ColoredBox(color: TemaSquadra.acento);
     final cuerpo = amplio
         ? Row(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // El panel mide lo que su contenido (640 + márgenes); el resto
-              // es foto y formulario, así no queda un hueco oscuro vacío.
-              SizedBox(
-                width: min(768, MediaQuery.sizeOf(context).width * .6),
-                child: DecoratedBox(
-                  // Casi opaco: la foto del pabellón apenas asoma por detrás.
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topLeft,
-                      end: Alignment.bottomRight,
-                      colors: [Color(0xf222262d), Color(0xe614171c)],
-                      stops: [0, .7],
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    foto(
+                      const Alignment(.4, 0),
+                      const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Color(0x8c14171c),
+                          Color(0xb314171c),
+                          Color(0xf514171c),
+                        ],
+                        stops: [0, .35, .8],
+                      ),
                     ),
-                    border: Border(right: BorderSide(color: TemaSquadra.borde)),
-                  ),
-                  // La marca arriba y el texto centrado en el alto que sobra
-                  // (una Column con alto mínimo reparte el espacio libre).
-                  child: LayoutBuilder(
-                    builder: (context, limites) => SingleChildScrollView(
-                      padding: const EdgeInsets.fromLTRB(64, 56, 64, 56),
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: limites.maxHeight - 112,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          spacing: 36,
-                          children: [
-                            marca,
-                            if (presenta) const QueEsSquadra(),
-                            // Contrapeso de la marca para centrar el texto.
-                            const SizedBox(height: 40),
-                          ],
+                    LayoutBuilder(
+                      builder: (context, limites) => SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(56, 48, 56, 56),
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: limites.maxHeight - 104,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            spacing: 40,
+                            children: [
+                              marca,
+                              Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                spacing: 32,
+                                children: [
+                                  FittedBox(
+                                    fit: BoxFit.scaleDown,
+                                    alignment: Alignment.centerLeft,
+                                    child: portada(150),
+                                  ),
+                                  if (presenta) const QueEsSquadra(),
+                                ],
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
               ),
-              Expanded(
+              const SizedBox(width: 5, child: costura),
+              SizedBox(
+                width: (ancho * .4).clamp(420, 560),
                 child: Center(
                   child: SingleChildScrollView(
                     keyboardDismissBehavior:
@@ -535,14 +605,60 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
           )
         : SingleChildScrollView(
             keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-            padding: const EdgeInsets.fromLTRB(22, 28, 22, 36),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 22,
               children: [
-                marca,
-                if (presenta) const QueEsSquadra(plegable: true),
-                hoja,
+                SizedBox(
+                  height: bajo ? 150 : 250,
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      foto(
+                        const Alignment(.4, -.3),
+                        const LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [Color(0x9914171c), Color(0xf214171c)],
+                          stops: [.2, 1],
+                        ),
+                      ),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(22, 24, 22, 22),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            marca,
+                            FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.centerLeft,
+                              child: portada(bajo ? 56 : 92),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(height: 4, child: costura),
+                // En tablet vertical el formulario no se estira a todo el ancho.
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 26, 22, 36),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 26,
+                        children: [
+                          if (carta != null) Center(child: carta),
+                          hoja,
+                          if (presenta) const QueEsSquadra(plegable: true),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
               ],
             ),
           );
@@ -556,30 +672,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
         color: TemaSquadra.accion,
         child: Scaffold(
           backgroundColor: TemaSquadra.fondo,
-          body: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                'recursos/imagenes/acceso.jpg',
-                fit: BoxFit.cover,
-                alignment: const Alignment(.4, 0),
-                excludeFromSemantics: true,
-              ),
-              // Velo oscuro para que el formulario se lea sobre la foto.
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: amplio ? Alignment.centerLeft : Alignment.topCenter,
-                    end: amplio
-                        ? Alignment.centerRight
-                        : Alignment.bottomCenter,
-                    colors: const [Color(0xf014171c), Color(0xc414171c)],
-                  ),
-                ),
-              ),
-              SafeArea(child: cuerpo),
-            ],
-          ),
+          body: SafeArea(child: cuerpo),
         ),
       ),
     );
