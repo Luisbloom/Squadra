@@ -230,7 +230,7 @@
                     <span class="l-carta-mvp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>MVP</span>
                   </div>
                 </div>
-                <form class="l-formulario" onsubmit="return false">
+                <form class="l-formulario">
                   <label>Nombre<input name="nombre" maxlength="14" autocomplete="off" placeholder="Tu nombre"></label>
                   <label>Dorsal<input name="dorsal" type="number" min="1" max="99" value="7"></label>
                   <label>Posición<select name="pos"><option value="POR">Portero</option><option value="CIE">Cierre</option><option value="ALA" selected>Ala</option><option value="PIV">Pívot</option></select></label>
@@ -316,35 +316,6 @@
   </div>
 
   <script src="avisos_push.js"></script>
-  <script>
-    (function () {
-      var claves = [];
-      try { claves = Object.keys(localStorage); } catch (e) {}
-      var conSesion = claves.some(function (k) { return k.indexOf('auth-token') !== -1; });
-      // Instalada como app (PWA) se comporta como la APK: directa al login.
-      var instalada = matchMedia('(display-mode: standalone)').matches;
-      var limpia = !location.search && !location.hash;
-      // ?landing la enseña siempre (para revisarla en cualquier pantalla).
-      var forzada = location.search === '?landing';
-      if (forzada || (!instalada && limpia && !conSesion)) {
-        var css = document.createElement('link');
-        css.rel = 'stylesheet';
-        css.href = 'landing/landing.css';
-        css.onload = function () {
-          document.body.style.backgroundColor = '#14171c';
-          document.getElementById('landing').hidden = false;
-        };
-        document.head.appendChild(css);
-        var js = document.createElement('script');
-        js.src = 'landing/landing.js';
-        document.body.appendChild(js);
-      } else {
-        var app = document.createElement('script');
-        app.src = 'flutter_bootstrap.js';
-        app.async = true;
-        document.body.appendChild(app);
-      }
-    })();
-  </script>
+  <script src="arranque.js"></script>
 </body>
 </html>

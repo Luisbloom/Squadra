@@ -17,3 +17,10 @@ bool tomarAlta() {
   _reemplazar(null, '', '$_ruta$_hash');
   return true;
 }
+
+@JS('location.assign')
+external void _ir(String url);
+
+/// La marca de la pantalla de acceso lleva a la landing, como su logo lleva a
+/// la portada. Sin sesión ni parámetros, index.html enseña la landing.
+void volverALanding() => _ir('./');
