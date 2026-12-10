@@ -268,20 +268,31 @@ class _FichaTemporadaState extends State<FichaTemporada> {
           32,
         ),
         child: amplio && temporada != null
-            ? Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                spacing: 12,
-                children: [
-                  // La barra cede este dato a las pestañas.
-                  Text(
-                    '${temporada.datos.nombre} · ${temporada.nombreCargo.toLowerCase()}',
-                    style: const TextStyle(
-                      fontWeight: FontWeight.w600,
-                      color: TemaSquadra.tenue,
-                    ),
+            ? Align(
+                alignment: Alignment.topCenter,
+                child: ConstrainedBox(
+                  // Las secciones son listas y formularios: a todo el ancho
+                  // las líneas se alargan y el importe se aleja de su concepto.
+                  // La portada sí ocupa todo, es un mosaico.
+                  constraints: BoxConstraints(
+                    maxWidth: _seccion == null ? double.infinity : 1100,
                   ),
-                  contenido,
-                ],
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    spacing: 12,
+                    children: [
+                      // La barra cede este dato a las pestañas.
+                      Text(
+                        '${temporada.datos.nombre} · ${temporada.nombreCargo.toLowerCase()}',
+                        style: const TextStyle(
+                          fontWeight: FontWeight.w600,
+                          color: TemaSquadra.tenue,
+                        ),
+                      ),
+                      contenido,
+                    ],
+                  ),
+                ),
               )
             : contenido,
       );
