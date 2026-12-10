@@ -9,11 +9,30 @@ typedef Ubicacion = ({String temporada, SeccionTemporada? seccion});
 /// (`#/temporada/<id>/<seccion>`) para volver a ellas al recargar.
 abstract final class UbicacionWeb {
   static Ubicacion? _pendiente;
+  static String? _invitacion;
 
   /// Lee la URL con la que se cargó la página. Se llama en `main`, antes de
   /// que Flutter pueda reescribirla.
   static void iniciar() {
-    if (kIsWeb) _pendiente = leer(PlatformDispatcher.instance.defaultRouteName);
+    if (!kIsWeb) return;
+    final ruta = PlatformDispatcher.instance.defaultRouteName;
+    _pendiente = leer(ruta);
+    _invitacion = leerInvitacion(ruta);
+  }
+
+  /// El código del enlace de invitación (`#/unirse/<código>`), una sola vez.
+  static String? tomarInvitacion() {
+    final codigo = _invitacion;
+    _invitacion = null;
+    if (codigo != null) guardar(null);
+    return codigo;
+  }
+
+  static String? leerInvitacion(String ruta) {
+    final partes = Uri.tryParse(ruta)?.pathSegments ?? const [];
+    return partes.length == 2 && partes[0] == 'unirse' && partes[1].isNotEmpty
+        ? partes[1]
+        : null;
   }
 
   /// La ubicación con la que se cargó la página, una sola vez.

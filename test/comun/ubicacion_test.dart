@@ -24,4 +24,11 @@ void main() {
       seccion: null,
     ));
   });
+
+  test('el enlace de invitación trae el código', () {
+    expect(UbicacionWeb.leerInvitacion('/unirse/K7QM-2XPA'), 'K7QM-2XPA');
+    expect(UbicacionWeb.leerInvitacion('/unirse/'), isNull);
+    expect(UbicacionWeb.leerInvitacion('/unirse/a/b'), isNull);
+    expect(UbicacionWeb.leerInvitacion('/temporada/x'), isNull);
+  });
 }

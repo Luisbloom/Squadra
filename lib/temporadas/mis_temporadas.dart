@@ -79,7 +79,9 @@ class _MisTemporadasState extends State<MisTemporadas> {
     // Se toma ya montada: si esta lista se rehace al arrancar, la usa la buena.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      if (UbicacionWeb.tomar() case final ubicacion?) {
+      if (UbicacionWeb.tomarInvitacion() case final codigo?) {
+        _abrir(unirse: true, codigo: codigo);
+      } else if (UbicacionWeb.tomar() case final ubicacion?) {
         _abrir(temporadaId: ubicacion.temporada, seccion: ubicacion.seccion);
       }
     });
@@ -88,6 +90,7 @@ class _MisTemporadasState extends State<MisTemporadas> {
   Future<void> _abrir({
     String? temporadaId,
     bool unirse = false,
+    String? codigo,
     SeccionTemporada? seccion,
   }) async {
     if (!mounted) return;
@@ -100,6 +103,7 @@ class _MisTemporadasState extends State<MisTemporadas> {
           unirse
               ? FormularioInvitacion.unirse(
                   usuarioId: widget.usuarioId,
+                  codigo: codigo,
                   correoCuenta: widget.correo,
                   alPerfil: () {
                     Navigator.of(context).pop();

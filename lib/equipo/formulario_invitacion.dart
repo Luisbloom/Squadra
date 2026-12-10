@@ -4,6 +4,7 @@ import 'package:squadra/comun/avisos.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:qr_flutter/qr_flutter.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:squadra/tema/marco_club.dart';
@@ -46,6 +47,7 @@ class FormularioInvitacion extends StatefulWidget {
     required this.alPerfil,
     required this.alCaducar,
     this.servicio,
+    this.codigo,
   }) : temporada = null;
 
   const FormularioInvitacion.crear({
@@ -55,7 +57,8 @@ class FormularioInvitacion extends StatefulWidget {
     required this.alCaducar,
     this.servicio,
   }) : correoCuenta = null,
-       alPerfil = null;
+       alPerfil = null,
+       codigo = null;
 
   final String usuarioId;
   final String? correoCuenta;
@@ -64,17 +67,21 @@ class FormularioInvitacion extends StatefulWidget {
   final Temporada? temporada;
   final ServicioEquipo? servicio;
 
+  /// Código que llega del enlace o del QR de la invitación.
+  final String? codigo;
+
   @override
   State<FormularioInvitacion> createState() => _FormularioInvitacionState();
 }
 
 class _FormularioInvitacionState extends State<FormularioInvitacion> {
   final _formulario = GlobalKey<FormState>();
-  final _campo = TextEditingController();
+  late final _campo = TextEditingController(text: widget.codigo);
   late final _servicio = widget.servicio ?? EquipoSupabase();
   String _cargo = 'jugador';
   ({String correo, String cargo, String codigo})? _intento;
-  bool _enviando = false, _creada = false, _copiado = false;
+  bool _enviando = false, _creada = false;
+  bool? _copiadoEnlace; // null: aún no se ha copiado nada
   String? _estadoCorreo;
   ErrorCuenta? _error;
 
@@ -99,7 +106,9 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
       _enviando = true;
       _error = null;
     });
-    final valor = _campo.text.trim().toLowerCase();
+    final valor = _crear
+        ? _campo.text.trim().toLowerCase()
+        : leerCodigoInvitacion(_campo.text)!;
     try {
       final temporada = widget.temporada;
       if (temporada == null) {
@@ -148,12 +157,19 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
     if (mounted) setState(() => _estadoCorreo = mensaje);
   }
 
-  Future<void> _copiar() async {
+  Future<void> _copiar({bool enlace = false}) async {
+    final codigo = _intento!.codigo;
     try {
-      await Clipboard.setData(ClipboardData(text: _intento!.codigo));
+      await Clipboard.setData(
+        ClipboardData(
+          text: enlace
+              ? enlaceInvitacion(codigo)
+              : mostrarCodigoInvitacion(codigo),
+        ),
+      );
       if (mounted) {
         setState(() {
-          _copiado = true;
+          _copiadoEnlace = enlace;
           _error = null;
         });
       }
@@ -199,7 +215,7 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
                   child: Text(_estadoCorreo ?? 'Enviando el aviso por correo…'),
                 ),
                 Text(
-                  'Comparte este código con ${_intento!.correo}. Podrá usarlo en «Unirse con código» desde Mis temporadas.',
+                  'Que ${_intento!.correo} escanee el QR con la cámara del móvil, o compártele el código o el enlace. También puede escribirlo en «Unirse con código», en Mis temporadas.',
                 ),
                 // El código grande, para pasarlo por el grupo del equipo.
                 Container(
@@ -220,12 +236,23 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
                         'Código de invitación',
                         style: TextStyle(color: TemaSquadra.tenue),
                       ),
+                      const SizedBox(height: 8),
+                      Container(
+                        color: Colors.white,
+                        padding: const EdgeInsets.all(10),
+                        child: QrImageView(
+                          data: enlaceInvitacion(_intento!.codigo),
+                          size: 180,
+                          semanticsLabel: 'Código QR de la invitación',
+                        ),
+                      ),
+                      const SizedBox(height: 8),
                       FittedBox(
                         fit: BoxFit.scaleDown,
                         child: SelectableText(
-                          _intento!.codigo,
+                          mostrarCodigoInvitacion(_intento!.codigo),
                           semanticsLabel:
-                              'Código de invitación · ${_intento!.codigo}',
+                              'Código de invitación · ${mostrarCodigoInvitacion(_intento!.codigo)}',
                           style: const TextStyle(
                             fontFamily: TemaSquadra.marcador,
                             fontWeight: FontWeight.w600,
@@ -243,8 +270,21 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
                 ),
                 FilledButton.icon(
                   onPressed: _copiar,
-                  icon: Icon(_copiado ? Icons.check : Icons.copy_outlined),
-                  label: Text(_copiado ? 'Código copiado' : 'Copiar código'),
+                  icon: Icon(
+                    _copiadoEnlace == false ? Icons.check : Icons.copy_outlined,
+                  ),
+                  label: Text(
+                    _copiadoEnlace == false
+                        ? 'Código copiado'
+                        : 'Copiar código',
+                  ),
+                ),
+                OutlinedButton.icon(
+                  onPressed: () => _copiar(enlace: true),
+                  icon: Icon(_copiadoEnlace == true ? Icons.check : Icons.link),
+                  label: Text(
+                    _copiadoEnlace == true ? 'Enlace copiado' : 'Copiar enlace',
+                  ),
                 ),
                 TextButton(
                   onPressed: () => Navigator.pop(context),
@@ -275,9 +315,9 @@ class _FormularioInvitacionState extends State<FormularioInvitacion> {
                   validator: (entrada) {
                     final valor = entrada?.trim() ?? '';
                     if (!_crear) {
-                      return esCodigoInvitacion(valor.toLowerCase())
+                      return esCodigoInvitacion(valor)
                           ? null
-                          : 'Pega el código de invitación completo.';
+                          : 'Escribe el código de 8 caracteres (por ejemplo, K7QM-2XPA).';
                     }
                     return RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$').hasMatch(valor)
                         ? null
