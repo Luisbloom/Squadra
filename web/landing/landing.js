@@ -6,9 +6,11 @@
 
   // Entrar: arranca Flutter y quita la landing.
   var arrancada = false;
-  function entrar() {
+  function entrar(evento) {
     if (arrancada) return;
     arrancada = true;
+    // «Crea tu equipo» abre la inscripción: la app lee ?alta al arrancar.
+    if (evento.currentTarget.dataset.entrar === 'alta') history.replaceState(null, '', '?alta');
     var app = document.createElement('script');
     app.src = 'flutter_bootstrap.js';
     document.body.appendChild(app);
