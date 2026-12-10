@@ -4,9 +4,14 @@ typedef TemporadaAdmin = ({
   String id,
   String nombre,
   String equipo,
+  DateTime inicio,
+  DateTime fin,
   bool archivada,
   String? responsable,
   int miembros,
+  int actividades,
+  int cobrado,
+  int gastos,
 });
 
 typedef UsuarioAdmin = ({
@@ -17,6 +22,27 @@ typedef UsuarioAdmin = ({
   DateTime? ultimoAcceso,
   int temporadas,
   bool superadmin,
+  bool bloqueado,
+  bool eliminado,
+});
+
+typedef PagoAdmin = ({
+  String id,
+  DateTime fecha,
+  String temporada,
+  String pagador,
+  String concepto,
+  int importe,
+  String metodo,
+  String estado,
+});
+
+typedef AccionAdmin = ({
+  DateTime fecha,
+  String admin,
+  String accion,
+  String? objetivo,
+  String? detalle,
 });
 
 typedef MiembroAdmin = ({String id, String nombre, String cargo});
@@ -26,14 +52,20 @@ typedef MiembroAdmin = ({String id, String nombre, String cargo});
 abstract interface class ServicioAdmin {
   Future<bool> soySuperadmin();
 
-  /// JSON de `admin_estadisticas`: totales, series de 12 meses
-  /// (`[{mes, valor}]`) y repartos (`{clave: valor}`).
+  /// JSON de `admin_estadisticas`: totales, `mes` y `mes_anterior`, series de
+  /// 12 meses (`[{mes, valor}]`), repartos (`{clave: valor}`) y `proximas`.
   Future<Map<String, dynamic>> estadisticas();
+
+  /// JSON de `admin_sistema`: tareas programadas, colas y almacenamiento.
+  Future<Map<String, dynamic>> sistema();
   Future<List<TemporadaAdmin>> temporadas();
   Future<List<UsuarioAdmin>> usuarios();
+  Future<List<PagoAdmin>> pagos();
+  Future<List<AccionAdmin>> registro();
   Future<List<MiembroAdmin>> miembros(String temporada);
   Future<void> archivar(String temporada, bool archivar);
   Future<void> cambiarResponsable(String temporada, String usuario);
+  Future<void> bloquear(String usuario, bool bloquear);
 }
 
 class AdminSupabase implements ServicioAdmin {
@@ -49,6 +81,9 @@ class AdminSupabase implements ServicioAdmin {
     await _cliente.rpc(funcion, params: params) as List,
   );
 
+  static DateTime? _fecha(Object? v) =>
+      v == null ? null : DateTime.parse(v as String);
+
   @override
   Future<bool> soySuperadmin() async =>
       await _cliente.rpc<bool>('soy_superadmin');
@@ -60,15 +95,24 @@ class AdminSupabase implements ServicioAdmin {
       );
 
   @override
+  Future<Map<String, dynamic>> sistema() async =>
+      Map<String, dynamic>.from(await _cliente.rpc('admin_sistema') as Map);
+
+  @override
   Future<List<TemporadaAdmin>> temporadas() async => [
     for (final f in await _filas('admin_temporadas'))
       (
         id: f['id'] as String,
         nombre: f['nombre'] as String,
         equipo: f['nombre_equipo'] as String,
+        inicio: _fecha(f['fecha_inicio'])!,
+        fin: _fecha(f['fecha_fin'])!,
         archivada: f['archivada'] as bool,
         responsable: f['responsable'] as String?,
         miembros: f['miembros'] as int,
+        actividades: f['actividades'] as int,
+        cobrado: f['cobrado'] as int,
+        gastos: f['gastos'] as int,
       ),
   ];
 
@@ -79,12 +123,39 @@ class AdminSupabase implements ServicioAdmin {
         id: f['id'] as String,
         nombre: f['nombre'] as String,
         correo: f['correo'] as String? ?? '',
-        alta: DateTime.parse(f['alta'] as String),
-        ultimoAcceso: f['ultimo_acceso'] == null
-            ? null
-            : DateTime.parse(f['ultimo_acceso'] as String),
+        alta: _fecha(f['alta'])!,
+        ultimoAcceso: _fecha(f['ultimo_acceso']),
         temporadas: f['temporadas'] as int,
         superadmin: f['superadmin'] as bool,
+        bloqueado: f['bloqueado'] as bool,
+        eliminado: f['eliminado'] as bool,
+      ),
+  ];
+
+  @override
+  Future<List<PagoAdmin>> pagos() async => [
+    for (final f in await _filas('admin_pagos'))
+      (
+        id: f['id'] as String,
+        fecha: _fecha(f['fecha'])!,
+        temporada: f['temporada'] as String,
+        pagador: f['pagador'] as String,
+        concepto: f['concepto'] as String,
+        importe: f['importe'] as int,
+        metodo: f['metodo'] as String,
+        estado: f['estado'] as String,
+      ),
+  ];
+
+  @override
+  Future<List<AccionAdmin>> registro() async => [
+    for (final f in await _filas('admin_registro'))
+      (
+        fecha: _fecha(f['fecha'])!,
+        admin: f['admin'] as String,
+        accion: f['accion'] as String,
+        objetivo: f['objetivo'] as String?,
+        detalle: f['detalle'] as String?,
       ),
   ];
 
@@ -110,4 +181,10 @@ class AdminSupabase implements ServicioAdmin {
         'admin_cambiar_responsable',
         params: {'p_temporada': temporada, 'p_usuario': usuario},
       );
+
+  @override
+  Future<void> bloquear(String usuario, bool bloquear) => _cliente.rpc(
+    'admin_bloquear_usuario',
+    params: {'p_usuario': usuario, 'p_bloquear': bloquear},
+  );
 }

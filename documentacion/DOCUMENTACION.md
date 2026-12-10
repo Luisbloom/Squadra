@@ -158,7 +158,16 @@ Una cuenta puede estar en varias temporadas con un cargo distinto en cada una. E
 | Pagar sus propias cuotas | Sí | Sí | Sí |
 | Archivar o reactivar la temporada | Sí | | |
 
-**Super admin.** Por encima de los cargos hay un administrador de la plataforma. Su cuenta se da de alta a mano en `privado.superadmins` (ninguna función de la API la puede añadir) y ve en «Mi perfil» el botón «Panel de administración»: cifras globales (usuarios, activos en 30 días, temporadas, actividades, partidos, documentos, cobrado con tarjeta y gastos), gráficas de altas, cobros y actividades de los últimos 12 meses, miembros por cargo y cobros por método, y la lista de todas las temporadas y usuarios. Puede archivar o reactivar cualquier temporada y traspasar su responsable (el anterior pasa a entrenador). Cada función `admin_*` comprueba en la base de datos que quien llama es super admin; no cambia la RLS ni los permisos de las temporadas (`20261210090000_super_admin.sql`, `test/supabase/super_admin.sql`, `test/admin/panel_admin_test.dart`).
+**Super admin.** Por encima de los cargos hay un administrador de la plataforma. Su cuenta se da de alta a mano en `privado.superadmins` (ninguna función de la API la puede añadir) y ve en «Mi perfil» el botón «Panel de administración», una pantalla completa con menú lateral:
+
+- **Resumen:** cifras con su variación frente al mes anterior (usuarios, cobrado, gastos, actividades), activos en 30 días, temporadas, partidos con acta y cobrado con tarjeta; gráficas de cobros y gastos, altas de usuarios, actividades por tipo, miembros por cargo y pagos por estado; las temporadas con más miembros y las próximas actividades de toda la plataforma.
+- **Temporadas:** tabla con búsqueda, filtros y orden por columna (responsable, fechas, miembros, actividades, cobrado, gastos y estado). Desde cada fila se ve la plantilla, se cambia el responsable (el anterior pasa a entrenador) y se archiva o reactiva.
+- **Usuarios:** alta, último acceso, temporadas y estado; se puede bloquear o desbloquear una cuenta, lo que cierra sus sesiones. No sirve para la propia cuenta ni para las eliminadas.
+- **Pagos:** los 1000 más recientes de toda la plataforma, con filtros por estado y exportación a CSV. Son de solo lectura, porque los que tienen recibo se conservan 6 años.
+- **Registro:** cada acción del panel queda anotada con quién la hizo y cuándo (`privado.registro_admin`, sin acceso desde la API).
+- **Sistema:** estado de las tareas de pg_cron en las últimas 24 horas, avisos en cola, dispositivos, recibos por enviar y espacio por bucket.
+
+Cada función `admin_*` comprueba en la base de datos que quien llama es super admin; no cambia la RLS ni los permisos de las temporadas (`20261210090000_super_admin.sql`, `20261210110000_panel_admin.sql`, `test/supabase/super_admin.sql`, `test/admin/panel_admin_test.dart`).
 
 La app solo muestra los botones que corresponden a cada cargo, pero **quien decide es la base de datos**: una petición directa a Supabase, saltándose la app, se rechaza igual (lo comprueban las pruebas reales con una cuenta lectora y con una cuenta ajena). Una temporada archivada se puede consultar pero no modificar.
 
@@ -253,7 +262,7 @@ erDiagram
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
 | Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **51 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **52 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
@@ -480,7 +489,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 51 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 52 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
 
 ---
 
