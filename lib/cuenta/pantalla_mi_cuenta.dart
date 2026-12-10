@@ -1,4 +1,7 @@
+import 'package:squadra/admin/panel_admin.dart';
+import 'package:squadra/admin/servicio_admin.dart';
 import 'package:squadra/cuenta/avisos_push.dart';
+import 'package:squadra/temporadas/marco_temporadas.dart';
 import 'package:squadra/cuenta/encuadrar_foto.dart';
 import 'package:squadra/cuenta/servicio_foto.dart';
 import 'package:squadra/cuenta/textos_legales.dart';
@@ -25,6 +28,7 @@ class PantallaMiCuenta extends StatefulWidget {
     this.servicioEquipo,
     this.servicioFoto,
     this.servicioAvisos,
+    this.servicioAdmin,
     this.elegirFoto = elegirFotoDePerfil,
     this.abrirEnlace = launchUrl,
   });
@@ -35,6 +39,7 @@ class PantallaMiCuenta extends StatefulWidget {
   final ServicioEquipo? servicioEquipo;
   final ServicioFoto? servicioFoto;
   final ServicioAvisos? servicioAvisos;
+  final ServicioAdmin? servicioAdmin;
   final Future<Uint8List?> Function(BuildContext) elegirFoto;
   final Future<bool> Function(Uri) abrirEnlace;
 
@@ -59,6 +64,21 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
       widget.servicioAvisos ?? avisosDeLaPlataforma();
   int _peticion = 0;
   late final Future<_Perfil> _perfil = _leerPerfil();
+  late final ServicioAdmin? _admin = (() {
+    try {
+      return widget.servicioAdmin ?? AdminSupabase();
+    } catch (_) {
+      return null; // Sin Supabase inicializado (tests): no hay panel.
+    }
+  })();
+  // Solo decide si se enseña el botón; cada función del panel lo comprueba.
+  late final Future<bool> _soyAdmin = (() async {
+    try {
+      return await _admin?.soySuperadmin() ?? false;
+    } catch (_) {
+      return false;
+    }
+  })();
 
   /// Tus temporadas y tu carta en la primera activa. Acompañan al formulario:
   /// si no se pueden leer, la pantalla sigue sirviendo para editar y salir.
@@ -429,6 +449,24 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
           ),
           const SizedBox(height: 16),
           _TusTemporadas(perfil: _perfil),
+          FutureBuilder<bool>(
+            future: _soyAdmin,
+            builder: (context, admin) => admin.data != true
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: 16),
+                    child: OutlinedButton.icon(
+                      onPressed: _guardando
+                          ? null
+                          : () => abrirPantallaTemporada<void>(
+                              context,
+                              PanelAdmin(servicio: _admin!),
+                            ),
+                      icon: const Icon(Icons.admin_panel_settings_outlined),
+                      label: const Text('Panel de administración'),
+                    ),
+                  ),
+          ),
           const SizedBox(height: 24),
           const TituloHoja('Privacidad', tamano: 24),
           const SizedBox(height: 4),
@@ -658,9 +696,10 @@ class _DialogoEliminarCuentaState extends State<_DialogoEliminarCuenta> {
           const Text(
             'Se borran tu correo, tu acceso, tu foto, tus avisos y tus '
             'respuestas a actividades futuras, y las temporadas en las que '
-            'estás solo. En tus equipos aparecerás como «Usuario eliminado» '
-            'y se conservan los gastos y pagos, porque de ellos dependen los '
-            'saldos de tus compañeros. No se puede deshacer.',
+            'estás solo y sin pagos cobrados. En tus equipos aparecerás como '
+            '«Usuario eliminado» y se conservan los gastos y pagos, porque de '
+            'ellos dependen los saldos de tus compañeros; los pagos con recibo '
+            'se guardan 6 años por ley. No se puede deshacer.',
           ),
           const Text(
             'Si eres responsable de una temporada con más miembros, antes '
