@@ -112,8 +112,13 @@ void main() {
     await tester.ensureVisible(boton);
     await tester.tap(boton);
     await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsOneWidget); // ventana, no página
     expect(find.text('App de verificación'), findsOneWidget);
     expect(find.text('Código por correo'), findsOneWidget);
     expect(find.textContaining('¿Has perdido el móvil?'), findsOneWidget);
+    await tester.tap(find.byTooltip('Cerrar'));
+    await tester.pumpAndSettle();
+    expect(find.byType(Dialog), findsNothing);
+    expect(find.text('Tu carta'), findsOneWidget); // sigue en Mi perfil
   });
 }
