@@ -476,6 +476,8 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
     // Quien llega sin conocer la app ve qué es antes de entrar o inscribirse.
     final presenta = _paso == _Paso.entrar || _paso == _Paso.alta;
     final ancho = MediaQuery.sizeOf(context).width;
+    // Móvil en horizontal: la portada se encoge para que se vea el formulario.
+    final bajo = MediaQuery.sizeOf(context).height < 560;
     final marca = Row(
       spacing: 12,
       children: [
@@ -607,7 +609,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 SizedBox(
-                  height: 250,
+                  height: bajo ? 150 : 250,
                   child: Stack(
                     fit: StackFit.expand,
                     children: [
@@ -630,7 +632,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                             FittedBox(
                               fit: BoxFit.scaleDown,
                               alignment: Alignment.centerLeft,
-                              child: portada(92),
+                              child: portada(bajo ? 56 : 92),
                             ),
                           ],
                         ),
@@ -639,16 +641,22 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                   ),
                 ),
                 const SizedBox(height: 4, child: costura),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(22, 26, 22, 36),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    spacing: 26,
-                    children: [
-                      if (carta != null) Center(child: carta),
-                      hoja,
-                      if (presenta) const QueEsSquadra(plegable: true),
-                    ],
+                // En tablet vertical el formulario no se estira a todo el ancho.
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 520),
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 26, 22, 36),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        spacing: 26,
+                        children: [
+                          if (carta != null) Center(child: carta),
+                          hoja,
+                          if (presenta) const QueEsSquadra(plegable: true),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ],
