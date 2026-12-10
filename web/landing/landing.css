@@ -322,6 +322,8 @@ html:has(#landing:not([hidden])) { scroll-behavior: smooth; scroll-padding-top: 
 .l-pie-final-fila { display: flex; justify-content: space-between; gap: 24px; }
 .l-pie-final nav { display: flex; gap: 18px; }
 .l-creditos { margin-top: 14px; font-size: 13px; line-height: 1.6; }
+.l-autor { margin-top: 18px; padding-top: 18px; border-top: 1px solid #262a31; font-size: 15px; color: var(--tinta); }
+.l-autor strong { color: var(--oro); }
 .l-creditos a { text-decoration: underline; text-underline-offset: 2px; }
 
 /* Movimiento */
