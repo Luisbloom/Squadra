@@ -1,4 +1,4 @@
-import 'package:squadra/admin/panel_admin.dart';
+import 'package:squadra/admin/verificacion_admin.dart';
 import 'package:squadra/admin/servicio_admin.dart';
 import 'package:squadra/cuenta/avisos_push.dart';
 import 'package:squadra/temporadas/marco_temporadas.dart';
@@ -460,7 +460,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
                           ? null
                           : () => abrirPantallaTemporada<void>(
                               context,
-                              PanelAdmin(servicio: _admin!),
+                              VerificacionAdmin(servicio: _admin!),
                             ),
                       icon: const Icon(Icons.admin_panel_settings_outlined),
                       label: const Text('Panel de administración'),

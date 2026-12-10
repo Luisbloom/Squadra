@@ -59,7 +59,7 @@ String _bytes(num b) => b >= 1 << 20
     ? '${(b / (1 << 20)).toStringAsFixed(1)} MB'
     : '${(b / 1024).toStringAsFixed(0)} KB';
 
-/// Administración de toda la plataforma, solo para el super admin: menú
+/// Administración de toda la plataforma, solo para el administrador: menú
 /// lateral, cifras, gráficas, tablas con búsqueda y orden, y acciones que
 /// quedan en el registro.
 class PanelAdmin extends StatefulWidget {
@@ -290,7 +290,7 @@ class _PanelAdminState extends State<PanelAdmin> {
   Future<void> _darSuperadmin(UsuarioAdmin u) async {
     final dar = !u.superadmin;
     if (!await _confirmar(
-      dar ? 'Hacer super admin' : 'Quitar super admin',
+      dar ? 'Hacer administrador' : 'Quitar administrador',
       dar
           ? '${u.nombre} tendrá control total sobre Squadra: todas las '
                 'temporadas, cuentas y pagos.'
@@ -300,7 +300,7 @@ class _PanelAdminState extends State<PanelAdmin> {
     }
     await _hacer(
       () => _s.darSuperadmin(u.id, dar),
-      dar ? 'Ahora es super admin.' : 'Ya no es super admin.',
+      dar ? 'Ahora es administrador.' : 'Ya no es administrador.',
     );
   }
 
@@ -1229,7 +1229,7 @@ class _PanelAdminState extends State<PanelAdmin> {
                 children: [
                   if (u.superadmin)
                     const _Pastilla(
-                      'Super admin',
+                      'Administrador',
                       TemaSquadra.accion,
                       icono: Icons.shield_outlined,
                     ),
@@ -1279,8 +1279,8 @@ class _PanelAdminState extends State<PanelAdmin> {
                           () => _darSuperadmin(u),
                           Icons.shield_outlined,
                           u.superadmin
-                              ? 'Quitar super admin'
-                              : 'Hacer super admin',
+                              ? 'Quitar administrador'
+                              : 'Hacer administrador',
                         ),
                         if (!u.superadmin) ...[
                           _opcion(
@@ -1607,7 +1607,7 @@ class _Menu extends StatelessWidget {
           const Padding(
             padding: EdgeInsets.fromLTRB(20, 0, 20, 24),
             child: Text(
-              'Super admin',
+              'Administrador',
               style: TextStyle(fontSize: 12, color: TemaSquadra.accion),
             ),
           ),

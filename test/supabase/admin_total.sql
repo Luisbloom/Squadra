@@ -1,5 +1,5 @@
 -- Ejecución en el SQL Editor con las migraciones de Squadra. Todo se revierte.
--- Control total del super admin: cada acción la rechaza a cualquier otra
+-- Control total del administrador: cada acción la rechaza a cualquier otra
 -- cuenta, respeta los límites (responsables, recibos, cuentas descuadradas) y
 -- queda en el registro.
 begin;
@@ -9,6 +9,7 @@ declare
     copa uuid := gen_random_uuid();
     vacia uuid := gen_random_uuid();
     jefe uuid := gen_random_uuid();
+    sesion uuid := gen_random_uuid();
     dueno uuid := gen_random_uuid();
     jugador uuid := gen_random_uuid();
     suelto uuid := gen_random_uuid();
@@ -29,6 +30,9 @@ begin
         (liga,dueno,'responsable'),(liga,jugador,'jugador'),(liga,suelto,'jugador'),
         (copa,dueno,'responsable'),(vacia,dueno,'responsable');
     insert into privado.superadmins(usuario_id) values(jefe);
+    -- Ser administrador exige una sesión abierta: la del token es la de jefe.
+    insert into auth.sessions(id,user_id) values(sesion,jefe);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
     perform set_config('request.jwt.claim.role','authenticated',true);
 
     -- Un pago con recibo en la Copa.
@@ -52,13 +56,13 @@ begin
     end;
     begin
         perform public.admin_dar_superadmin(dueno,true);
-        raise exception 'Un responsable se hizo super admin';
+        raise exception 'Un responsable se hizo administrador';
     exception when insufficient_privilege then null;
     end;
 
     perform set_config('request.jwt.claim.sub',jefe::text,true);
 
-    -- Eliminar cuentas: ni la propia, ni otro super admin, ni un responsable con equipo.
+    -- Eliminar cuentas: ni la propia, ni otro administrador, ni un responsable con equipo.
     begin
         perform public.admin_comprobar_eliminar_usuario(jefe);
         raise exception 'Dejó borrar la propia cuenta desde el panel';
@@ -74,14 +78,14 @@ begin
     perform public.admin_dar_superadmin(suelto,true);
     begin
         perform public.admin_comprobar_eliminar_usuario(suelto);
-        raise exception 'Dejó borrar a otro super admin';
+        raise exception 'Dejó borrar a otro administrador';
     exception when raise_exception then
-        if sqlerrm <> 'Quita antes el rol de super admin a esa cuenta.' then raise; end if;
+        if sqlerrm <> 'Quita antes el rol de administrador a esa cuenta.' then raise; end if;
     end;
     perform public.admin_dar_superadmin(suelto,false);
     begin
         perform public.admin_dar_superadmin(jefe,false);
-        raise exception 'El super admin se quitó el rol a sí mismo';
+        raise exception 'El administrador se quitó el rol a sí mismo';
     exception when raise_exception then null;
     end;
     if public.admin_comprobar_eliminar_usuario(suelto) <> 'Suelto' then
@@ -156,5 +160,34 @@ begin
     if exists(select from pg_proc where pronamespace='public'::regnamespace and prosecdef and proname like 'admin\_%') then
         raise exception 'Queda una función de admin SECURITY DEFINER en public';
     end if;
+
+    -- Un administrador no bloquea a otro sin quitarle antes el rol.
+    perform public.admin_dar_superadmin(suelto,true);
+    begin
+        perform public.admin_bloquear_usuario(suelto,true);
+        raise exception 'Bloqueó a otro administrador';
+    exception when raise_exception then
+        if sqlerrm <> 'Quita antes el rol de administrador a esa cuenta.' then raise; end if;
+    end;
+
+    -- Sin el código de la app de verificación (solo contraseña), no.
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal1')::text,true);
+    begin
+        perform public.admin_usuarios();
+        raise exception 'Entró al panel sin la verificación en dos pasos';
+    exception when insufficient_privilege then
+        if sqlerrm not like 'Confirma antes tu identidad%' then raise; end if;
+    end;
+
+    -- Un token de otra sesión, o de una cuenta bloqueada, ya no sirve.
+    perform set_config('request.jwt.claims',json_build_object('session_id',gen_random_uuid(),'aal','aal2')::text,true);
+    if public.soy_superadmin() then raise exception 'Valió un token de una sesión cerrada'; end if;
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
+    update auth.users set banned_until = now() + interval '1 day' where id = jefe;
+    begin
+        perform public.admin_usuarios();
+        raise exception 'Una cuenta bloqueada siguió administrando';
+    exception when insufficient_privilege then null;
+    end;
 end $$;
 rollback;

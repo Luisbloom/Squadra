@@ -1,11 +1,12 @@
 -- Ejecución en el SQL Editor con las migraciones de Squadra. Todo se revierte.
--- Solo un super admin usa el panel; un responsable normal no puede ni leerlo.
+-- Solo un administrador usa el panel; un responsable normal no puede ni leerlo.
 -- El traspaso deja un único responsable y el anterior pasa a entrenador.
 begin;
 do $$
 declare
     temporada uuid := gen_random_uuid();
     jefe uuid := gen_random_uuid();
+    sesion uuid := gen_random_uuid();
     dueno uuid := gen_random_uuid();
     jugador uuid := gen_random_uuid();
 begin
@@ -18,11 +19,14 @@ begin
     insert into public.miembros(temporada_id,usuario_id,cargo) values
         (temporada,dueno,'responsable'),(temporada,jugador,'jugador');
     insert into privado.superadmins(usuario_id) values(jefe);
+    -- Ser administrador exige una sesión abierta: la del token es la de jefe.
+    insert into auth.sessions(id,user_id) values(sesion,jefe);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
     perform set_config('request.jwt.claim.role','authenticated',true);
 
-    -- Un responsable normal no es super admin y no entra en ninguna función.
+    -- Un responsable normal no es administrador y no entra en ninguna función.
     perform set_config('request.jwt.claim.sub',dueno::text,true);
-    if public.soy_superadmin() then raise exception 'Un responsable pasó por super admin'; end if;
+    if public.soy_superadmin() then raise exception 'Un responsable pasó por administrador'; end if;
     begin
         perform * from public.admin_usuarios();
         raise exception 'Un responsable leyó los usuarios';
@@ -50,7 +54,7 @@ begin
     end;
 
     perform set_config('request.jwt.claim.sub',jefe::text,true);
-    if not public.soy_superadmin() then raise exception 'El super admin no se reconoce'; end if;
+    if not public.soy_superadmin() then raise exception 'El administrador no se reconoce'; end if;
     if not exists(select from public.admin_temporadas() t where t.id=temporada and t.responsable_id=dueno and t.miembros=2) then
         raise exception 'El panel no muestra la temporada con su responsable';
     end if;
@@ -93,7 +97,7 @@ begin
     end if;
     begin
         perform public.admin_bloquear_usuario(jefe,true);
-        raise exception 'El super admin se bloqueó a sí mismo';
+        raise exception 'El administrador se bloqueó a sí mismo';
     exception when raise_exception then
         if sqlerrm <> 'No puedes bloquear tu propia cuenta.' then raise; end if;
     end;
