@@ -22,30 +22,36 @@ Deno.serve(async (peticion) => {
     const { accion, id } = await peticion.json().catch(() => ({}));
     if (typeof id !== "string" || !UUID.test(id)) throw new ErrorBase("Petición no válida.", 400);
 
-    if (accion === "eliminar_usuario") {
-      const nombre = await rpc<string>("admin_comprobar_eliminar_usuario", { p_usuario: id }, llamada);
-      const archivos = await rpc<Archivo[]>("eliminar_cuenta", { p_usuario: id, p_comprobar: true });
-      await borrarArchivos(archivos, "No se pudo eliminar la cuenta. Vuelve a intentarlo.");
-      await rpc("eliminar_cuenta", { p_usuario: id, p_comprobar: false });
-      await rpc("registrar_accion_admin", {
-        p_admin: llamada.id, p_accion: "Eliminar cuenta", p_objetivo: nombre, p_detalle: null,
-      });
-      return json({ eliminada: true });
+    if (accion !== "eliminar_usuario" && accion !== "eliminar_temporada") {
+      throw new ErrorBase("Acción no válida.", 400);
+    }
+    const usuario = accion === "eliminar_usuario";
+    const destino = usuario ? { p_usuario: id } : { p_temporada: id };
+    let nombre: string;
+    try {
+      nombre = await rpc<string>(`admin_comprobar_${accion}`, destino, llamada);
+    } catch (error) {
+      if (error instanceof ErrorBase && error.message === "Confirma de nuevo el código de tu app de verificación.") {
+        return json({ codigo: "verificacion_admin_caducada", error: error.message }, 403);
+      }
+      throw error;
     }
 
-    if (accion === "eliminar_temporada") {
-      const nombre = await rpc<string>("admin_comprobar_eliminar_temporada", { p_temporada: id }, llamada);
-      const archivos = await rpc<Archivo[]>("admin_eliminar_temporada", { p_temporada: id, p_comprobar: true });
-      await borrarArchivos(archivos, "No se pudo eliminar la temporada. Vuelve a intentarlo.");
-      await rpc("admin_eliminar_temporada", { p_temporada: id, p_comprobar: false });
-      await rpc("registrar_accion_admin", {
-        p_admin: llamada.id, p_accion: "Eliminar temporada", p_objetivo: nombre,
-        p_detalle: `${archivos.length} documentos borrados`,
-      });
-      return json({ eliminada: true });
-    }
-
-    throw new ErrorBase("Acción no válida.", 400);
+    // Auth y la comprobación anterior ya han validado este token.
+    const carga = llamada.token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/");
+    const sesion = JSON.parse(atob(carga)).session_id;
+    if (typeof sesion !== "string" || !UUID.test(sesion)) throw new ErrorBase("Sesión no válida.", 403);
+    const archivos = await rpc<Archivo[]>(usuario ? "eliminar_cuenta" : "admin_eliminar_temporada", {
+      ...destino, p_comprobar: true,
+    });
+    await borrarArchivos(archivos, usuario
+      ? "No se pudo eliminar la cuenta. Vuelve a intentarlo."
+      : "No se pudo eliminar la temporada. Vuelve a intentarlo.");
+    await rpc("admin_finalizar_borrado", {
+      p_admin: llamada.id, p_sesion: sesion, p_accion: accion, p_id: id,
+      p_nombre: nombre, p_archivos: archivos.length,
+    });
+    return json({ eliminada: true });
   } catch (error) {
     const estado = error instanceof ErrorBase ? error.estado : 500;
     if (estado === 500) console.error(error);

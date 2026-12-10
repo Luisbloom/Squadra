@@ -106,7 +106,12 @@ class _PuertaCuentaState extends State<PuertaCuenta> {
     // Va antes que la recuperación: sin el código, Auth tampoco deja cambiar
     // la contraseña (insufficient_aal).
     if (sesion != null && sesion.faltaCodigo) {
-      return PedirCodigo(key: ValueKey(sesion.id), servicio: _servicio);
+      return PedirCodigo(
+        key: ValueKey(sesion.id),
+        servicio: _servicio,
+        conApp: sesion.conApp,
+        conCorreo: sesion.conCorreo,
+      );
     }
     if (sesion == null || sesion.recuperando) {
       return FormularioAcceso(

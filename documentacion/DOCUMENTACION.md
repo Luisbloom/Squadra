@@ -173,6 +173,12 @@ Cada función `admin_*` comprueba en la base de datos que quien llama es adminis
 
 **Verificación en dos pasos.** Las funciones del panel exigen además que la sesión se haya confirmado con el código de 6 cifras de una app como Google Authenticator o Duo Mobile (nivel `aal2` del token de Supabase Auth). La primera vez que se abre el panel se muestra un QR para darla de alta; después, cada vez que se entra con contraseña, se pide el código. Con solo la contraseña robada no se puede usar el panel ni quitar la verificación. Si se pierde el móvil, se recupera borrando el factor desde el panel de Supabase (Authentication → Users). No cambia la RLS ni los permisos de las temporadas (`20261210090000_super_admin.sql`, `20261210110000_panel_admin.sql`, `20261210120000_admin_total.sql`, `20261210130000_administrador.sql`, `test/supabase/super_admin.sql`, `test/supabase/admin_total.sql`, `test/admin/panel_admin_test.dart`).
 
+**Verificación por correo (pendiente de despliegue).** Cada cuenta elige en «Mi perfil» su segundo paso: app de verificación, código por correo o ambas; con ambas, al entrar se elige. Quien pierde el móvil recibe un código por correo que le deja entrar y quita la app; si es administrador, el panel queda cerrado 24 horas y queda anotado en el registro. El código es de 6 cifras, caduca en 15 minutos, admite 5 intentos y se pueden pedir uno por minuto y cinco al día; solo se guarda su huella. El panel exige siempre la app.
+
+**Caducidad del panel (pendiente de despliegue).** El servidor cuenta 15 minutos desde la última confirmación del código. Para bloquear o desbloquear cuentas, cambiar el rol de administrador, cerrar sesiones o borrar cuentas y temporadas, el plazo es de 5 minutos. Al vencer el plazo del panel se ocultan sus datos. Si una operación requiere un código más reciente, la app lo pide y retoma la operación una vez confirmada la identidad.
+
+El registro incluye las entradas al panel y las acciones del administrador. Guarda la sesión y, cuando Supabase Auth los conoce, su dirección IP y la familia del navegador. Las migraciones de vigencia y registro se aplican antes de actualizar la función `admin` y la app.
+
 La app solo muestra los botones que corresponden a cada cargo, pero **quien decide es la base de datos**: una petición directa a Supabase, saltándose la app, se rechaza igual (lo comprueban las pruebas reales con una cuenta lectora y con una cuenta ajena). Una temporada archivada se puede consultar pero no modificar.
 
 ---
@@ -266,7 +272,7 @@ erDiagram
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
 | Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **57 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **60 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
@@ -489,9 +495,9 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Tipo | Qué cubre | Cómo se lanza |
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
-| Widget y unidad (146) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Widget y unidad (152) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
-| SQL (18 archivos) | Verificación en dos pasos obligatoria, administrador y sus borrados, códigos de invitación, tope de correos, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
+| SQL (21 archivos) | Verificación en dos pasos obligatoria, verificación por correo, vigencia del código del administrador, registro de accesos y borrados, códigos de invitación, tope de correos, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
 | Deno (6) | Segundo paso en las funciones, calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF, plantilla del correo | `deno test` en `supabase/functions/` |
 | Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` |
 | Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
@@ -504,7 +510,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 57 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 60 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
 
 ---
 

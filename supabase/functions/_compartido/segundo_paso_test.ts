@@ -1,14 +1,11 @@
-import { faltaSegundoPaso } from "./segundo_paso.ts";
+import { cargaToken } from "./segundo_paso.ts";
 
-const token = (aal: string) =>
-  `x.${btoa(JSON.stringify({ aal, sub: "u" })).replace(/=+$/, "")}.y`;
+const token = (carga: unknown) =>
+  `x.${btoa(JSON.stringify(carga)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_")}.y`;
 
-Deno.test("con una app de verificación activa, la contraseña sola no basta", () => {
-  const verificada = [{ status: "verified" }];
-  if (!faltaSegundoPaso(token("aal1"), verificada)) throw new Error("aceptó aal1");
-  if (faltaSegundoPaso(token("aal2"), verificada)) throw new Error("rechazó aal2");
-  if (!faltaSegundoPaso("roto", verificada)) throw new Error("aceptó un token ilegible");
-  if (faltaSegundoPaso(token("aal1"), [])) throw new Error("exigió código sin app");
-  if (faltaSegundoPaso(token("aal1"), [{ status: "unverified" }])) throw new Error("contó una app sin verificar");
-  if (faltaSegundoPaso(token("aal1"), undefined)) throw new Error("falló sin lista de factores");
+Deno.test("lee la sesión y el nivel del token, y nada si está roto", () => {
+  const { session_id, aal } = cargaToken(token({ aal: "aal2", session_id: "s-1" }));
+  if (session_id !== "s-1" || aal !== "aal2") throw new Error("no leyó la carga");
+  if (Object.keys(cargaToken("roto")).length) throw new Error("inventó datos de un token roto");
+  if (cargaToken(token({ aal: 2, session_id: {} })).aal !== undefined) throw new Error("aceptó tipos raros");
 });

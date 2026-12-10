@@ -63,8 +63,9 @@ String _bytes(num b) => b >= 1 << 20
 /// lateral, cifras, gráficas, tablas con búsqueda y orden, y acciones que
 /// quedan en el registro.
 class PanelAdmin extends StatefulWidget {
-  const PanelAdmin({super.key, required this.servicio});
+  const PanelAdmin({super.key, required this.servicio, this.confirmarCodigo});
   final ServicioAdmin servicio;
+  final Future<bool> Function()? confirmarCodigo;
 
   @override
   State<PanelAdmin> createState() => _PanelAdminState();
@@ -127,15 +128,26 @@ class _PanelAdminState extends State<PanelAdmin> {
   }
 
   Future<void> _hacer(Future<void> Function() accion, String hecho) async {
+    if (!mounted || _ocupado) return;
     setState(() => _ocupado = true);
     try {
-      await accion();
+      try {
+        await accion();
+      } catch (causa) {
+        if (!mounted || !CodigoAdminCaducado.reconoce(causa)) rethrow;
+        final confirmar = widget.confirmarCodigo;
+        if (confirmar == null) rethrow;
+        if (!await confirmar() || !mounted) return;
+        await accion();
+      }
+      if (!mounted) return;
       _avisar(hecho);
-      _recargar();
+      setState(_recargar);
     } catch (causa) {
       _avisar(_mensaje(causa));
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
     }
-    if (mounted) setState(() => _ocupado = false);
   }
 
   Future<bool> _confirmar(String titulo, String texto) async =>
