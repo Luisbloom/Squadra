@@ -10,6 +10,8 @@ declare
     vacia uuid := gen_random_uuid();
     jefe uuid := gen_random_uuid();
     sesion uuid := gen_random_uuid();
+    amr json := json_build_array(json_build_object(
+        'method', 'totp', 'timestamp', floor(extract(epoch from statement_timestamp()))));
     dueno uuid := gen_random_uuid();
     jugador uuid := gen_random_uuid();
     suelto uuid := gen_random_uuid();
@@ -32,7 +34,7 @@ begin
     insert into privado.superadmins(usuario_id) values(jefe);
     -- Ser administrador exige una sesión abierta: la del token es la de jefe.
     insert into auth.sessions(id,user_id) values(sesion,jefe);
-    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2','amr',amr)::text,true);
     perform set_config('request.jwt.claim.role','authenticated',true);
 
     -- Un pago con recibo en la Copa.
@@ -180,9 +182,9 @@ begin
     end;
 
     -- Un token de otra sesión, o de una cuenta bloqueada, ya no sirve.
-    perform set_config('request.jwt.claims',json_build_object('session_id',gen_random_uuid(),'aal','aal2')::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',gen_random_uuid(),'aal','aal2','amr',amr)::text,true);
     if public.soy_superadmin() then raise exception 'Valió un token de una sesión cerrada'; end if;
-    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2')::text,true);
+    perform set_config('request.jwt.claims',json_build_object('session_id',sesion,'aal','aal2','amr',amr)::text,true);
     update auth.users set banned_until = now() + interval '1 day' where id = jefe;
     begin
         perform public.admin_usuarios();

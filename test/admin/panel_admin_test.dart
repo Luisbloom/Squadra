@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:squadra/admin/panel_admin.dart';
@@ -16,6 +18,30 @@ class _Admin implements ServicioAdmin {
   final bloqueos = <(String, bool)>[];
   final hechos = <String>[];
   EstadoVerificacion estado = const Verificada();
+  int vigencia = 900;
+  int entradas = 0;
+  int intentosBloqueo = 0;
+  Object? errorBloqueo;
+  @override
+  String? sesionPanel = 'sesion-de-ana';
+  final sesiones = StreamController<String?>.broadcast();
+
+  @override
+  Stream<String?> get cambiosSesionPanel => sesiones.stream;
+
+  @override
+  Future<String> factorPanel() async => 'f1';
+
+  @override
+  Future<int> vigenciaPanel() async {
+    if (vigencia == 0) throw const CodigoAdminCaducado();
+    return vigencia;
+  }
+
+  @override
+  Future<void> registrarEntrada() async {
+    entradas++;
+  }
 
   @override
   Future<EstadoVerificacion> estadoVerificacion() async => estado;
@@ -31,6 +57,8 @@ class _Admin implements ServicioAdmin {
   Future<void> verificar(String factor, String codigo) async {
     if (codigo != '123456') throw const ErrorAdmin('Código incorrecto.');
     hechos.add('verificar $factor');
+    estado = const Verificada();
+    vigencia = 900;
   }
 
   @override
@@ -184,8 +212,13 @@ class _Admin implements ServicioAdmin {
       traspasos.add((temporada, usuario));
 
   @override
-  Future<void> bloquear(String usuario, bool bloquear) async =>
-      bloqueos.add((usuario, bloquear));
+  Future<void> bloquear(String usuario, bool bloquear) async {
+    intentosBloqueo++;
+    final error = errorBloqueo;
+    errorBloqueo = null;
+    if (error != null) throw error;
+    bloqueos.add((usuario, bloquear));
+  }
 
   @override
   Future<void> renombrar(String usuario, String nombre) async =>
@@ -250,6 +283,93 @@ class _Admin implements ServicioAdmin {
 }
 
 void main() {
+  testWidgets('el servidor exige otro código y el panel se oculta al vencer', (
+    tester,
+  ) async {
+    final admin = _Admin()..vigencia = 0;
+    await tester.pumpWidget(
+      MaterialApp(home: VerificacionAdmin(servicio: admin)),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(PanelAdmin), findsNothing);
+    expect(admin.entradas, 0);
+    await tester.enterText(find.byType(TextField), '123456');
+    await tester.pumpAndSettle();
+    expect(admin.entradas, 1);
+    expect(find.byType(PanelAdmin), findsOneWidget);
+    await tester.pump(const Duration(minutes: 15));
+    await tester.pumpAndSettle();
+    expect(find.byType(PanelAdmin), findsNothing);
+    expect(find.text('Código de 6 cifras'), findsOneWidget);
+  });
+
+  testWidgets('cambiar de sesión cierra también los diálogos del panel', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1600, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final admin = _Admin();
+    await tester.pumpWidget(
+      MaterialApp(home: VerificacionAdmin(servicio: admin)),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Usuarios').last);
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Acciones de Luis'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bloquear'));
+    await tester.pumpAndSettle();
+    expect(find.text('Confirmar'), findsOneWidget);
+    admin.sesionPanel = 'otra-sesion';
+    admin.sesiones.add(admin.sesionPanel);
+    await tester.pumpAndSettle();
+    expect(find.byType(PanelAdmin), findsNothing);
+    expect(find.text('Confirmar'), findsNothing);
+    expect(admin.bloqueos, isEmpty);
+    await admin.sesiones.close();
+  });
+
+  for (final (nombre, error, renovar) in [
+    ('caducidad', const CodigoAdminCaducado(), true),
+    (
+      'respuesta incierta',
+      const ErrorAdmin('Tiempo de espera agotado.'),
+      false,
+    ),
+  ]) {
+    testWidgets('bloqueo ante $nombre', (tester) async {
+      tester.view.physicalSize = const Size(1600, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final admin = _Admin()..errorBloqueo = error;
+      await tester.pumpWidget(
+        MaterialApp(home: VerificacionAdmin(servicio: admin)),
+      );
+      await tester.pumpAndSettle();
+      for (final boton in [
+        find.text('Usuarios').last,
+        find.byTooltip('Acciones de Luis'),
+        find.text('Bloquear'),
+        find.text('Confirmar'),
+      ]) {
+        await tester.tap(boton);
+        await tester.pumpAndSettle();
+      }
+      expect(admin.intentosBloqueo, 1);
+      expect(admin.bloqueos, isEmpty);
+      if (renovar) {
+        await tester.enterText(find.byType(TextField), '123456');
+        await tester.pumpAndSettle();
+        expect(admin.intentosBloqueo, 2);
+        expect(admin.bloqueos, [('u2', true)]);
+        expect(admin.entradas, 1);
+      } else {
+        expect(find.text('Tiempo de espera agotado.'), findsOneWidget);
+      }
+    });
+  }
+
   for (final (titulo, estado, conQr) in [
     ('la primera vez enseña el QR', const SinVerificacion(), true),
     ('después pide solo el código', const FaltaCodigo('f1'), false),
