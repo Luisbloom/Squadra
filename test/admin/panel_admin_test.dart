@@ -34,6 +34,9 @@ class _Admin implements ServicioAdmin {
   }
 
   @override
+  Future<void> desactivarVerificacion() async => hechos.add('desactivar');
+
+  @override
   Future<bool> soySuperadmin() async => true;
 
   @override
