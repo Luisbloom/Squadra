@@ -353,177 +353,217 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
     }
   }
 
-  @override
-  Widget build(BuildContext context) => PopScope(
-    canPop: !_guardando,
-    child: MarcoClub(
-      color: TemaSquadra.accion,
-      titulo: 'Mi perfil',
-      descripcion: widget.sesion.correo,
-      alVolver: _guardando ? null : () => Navigator.maybePop(context),
-      etiquetaVolver: 'Volver a mis temporadas',
-      lado: MediaQuery.sizeOf(context).width >= anchoAmplio
-          ? _carta(grande: true)
-          : null,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (MediaQuery.sizeOf(context).width < anchoAmplio)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 16),
-              child: _carta(grande: false),
-            ),
-          const TituloHoja('Foto de la carta', tamano: 24),
-          const SizedBox(height: 4),
-          const Text('La verán quienes compartan temporada contigo.'),
-          const SizedBox(height: 12),
-          if (_leyendoFoto)
-            const LinearProgressIndicator(semanticsLabel: 'Cargando foto')
-          else
-            Wrap(
-              spacing: 8,
-              runSpacing: 6,
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _guardando ? null : _cambiarFoto,
-                  icon: const Icon(Icons.add_a_photo_outlined),
-                  label: Text(
-                    _revisionFoto == null ? 'Elegir foto' : 'Cambiar foto',
-                  ),
-                ),
-                if (_fotoPendiente != null)
-                  TextButton(
-                    onPressed: _guardando
-                        ? null
-                        : () => _cambiarFoto(reintentar: true),
-                    child: const Text('Reintentar subida'),
-                  )
-                else if (_falloLecturaFoto)
-                  TextButton(
-                    onPressed: _guardando ? null : _cargarFoto,
-                    child: const Text('Recargar foto'),
-                  )
-                else if (_revisionFoto != null)
-                  TextButton(
-                    onPressed: _guardando ? null : _quitarFoto,
-                    child: const Text('Quitar foto'),
-                  ),
-              ],
-            ),
-          if (_mensajeFoto != null)
-            Semantics(liveRegion: true, child: Text(_mensajeFoto!)),
-          const SizedBox(height: 24),
-          if (_cargando)
-            const LinearProgressIndicator(semanticsLabel: 'Cargando')
-          else if (_errorCarga != null) ...[
-            Semantics(liveRegion: true, child: Text(_errorCarga!)),
-            TextButton.icon(
-              onPressed: _cargar,
-              icon: const Icon(Icons.refresh),
-              label: const Text('Reintentar'),
-            ),
-          ] else ...[
-            Form(
-              key: _formulario,
-              child: TextFormField(
-                controller: _nombre,
-                enabled: !_guardando,
-                inputFormatters: [LengthLimitingTextInputFormatter(100)],
-                textCapitalization: TextCapitalization.words,
-                decoration: const InputDecoration(
-                  labelText: 'Nombre visible',
-                  prefixIcon: Icon(Icons.badge_outlined),
-                ),
-                textInputAction: TextInputAction.done,
-                onFieldSubmitted: (_) => _actualizar(),
-                validator: validarNombre,
+  /// Elegir, cambiar o quitar la foto: va pegado a la carta, que es donde se ve.
+  Widget _controlesFoto() => Column(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    spacing: 6,
+    children: [
+      if (_leyendoFoto)
+        const LinearProgressIndicator(semanticsLabel: 'Cargando foto')
+      else
+        Wrap(
+          alignment: WrapAlignment.center,
+          spacing: 8,
+          runSpacing: 6,
+          children: [
+            OutlinedButton.icon(
+              onPressed: _guardando ? null : _cambiarFoto,
+              icon: const Icon(Icons.add_a_photo_outlined),
+              label: Text(
+                _revisionFoto == null ? 'Elegir foto' : 'Cambiar foto',
               ),
             ),
-            const SizedBox(height: 16),
-            FilledButton(
-              onPressed: _guardando ? null : _actualizar,
-              child: const Text('Guardar nombre'),
-            ),
-          ],
-          if (_aviso != null)
-            Padding(
-              padding: const EdgeInsets.only(top: 12),
-              child: Semantics(liveRegion: true, child: Text(_aviso!)),
-            ),
-          const SizedBox(height: 24),
-          InterruptorAvisos(
-            cuenta: widget.sesion.id,
-            servicio: _avisos,
-            alCaducar: widget.alCaducar,
-          ),
-          if (_admin case final servicio?)
-            Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
+            if (_fotoPendiente != null)
+              TextButton(
                 onPressed: _guardando
                     ? null
-                    : () => mostrarVerificacion(context, servicio),
-                icon: const Icon(Icons.verified_user_outlined),
-                label: const Text('Verificación en dos pasos'),
+                    : () => _cambiarFoto(reintentar: true),
+                child: const Text('Reintentar subida'),
+              )
+            else if (_falloLecturaFoto)
+              TextButton(
+                onPressed: _guardando ? null : _cargarFoto,
+                child: const Text('Recargar foto'),
+              )
+            else if (_revisionFoto != null)
+              TextButton(
+                onPressed: _guardando ? null : _quitarFoto,
+                child: const Text('Quitar foto'),
               ),
-            ),
-          const SizedBox(height: 16),
-          _TusTemporadas(perfil: _inicial),
-          FutureBuilder<bool>(
-            future: _soyAdmin,
-            builder: (context, admin) => admin.data != true
-                ? const SizedBox.shrink()
-                : Padding(
-                    padding: const EdgeInsets.only(top: 16),
-                    child: OutlinedButton.icon(
-                      onPressed: _guardando
-                          ? null
-                          : () => abrirPantallaTemporada<void>(
-                              context,
-                              VerificacionAdmin(servicio: _admin!),
-                            ),
-                      icon: const Icon(Icons.admin_panel_settings_outlined),
-                      label: const Text('Panel de administración'),
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 24),
-          const TituloHoja('Privacidad', tamano: 24),
-          const SizedBox(height: 4),
-          EnlacesLegales(abrir: widget.abrirEnlace, completos: true),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _guardando ? null : _eliminarCuenta,
-              style: TextButton.styleFrom(
-                foregroundColor: Theme.of(context).colorScheme.error,
-              ),
-              icon: const Icon(Icons.delete_forever_outlined),
-              label: const Text('Eliminar mi cuenta'),
-            ),
-          ),
-          const SizedBox(height: 16),
-          const Divider(),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _guardando ? null : () => Navigator.maybePop(context),
-              icon: const Icon(Icons.arrow_back),
-              label: const Text('Mis temporadas'),
-            ),
-          ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: TextButton.icon(
-              onPressed: _guardando ? null : () => _actualizar(salir: true),
-              icon: const Icon(Icons.logout),
-              label: const Text('Cerrar sesión'),
-            ),
-          ),
-        ],
+          ],
+        ),
+      if (_mensajeFoto != null)
+        Semantics(
+          liveRegion: true,
+          child: Text(_mensajeFoto!, textAlign: TextAlign.center),
+        ),
+      const Text(
+        'La foto la ve quien comparte temporada contigo.',
+        textAlign: TextAlign.center,
+        style: TextStyle(fontSize: 13, color: TemaSquadra.tenue),
       ),
-    ),
+    ],
   );
+
+  @override
+  Widget build(BuildContext context) {
+    final amplio = MediaQuery.sizeOf(context).width >= anchoAmplio;
+    final libre = !_guardando;
+    return PopScope(
+      canPop: libre,
+      child: MarcoClub(
+        color: TemaSquadra.accion,
+        titulo: 'Mi perfil',
+        descripcion: widget.sesion.correo,
+        alVolver: libre ? () => Navigator.maybePop(context) : null,
+        etiquetaVolver: 'Volver a mis temporadas',
+        lado: amplio
+            ? Column(
+                spacing: 16,
+                children: [_carta(grande: true), _controlesFoto()],
+              )
+            : null,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          spacing: 16,
+          children: [
+            if (!amplio)
+              _Bloque(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  spacing: 14,
+                  children: [_carta(grande: false), _controlesFoto()],
+                ),
+              ),
+            _Bloque(
+              titulo: 'Tus datos',
+              child: _cargando
+                  ? const LinearProgressIndicator(semanticsLabel: 'Cargando')
+                  : _errorCarga != null
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Semantics(liveRegion: true, child: Text(_errorCarga!)),
+                        TextButton.icon(
+                          onPressed: _cargar,
+                          icon: const Icon(Icons.refresh),
+                          label: const Text('Reintentar'),
+                        ),
+                      ],
+                    )
+                  : Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      spacing: 12,
+                      children: [
+                        Form(
+                          key: _formulario,
+                          child: TextFormField(
+                            controller: _nombre,
+                            enabled: libre,
+                            inputFormatters: [
+                              LengthLimitingTextInputFormatter(100),
+                            ],
+                            textCapitalization: TextCapitalization.words,
+                            decoration: const InputDecoration(
+                              labelText: 'Nombre visible',
+                              helperText: 'Es el que sale en tu carta y en las convocatorias.',
+                              prefixIcon: Icon(Icons.badge_outlined),
+                            ),
+                            textInputAction: TextInputAction.done,
+                            onFieldSubmitted: (_) => _actualizar(),
+                            validator: validarNombre,
+                          ),
+                        ),
+                        Align(
+                          alignment: Alignment.centerRight,
+                          child: FilledButton(
+                            onPressed: libre ? _actualizar : null,
+                            child: const Text('Guardar nombre'),
+                          ),
+                        ),
+                        if (_aviso != null)
+                          Semantics(liveRegion: true, child: Text(_aviso!)),
+                      ],
+                    ),
+            ),
+            _Bloque(
+              titulo: 'Avisos y seguridad',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  InterruptorAvisos(
+                    cuenta: widget.sesion.id,
+                    servicio: _avisos,
+                    alCaducar: widget.alCaducar,
+                  ),
+                  if (_admin case final servicio?)
+                    _Fila(
+                      icono: Icons.verified_user_outlined,
+                      titulo: 'Verificación en dos pasos',
+                      texto: 'Un código de tu app de autenticación al entrar.',
+                      alPulsar: libre
+                          ? () => mostrarVerificacion(context, servicio)
+                          : null,
+                    ),
+                  FutureBuilder<bool>(
+                    future: _soyAdmin,
+                    builder: (context, admin) => admin.data != true
+                        ? const SizedBox.shrink()
+                        : _Fila(
+                            icono: Icons.admin_panel_settings_outlined,
+                            titulo: 'Panel de administración',
+                            texto: 'Verificaciones y datos de la plataforma.',
+                            alPulsar: libre
+                                ? () => abrirPantallaTemporada<void>(
+                                    context,
+                                    VerificacionAdmin(servicio: _admin!),
+                                  )
+                                : null,
+                          ),
+                  ),
+                ],
+              ),
+            ),
+            _TusTemporadas(perfil: _inicial),
+            _Bloque(
+              titulo: 'Cuenta y privacidad',
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                spacing: 8,
+                children: [
+                  EnlacesLegales(abrir: widget.abrirEnlace, completos: true),
+                  const Divider(height: 16),
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [
+                      OutlinedButton.icon(
+                        onPressed: libre
+                            ? () => _actualizar(salir: true)
+                            : null,
+                        icon: const Icon(Icons.logout),
+                        label: const Text('Cerrar sesión'),
+                      ),
+                      TextButton.icon(
+                        onPressed: libre ? _eliminarCuenta : null,
+                        style: TextButton.styleFrom(
+                          foregroundColor: Theme.of(context).colorScheme.error,
+                        ),
+                        icon: const Icon(Icons.delete_forever_outlined),
+                        label: const Text('Eliminar mi cuenta'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   Widget _carta({required bool grande}) {
     final bytes = _fotoPendiente ?? _fotoActual;
@@ -537,6 +577,59 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
       foto: bytes == null ? null : MemoryImage(bytes),
     );
   }
+}
+
+/// Un apartado del perfil: caja algo más clara que la hoja, con su título.
+class _Bloque extends StatelessWidget {
+  const _Bloque({this.titulo, required this.child});
+  final String? titulo;
+  final Widget child;
+
+  @override
+  // Material y no Container: las filas pulsables pintan su efecto encima.
+  Widget build(BuildContext context) => Material(
+    color: TemaSquadra.elevada,
+    shape: RoundedRectangleBorder(
+      borderRadius: BorderRadius.circular(12),
+      side: const BorderSide(color: TemaSquadra.borde),
+    ),
+    clipBehavior: Clip.antiAlias,
+    child: Padding(
+      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        spacing: 10,
+        children: [
+          if (titulo case final t?) TituloHoja(t, tamano: 22),
+          // Las filas van sobre el bloque, sin su propio fondo.
+          ListTileTheme.merge(tileColor: Colors.transparent, child: child),
+        ],
+      ),
+    ),
+  );
+}
+
+/// Una opción que abre otra cosa: icono, título, explicación y flecha.
+class _Fila extends StatelessWidget {
+  const _Fila({
+    required this.icono,
+    required this.titulo,
+    required this.texto,
+    required this.alPulsar,
+  });
+  final IconData icono;
+  final String titulo, texto;
+  final VoidCallback? alPulsar;
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    contentPadding: EdgeInsets.zero,
+    leading: Icon(icono, color: TemaSquadra.acento),
+    title: Text(titulo),
+    subtitle: Text(texto),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: alPulsar,
+  );
 }
 
 typedef _Perfil = ({
@@ -672,45 +765,50 @@ class _TusTemporadas extends StatelessWidget {
       if (temporadas == null || temporadas.isEmpty) {
         return const SizedBox.shrink();
       }
-      return Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const TituloHoja('Tus temporadas', tamano: 24),
-          const SizedBox(height: 6),
-          for (final t in temporadas)
-            Container(
-              padding: const EdgeInsets.symmetric(vertical: 9),
-              decoration: const BoxDecoration(
-                border: Border(bottom: BorderSide(color: TemaSquadra.borde)),
-              ),
-              child: Row(
-                spacing: 10,
-                children: [
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          t.datos.nombre,
-                          style: const TextStyle(fontWeight: FontWeight.w700),
+      return _Bloque(
+        titulo: 'Tus temporadas',
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            for (final (i, t) in temporadas.indexed)
+              Container(
+                padding: const EdgeInsets.symmetric(vertical: 9),
+                decoration: BoxDecoration(
+                  border: i == temporadas.length - 1
+                      ? null
+                      : const Border(
+                          bottom: BorderSide(color: TemaSquadra.borde),
                         ),
-                        Text(
-                          t.archivada
-                              ? '${t.datos.equipo} · archivada'
-                              : t.datos.equipo,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            color: TemaSquadra.tenue,
+                ),
+                child: Row(
+                  spacing: 10,
+                  children: [
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            t.datos.nombre,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
                           ),
-                        ),
-                      ],
+                          Text(
+                            t.archivada
+                                ? '${t.datos.equipo} · archivada'
+                                : t.datos.equipo,
+                            style: const TextStyle(
+                              fontSize: 13,
+                              color: TemaSquadra.tenue,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  PastillaSquadra(t.nombreCargo),
-                ],
+                    PastillaSquadra(t.nombreCargo),
+                  ],
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       );
     },
   );
