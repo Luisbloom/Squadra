@@ -28,6 +28,29 @@ export class ErrorBase extends Error {
   }
 }
 
+export type Archivo = { bucket: string; ruta: string };
+
+/// Borra archivos con la API de Storage (por SQL quedarían los bytes). Si
+/// falla, lanza el error antes de tocar la base de datos: se puede reintentar.
+export async function borrarArchivos(archivos: Archivo[], error: string) {
+  const porBucket = Map.groupBy(archivos, (a) => a.bucket);
+  for (const [bucket, lista] of porBucket) {
+    const respuesta = await fetch(`${URL_SUPABASE}/storage/v1/object/${bucket}`, {
+      method: "DELETE",
+      headers: {
+        apikey: CLAVE_SERVICIO,
+        Authorization: `Bearer ${CLAVE_SERVICIO}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({ prefixes: lista.map((a) => a.ruta) }),
+    });
+    if (!respuesta.ok) {
+      console.error("Storage", respuesta.status, await respuesta.text());
+      throw new ErrorBase(error, 502);
+    }
+  }
+}
+
 export type Llamada = {
   token: string;
   apikey: string;

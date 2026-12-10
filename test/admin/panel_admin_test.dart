@@ -13,6 +13,7 @@ class _Admin implements ServicioAdmin {
   final archivadas = <(String, bool)>[];
   final traspasos = <(String, String)>[];
   final bloqueos = <(String, bool)>[];
+  final hechos = <String>[];
 
   @override
   Future<bool> soySuperadmin() async => true;
@@ -83,6 +84,8 @@ class _Admin implements ServicioAdmin {
       id: 't1',
       nombre: 'Liga',
       equipo: 'Leones',
+      sede: 'Pabellón',
+      descripcion: null,
       inicio: DateTime(2026, 9),
       fin: DateTime(2027, 6),
       archivada: false,
@@ -162,6 +165,67 @@ class _Admin implements ServicioAdmin {
   @override
   Future<void> bloquear(String usuario, bool bloquear) async =>
       bloqueos.add((usuario, bloquear));
+
+  @override
+  Future<void> renombrar(String usuario, String nombre) async =>
+      hechos.add('renombrar $usuario $nombre');
+
+  @override
+  Future<void> darSuperadmin(String usuario, bool dar) async =>
+      hechos.add('superadmin $usuario $dar');
+
+  @override
+  Future<void> cerrarSesiones(String usuario) async =>
+      hechos.add('sesiones $usuario');
+
+  @override
+  Future<void> eliminarUsuario(String usuario) async =>
+      hechos.add('eliminar usuario $usuario');
+
+  @override
+  Future<void> editarTemporada(
+    String temporada, {
+    required String nombre,
+    required String equipo,
+    required String sede,
+    required DateTime inicio,
+    required DateTime fin,
+    String? descripcion,
+  }) async => hechos.add('editar $temporada $nombre');
+
+  @override
+  Future<void> eliminarTemporada(String temporada) async =>
+      hechos.add('eliminar temporada $temporada');
+
+  @override
+  Future<void> cambiarCargo(
+    String temporada,
+    String usuario,
+    String cargo,
+  ) async => hechos.add('cargo $usuario $cargo');
+
+  @override
+  Future<void> quitarMiembro(String temporada, String usuario) async =>
+      hechos.add('quitar $usuario');
+
+  @override
+  Future<List<ActividadAdmin>> actividades() async => [
+    (
+      id: 'a1',
+      temporadaId: 't1',
+      temporada: 'Liga',
+      fecha: DateTime(2026, 12, 20),
+      hora: '10:00',
+      titulo: 'Final de liga',
+      categoria: 'partido',
+      autor: 'Ana',
+      conActa: false,
+    ),
+  ];
+
+  @override
+  Future<void> eliminarActividad(String temporada, String actividad) async =>
+      hechos.add('eliminar actividad $actividad');
 }
 
 void main() {
@@ -206,12 +270,51 @@ void main() {
       await pulsar(find.text('Confirmar'));
       expect(admin.traspasos, [('t1', 'u2')]);
 
-      // Usuarios: el super admin no tiene botón de bloqueo; el resto sí.
+      // Plantilla: cambiar cargo y quitar.
+      await pulsar(find.byTooltip('Acciones de Liga'));
+      await pulsar(find.text('Plantilla y cargos'));
+      await pulsar(find.byTooltip('Acciones de Luis'));
+      await pulsar(find.text('Pasar a Capitán'));
+      expect(admin.hechos.last, 'cargo u2 capitan');
+      await pulsar(find.byTooltip('Acciones de Luis'));
+      await pulsar(find.text('Quitar de la temporada'));
+      await pulsar(find.text('Confirmar'));
+      expect(admin.hechos.last, 'quitar u2');
+      await pulsar(find.text('Cerrar'));
+
+      // Eliminar una temporada exige escribir ELIMINAR.
+      await pulsar(find.byTooltip('Acciones de Liga'));
+      await pulsar(find.text('Eliminar temporada'));
+      final borrar = find.widgetWithText(FilledButton, 'Eliminar');
+      expect(tester.widget<FilledButton>(borrar).onPressed, isNull);
+      await tester.enterText(find.byType(TextField).last, 'ELIMINAR');
+      await tester.pumpAndSettle();
+      await pulsar(borrar);
+      expect(admin.hechos.last, 'eliminar temporada t1');
+
+      // Actividades.
+      await pulsar(find.text('Actividades').first);
+      await pulsar(find.byTooltip('Eliminar Final de liga'));
+      await pulsar(find.text('Confirmar'));
+      expect(admin.hechos.last, 'eliminar actividad a1');
+
+      // Usuarios: el super admin no se puede bloquear ni eliminar; el resto sí.
       await pulsar(find.text('Usuarios').last);
-      expect(find.byTooltip('Bloquear a Ana'), findsNothing);
-      await pulsar(find.byTooltip('Bloquear a Luis'));
+      await pulsar(find.byTooltip('Acciones de Ana'));
+      expect(find.text('Bloquear'), findsNothing);
+      expect(find.text('Quitar super admin'), findsOneWidget);
+      await tester.tapAt(Offset.zero);
+      await tester.pumpAndSettle();
+      await pulsar(find.byTooltip('Acciones de Luis'));
+      await pulsar(find.text('Bloquear'));
       await pulsar(find.text('Confirmar'));
       expect(admin.bloqueos, [('u2', true)]);
+      await pulsar(find.byTooltip('Acciones de Luis'));
+      await pulsar(find.text('Eliminar cuenta'));
+      await tester.enterText(find.byType(TextField).last, 'ELIMINAR');
+      await tester.pumpAndSettle();
+      await pulsar(find.widgetWithText(FilledButton, 'Eliminar'));
+      expect(admin.hechos.last, 'eliminar usuario u2');
 
       // La búsqueda filtra la tabla.
       await tester.enterText(find.byType(TextField), 'zzz');
