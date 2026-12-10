@@ -41,11 +41,11 @@ begin
     perform set_config('request.jwt.claim.sub',ana::text,true);
 
     for i in 1..40 loop
-        perform public.crear_invitacion(temporada,'jugador' || i || '@example.test','jugador',gen_random_uuid());
+        perform public.crear_invitacion(temporada,'jugador' || i || '@example.test','jugador',gen_random_uuid()::text);
     end loop;
     -- Repetir la misma invitación (mismo código) no cuenta como nueva.
     begin
-        perform public.crear_invitacion(temporada,'otro@example.test','jugador',gen_random_uuid());
+        perform public.crear_invitacion(temporada,'otro@example.test','jugador',gen_random_uuid()::text);
         raise exception 'debía rechazar la invitación 41 del día';
     exception when sqlstate '54000' then
         get stacked diagnostics fallo = message_text;
