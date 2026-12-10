@@ -1,4 +1,4 @@
-import 'package:squadra/comun/identificador.dart';
+import 'dart:math';
 
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/temporadas/servicio_temporadas.dart';
@@ -100,14 +100,45 @@ abstract interface class ServicioEquipo {
   });
 }
 
-final _formatoCodigo = RegExp(
+// Sin 0/O, 1/I/L: se dictan y se copian a mano sin confusiones. 31^8 ≈ 39
+// bits, de sobra porque la invitación además va atada al correo invitado.
+const _letrasCodigo = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+final _uuid = RegExp(
   r'^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$',
   caseSensitive: false,
 );
+final _corto = RegExp('^[$_letrasCodigo]{8}\$');
 
-bool esCodigoInvitacion(String texto) => _formatoCodigo.hasMatch(texto.trim());
+/// El código en su forma canónica (`K7QM2XPA`) a partir de lo que se escriba
+/// o se pegue: minúsculas, guiones, espacios o el enlace entero. Los códigos
+/// antiguos (UUID) siguen valiendo. Null si no es un código.
+String? leerCodigoInvitacion(String texto) {
+  var t = texto.trim();
+  final enlace = RegExp(r'unirse/([^/?#\s]+)').firstMatch(t);
+  if (enlace != null) t = Uri.decodeComponent(enlace.group(1)!);
+  if (_uuid.hasMatch(t)) return t.toLowerCase();
+  final limpio = t.toUpperCase().replaceAll(RegExp(r'[\s-]'), '');
+  return _corto.hasMatch(limpio) ? limpio : null;
+}
 
-String nuevoCodigoInvitacion() => nuevoIdentificador();
+bool esCodigoInvitacion(String texto) => leerCodigoInvitacion(texto) != null;
+
+String nuevoCodigoInvitacion() {
+  final azar = Random.secure();
+  return String.fromCharCodes([
+    for (var i = 0; i < 8; i++)
+      _letrasCodigo.codeUnitAt(azar.nextInt(_letrasCodigo.length)),
+  ]);
+}
+
+/// `K7QM2XPA` → `K7QM-2XPA`, para leerlo de un vistazo.
+String mostrarCodigoInvitacion(String codigo) => codigo.length == 8
+    ? '${codigo.substring(0, 4)}-${codigo.substring(4)}'
+    : codigo;
+
+/// Enlace que lleva el QR: abre Squadra con «Unirse con código» relleno.
+String enlaceInvitacion(String codigo) =>
+    'https://squadra.lmpablos.com/#/unirse/${mostrarCodigoInvitacion(codigo)}';
 
 class EquipoSupabase implements ServicioEquipo {
   EquipoSupabase({SupabaseClient? cliente})
@@ -242,7 +273,7 @@ class EquipoSupabase implements ServicioEquipo {
   Future<String> aceptar(String cuenta, String codigo) => _rpc<String>(
     cuenta,
     'aceptar_invitacion',
-    {'p_codigo': codigo.trim().toLowerCase()},
+    {'p_codigo': leerCodigoInvitacion(codigo) ?? codigo.trim()},
   );
 
   @override

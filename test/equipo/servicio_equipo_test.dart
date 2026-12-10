@@ -10,14 +10,29 @@ import 'package:squadra/equipo/servicio_equipo.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 void main() {
-  test('el código se puede copiar completo y usa UUID v4', () {
-    final codigo = nuevoCodigoInvitacion();
-    expect(codigo[14], '4');
-    expect('89ab', contains(codigo[19]));
-    expect(esCodigoInvitacion(' ${codigo.toUpperCase()} '), isTrue);
-    expect(esCodigoInvitacion(codigo.substring(0, 35)), isFalse);
-    expect(nuevoCodigoInvitacion(), isNot(codigo));
-  });
+  test(
+    'el código es corto, se lee escrito de cualquier forma y vale el antiguo',
+    () {
+      final codigo = nuevoCodigoInvitacion();
+      expect(codigo, matches(RegExp(r'^[A-HJKMNP-Z2-9]{8}$')));
+      expect(nuevoCodigoInvitacion(), isNot(codigo));
+      final visible = mostrarCodigoInvitacion(codigo);
+      expect(visible, '${codigo.substring(0, 4)}-${codigo.substring(4)}');
+      for (final escrito in [
+        codigo,
+        visible,
+        ' ${visible.toLowerCase()} ',
+        '${codigo.substring(0, 4)} ${codigo.substring(4)}',
+        enlaceInvitacion(codigo),
+      ]) {
+        expect(leerCodigoInvitacion(escrito), codigo, reason: escrito);
+      }
+      expect(leerCodigoInvitacion(codigo.substring(0, 7)), isNull);
+      expect(leerCodigoInvitacion('K7QM-2XP0'), isNull); // el 0 no existe
+      const antiguo = 'A1A1A1A1-1234-4567-87AB-0123456789AB';
+      expect(leerCodigoInvitacion(antiguo), antiguo.toLowerCase());
+    },
+  );
 
   test(
     'el SDK conecta el código, la temporada y el cargo con sus RPC',

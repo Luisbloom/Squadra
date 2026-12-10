@@ -51,6 +51,7 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 | 09/12 | Claude | Repaso final: demo local regenerada con todas las pruebas en verde y documentación al día. Recibos en PDF, pruebas de intrusión (corrige textos sin tope, H-22), avisos push en `privado` y correos sin dominios reservados (H-23) | Qué entra en el cierre de la entrega |
 | 10/12 | Claude | Administrador con panel de administración completo (cifras, gráficas, tablas, bloqueo de cuentas, registro de acciones y estado del sistema) y conservación legal de pagos y recibos (6 años) | Ampliado después a control total: eliminar cuentas y temporadas, editar temporadas, plantillas, actividades y rol de administrador, con confirmación escribiendo ELIMINAR (Edge Function `admin`) | Panel aparte sin tocar la RLS (opción elegida frente a hacerlo dueño de todas las temporadas); cuenta de administrador dada de alta solo en producción |
 | 10/12 | Claude | Revisión de seguridad del administrador: sesión viva y cuenta no bloqueada, verificación en dos pasos con app (QR y código) y batería de 58 ataques de inyección SQL contra la demo local | El rol pasa a llamarse «Administrador»; los nombres internos (`superadmins`) se mantienen para no tocar producción |
+| 10/12 | Claude | Invitaciones con código corto (8 caracteres) y QR que abre Squadra con el código escrito; el botón del correo lleva al mismo enlace | Los códigos antiguos (UUID) siguen valiendo; la invitación sigue atada al correo invitado |
 
 En total, 114 commits entre el 20 y el 30 de noviembre de 2026 y 162 hasta el 4 de diciembre, sin contar las fusiones de ramas.
 
@@ -60,7 +61,7 @@ En total, 114 commits entre el 20 y el 30 de noviembre de 2026 y 162 hasta el 4 
 
 La IA escribe código que parece correcto y no siempre lo es, así que nada se dio por bueno sin una prueba:
 
-- **Pruebas automáticas** en cada módulo: 142 de widget y unidad, 7 de pagos y correo, 15 archivos SQL, 4 de Deno para las funciones y 2 recorridos contra Supabase real.
+- **Pruebas automáticas** en cada módulo: 143 de widget y unidad, 7 de pagos y correo, 16 archivos SQL, 5 de Deno para las funciones y 2 recorridos contra Supabase real.
 - **Contra el sistema real, no contra un simulacro.** Tras descubrir que la primera versión solo se había probado en local, cada módulo se comprobó contra el Supabase alojado con varias cuentas: un lector que intenta escribir, una cuenta ajena que intenta descargar, dos sesiones que se ven en directo.
 - **Pruebas que fallan sin el arreglo.** Al corregir un fallo, se comprobaba que la prueba nueva fallaba con el código anterior.
 - **Capturas de la app real** para revisar el diseño frente a la maqueta.

@@ -311,9 +311,15 @@ void main() {
       expect(esCodigoInvitacion(club.codigos[0]), isTrue);
       expect(club.cargoInvitado, 'capitan');
       expect(find.text('Invitación creada'), findsOneWidget);
-      expect(find.text(club.codigos.first), findsOneWidget);
+      final visible = mostrarCodigoInvitacion(club.codigos.first);
+      expect(visible, matches(RegExp(r'^[A-Z2-9]{4}-[A-Z2-9]{4}$')));
+      expect(find.text(visible), findsOneWidget);
       expect(
-        find.bySemanticsLabel('Código de invitación · ${club.codigos.first}'),
+        find.bySemanticsLabel('Código de invitación · $visible'),
+        findsOneWidget,
+      );
+      expect(
+        find.bySemanticsLabel('Código QR de la invitación'),
         findsOneWidget,
       );
       String? copiado;
@@ -330,14 +336,17 @@ void main() {
         () => mensajero.setMockMethodCallHandler(SystemChannels.platform, null),
       );
       await _pulsar(tester, find.text('Copiar código'));
-      expect(copiado, club.codigos.first);
+      expect(copiado, visible);
       expect(find.text('Código copiado'), findsOneWidget);
+      await _pulsar(tester, find.text('Copiar enlace'));
+      expect(copiado, 'https://squadra.lmpablos.com/#/unirse/$visible');
+      expect(leerCodigoInvitacion(copiado!), club.codigos.first);
       tester.view.resetViewInsets();
       await _pulsar(tester, find.text('Volver al equipo'));
       await _pulsar(tester, find.text('Invitaciones'));
       expect(find.text(_correo), findsOneWidget);
       expect(find.textContaining('Pendiente · Caduca el'), findsOneWidget);
-      expect(find.text(club.codigos.first), findsNothing);
+      expect(find.text(visible), findsNothing);
       expect(tester.takeException(), isNull);
     },
   );
@@ -351,7 +360,9 @@ void main() {
       expect(find.textContaining('marcos@example.test'), findsOneWidget);
       await _pulsar(tester, find.text('Unirme al equipo'));
       expect(
-        find.text('Pega el código de invitación completo.'),
+        find.text(
+          'Escribe el código de 8 caracteres (por ejemplo, K7QM-2XPA).',
+        ),
         findsOneWidget,
       );
       expect(club.aceptaciones, 0);
