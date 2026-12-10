@@ -61,7 +61,7 @@ typedef ActividadAdmin = ({
   bool conActa,
 });
 
-/// Panel del super admin. La base de datos rechaza cada llamada si la cuenta
+/// Panel del administrador. La base de datos rechaza cada llamada si la cuenta
 /// no está en `privado.superadmins`: la app solo decide si enseña el botón.
 abstract interface class ServicioAdmin {
   Future<bool> soySuperadmin();

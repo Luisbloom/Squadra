@@ -158,18 +158,18 @@ Una cuenta puede estar en varias temporadas con un cargo distinto en cada una. E
 | Pagar sus propias cuotas | Sí | Sí | Sí |
 | Archivar o reactivar la temporada | Sí | | |
 
-**Super admin.** Por encima de los cargos hay un administrador de la plataforma. La primera cuenta se dio de alta a mano en `privado.superadmins`; después, solo otro super admin puede dar o quitar el rol desde el panel y ve en «Mi perfil» el botón «Panel de administración», una pantalla completa con menú lateral:
+**Administrador.** Por encima de los cargos hay un administrador de la plataforma. La primera cuenta se dio de alta a mano en `privado.superadmins`; después, solo otro administrador puede dar o quitar el rol desde el panel y ve en «Mi perfil» el botón «Panel de administración», una pantalla completa con menú lateral:
 
 - **Resumen:** cifras con su variación frente al mes anterior (usuarios, cobrado, gastos, actividades), activos en 30 días, temporadas, partidos con acta y cobrado con tarjeta; gráficas de cobros y gastos, altas de usuarios, actividades por tipo, miembros por cargo y pagos por estado; las temporadas con más miembros y las próximas actividades de toda la plataforma.
 - **Temporadas:** tabla con búsqueda, filtros y orden por columna (responsable, fechas, miembros, actividades, cobrado, gastos y estado). Desde cada fila se gestiona la plantilla (cambiar cargos y quitar a quien no tenga movimientos), se editan los datos, se cambia el responsable (el anterior pasa a entrenador), se archiva o reactiva y se elimina la temporada entera con sus documentos, salvo si tiene pagos con recibo.
 - **Actividades:** todas las de la plataforma, con filtros (próximas, pasadas, partidos) y borrado.
-- **Usuarios:** alta, último acceso, temporadas y estado; se puede cambiar el nombre, cerrar sus sesiones, dar o quitar el rol de super admin, bloquear o desbloquear y eliminar la cuenta (igual que «Eliminar mi cuenta»: lo compartido se anonimiza y los recibos se conservan). No se puede eliminar ni bloquear la propia cuenta ni la de otro super admin, ni a un responsable con equipo sin cambiar antes el responsable.
+- **Usuarios:** alta, último acceso, temporadas y estado; se puede cambiar el nombre, cerrar sus sesiones, dar o quitar el rol de administrador, bloquear o desbloquear y eliminar la cuenta (igual que «Eliminar mi cuenta»: lo compartido se anonimiza y los recibos se conservan). No se puede eliminar ni bloquear la propia cuenta ni la de otro administrador, ni a un responsable con equipo sin cambiar antes el responsable.
 - **Pagos:** los 1000 más recientes de toda la plataforma, con filtros por estado y exportación a CSV. Son de solo lectura, porque los que tienen recibo se conservan 6 años.
 - **Registro:** cada acción del panel queda anotada con quién la hizo y cuándo (`privado.registro_admin`, sin acceso desde la API).
-Los borrados piden escribir ELIMINAR; el resto de acciones, una confirmación. Los borrados con archivos los hace la Edge Function `admin`: comprueba con la sesión de quien llama que es super admin y que el borrado es posible, borra los archivos de Storage y después los datos.
+Los borrados piden escribir ELIMINAR; el resto de acciones, una confirmación. Los borrados con archivos los hace la Edge Function `admin`: comprueba con la sesión de quien llama que es administrador y que el borrado es posible, borra los archivos de Storage y después los datos.
 - **Sistema:** estado de las tareas de pg_cron en las últimas 24 horas, avisos en cola, dispositivos, recibos por enviar y espacio por bucket.
 
-Cada función `admin_*` comprueba en la base de datos que quien llama es super admin; no cambia la RLS ni los permisos de las temporadas (`20261210090000_super_admin.sql`, `20261210110000_panel_admin.sql`, `20261210120000_admin_total.sql`, `test/supabase/super_admin.sql`, `test/supabase/admin_total.sql`, `test/admin/panel_admin_test.dart`).
+Cada función `admin_*` comprueba en la base de datos que quien llama es administrador, que la sesión de su token sigue abierta y que la cuenta no está bloqueada ni eliminada: bloquear a un administrador o cerrar sus sesiones le quita el acceso al momento, sin esperar a que caduque el token. Un administrador no puede bloquear ni eliminar a otro sin quitarle antes el rol. No cambia la RLS ni los permisos de las temporadas (`20261210090000_super_admin.sql`, `20261210110000_panel_admin.sql`, `20261210120000_admin_total.sql`, `20261210130000_administrador.sql`, `test/supabase/super_admin.sql`, `test/supabase/admin_total.sql`, `test/admin/panel_admin_test.dart`).
 
 La app solo muestra los botones que corresponden a cada cargo, pero **quien decide es la base de datos**: una petición directa a Supabase, saltándose la app, se rechaza igual (lo comprueban las pruebas reales con una cuenta lectora y con una cuenta ajena). Una temporada archivada se puede consultar pero no modificar.
 
@@ -264,7 +264,7 @@ erDiagram
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
 | Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **53 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **54 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
@@ -478,7 +478,7 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Análisis estático | Sin avisos | `flutter analyze` |
 | Widget y unidad (140) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
-| SQL (15 archivos) | Super admin y sus borrados, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
+| SQL (15 archivos) | Administrador y sus borrados, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
 | Deno (4) | Calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF | `deno test` en `supabase/functions/` |
 | Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` |
 | Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
@@ -491,7 +491,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 53 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 54 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
 
 ---
 
