@@ -462,10 +462,7 @@ class _PantallaMiCuentaState extends State<PantallaMiCuenta> {
               child: OutlinedButton.icon(
                 onPressed: _guardando
                     ? null
-                    : () => abrirPantallaTemporada<void>(
-                        context,
-                        PantallaVerificacion(servicio: servicio),
-                      ),
+                    : () => mostrarVerificacion(context, servicio),
                 icon: const Icon(Icons.verified_user_outlined),
                 label: const Text('Verificación en dos pasos'),
               ),
