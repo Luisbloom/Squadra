@@ -17,6 +17,7 @@
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
   <meta name="description" content="Gestión de temporadas para equipos de fútbol sala.">
   <meta name="theme-color" content="#0A0E16">
@@ -35,9 +36,9 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!-- Landing de escritorio. Solo se muestra en pantallas grandes con ratón,
-       sin sesión abierta y sin ruta ni parámetros (invitaciones, vuelta de
-       Stripe o de Google). En cualquier otro caso arranca la app directamente. -->
+  <!-- Landing en el navegador (la APK no usa este archivo). Solo se muestra sin
+       sesión abierta, fuera de la PWA instalada y sin ruta ni parámetros
+       (invitaciones, vuelta de Stripe o de Google). Si no, arranca la app. -->
   <div id="landing" hidden>
     <header class="l-barra">
       <a class="l-marca" href="./"><img src="landing/img/marca-squadra.png" alt="" width="40" height="40">SQUADRA</a>
@@ -205,11 +206,12 @@
       var claves = [];
       try { claves = Object.keys(localStorage); } catch (e) {}
       var conSesion = claves.some(function (k) { return k.indexOf('auth-token') !== -1; });
-      var escritorio = matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
+      // Instalada como app (PWA) se comporta como la APK: directa al login.
+      var instalada = matchMedia('(display-mode: standalone)').matches;
       var limpia = !location.search && !location.hash;
       // ?landing la enseña siempre (para revisarla en cualquier pantalla).
       var forzada = location.search === '?landing';
-      if (forzada || (escritorio && limpia && !conSesion)) {
+      if (forzada || (!instalada && limpia && !conSesion)) {
         var css = document.createElement('link');
         css.rel = 'stylesheet';
         css.href = 'landing/landing.css';

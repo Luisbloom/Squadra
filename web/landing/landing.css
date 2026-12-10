@@ -1,5 +1,5 @@
-/* Landing de escritorio de Squadra. Solo se ve en pantallas grandes sin sesión
-   (lo decide landing.js); el resto arranca la app Flutter directamente.
+/* Landing web de Squadra. Se ve en el navegador sin sesión (lo decide la puerta
+   de web/index.html); el resto arranca la app Flutter directamente.
    Cada capítulo lleva el color de su sección en la app. */
 
 @font-face { font-family: "Anton"; src: url("fuentes/Anton-Regular.ttf") format("truetype"); font-display: swap; }
@@ -380,23 +380,68 @@
   .l-carta:hover, .l-boton:hover { transform: none; }
 }
 
-/* Por debajo de 1024 px se abre la app; esto solo evita que se rompa si se
-   fuerza la landing en una pantalla estrecha. */
-@media (max-width: 900px) {
+/* Tableta */
+@media (max-width: 1100px) {
+  .l-barra nav { gap: 24px; }
+  .l-convocatoria h2 { max-width: 12ch; }
+  .l-taller { flex-direction: column; align-items: center; gap: 24px; }
+  .l-etapa { font-size: 26px; }
+  .l-fichas { grid-template-columns: repeat(2, 1fr); }
+  .l-ficha { aspect-ratio: auto; min-height: 150px; }
+}
+
+/* Portada apilada: el texto arriba y el círculo con la foto debajo */
+@media (max-width: 1023px) {
+  .l-portada { display: flex; flex-direction: column; align-items: flex-start; min-height: auto; padding: 32px var(--margen) 0; }
+  .l-portada-texto { max-width: 680px; }
+  .l-circulo { position: relative; left: 50%; top: 0; width: 130vw; height: 130vw; margin: 48px 0 -62vw; order: 2; flex: none; transform: translateX(-50%); border-width: 12px; }
+}
+
+/* Móvil: una columna, la foto de la portada debajo del titular */
+@media (max-width: 760px) {
+  #landing { --margen: 20px; --t-gigante: 15vw; --t-grande: 11.5vw; --t-medio: 26px; --t-cuerpo: 17px; }
+  .l-barra { padding: 16px var(--margen); }
+  .l-marca { font-size: 26px; }
+  .l-marca img { width: 32px; height: 32px; }
   .l-barra nav a:not(.l-boton) { display: none; }
-  .l-portada-texto { max-width: none; }
-  .l-circulo { width: 130vw; height: 130vw; left: 50%; top: 88%; }
-  .l-respuesta { right: auto; left: var(--margen); bottom: 32px; font-size: 32px; }
-  .l-hoja { grid-template-rows: 64px auto auto; }
-        .l-hoja figure { aspect-ratio: 4 / 3; }
-  .l-hoja-texto, .l-hoja figure, .l-taller { grid-column: 1 / -1; grid-row: auto; margin-right: 0; padding-bottom: 32px; }
-  .l-taller { flex-direction: column; align-items: flex-start; }
-  .l-barra-etapas, .l-etapa-pie { flex-direction: column; height: auto; }
-  .l-etapa { min-height: 96px; }
-  .l-cierre-foto { width: 100%; opacity: .35; }
-  .l-etapa-foto figure, .l-etapa-foto p, .l-pie-sitios, .l-pie-enlaces { grid-column: 1 / -1; }
-  .l-etapa-foto p { margin-top: 24px; }
-  .l-fichas { grid-template-columns: 1fr 1fr; }
-  .l-cierre-pie { flex-direction: column; align-items: stretch; }
+  .l-portada p { margin-top: 24px; font-size: var(--t-cuerpo); }
+  .l-acciones { margin-top: 28px; gap: 20px; flex-wrap: wrap; }
+  .l-convocatoria { min-height: auto; padding: 72px var(--margen) 0; }
+  .l-convocatoria h2 { max-width: none; }
+  .l-partido { margin-top: 32px; column-gap: 24px; }
+  .l-respuesta { position: static; margin: 40px calc(var(--margen) * -1) 0; font-size: 26px; }
+  .l-respuesta button { flex: 1; }
+  .l-secciones { padding-top: 96px; }
+  .l-secciones > p { margin-bottom: 40px; }
+  .l-hoja { min-height: auto; grid-template-columns: 1fr; grid-template-rows: auto; column-gap: 0; }
+  .l-hoja h3 { padding: 20px 0; }
+  .l-hoja figure, .l-taller { grid-column: 1; grid-row: 3; margin: 0 calc(var(--margen) * -1); }
+  .l-hoja figure { aspect-ratio: 4 / 3; }
+  .l-hoja-texto { grid-column: 1; grid-row: 2; padding: 0 0 28px; }
+  .l-taller { flex-direction: column; align-items: center; gap: 24px; padding: 32px var(--margen) 48px; }
+  .l-carta { width: 220px; }
+  .l-formulario { max-width: none; padding-right: 0; }
+  .l-empezar { padding: 112px var(--margen) 96px; }
+  .l-empezar h2 { margin-bottom: 40px; }
+  .l-barra-etapas { flex-direction: column; height: auto; }
+  .l-etapa { min-height: 72px; font: 700 var(--t-cuerpo)/1.2 var(--texto); text-transform: none; }
+  .l-etapa:nth-child(3) { min-height: 200px; }
+  .l-etapa-pie { flex-direction: column; gap: 8px; }
+  .l-etapa-pie p { max-width: none; }
+  .l-etapa-foto { margin-top: 64px; display: block; }
+  .l-etapa-foto p { margin-top: 20px; }
+  .l-serio { padding: 0 var(--margen) 112px; }
+  .l-ficha { padding: 18px; min-height: 132px; }
+  .l-ficha--titulo { grid-column: 1 / -1; min-height: auto; gap: 12px; }
+  .l-ficha strong { font-size: 20px; }
+  .l-cierre { min-height: auto; padding: 0 var(--margen) 48px; }
+  .l-cierre-foto { position: relative; width: auto; height: 46vw; margin: 0 calc(var(--margen) * -1) 40px; }
+  .l-cierre h2 { margin-bottom: 40px; font-size: 12vw; }
+  .l-cierre-pie { flex-direction: column; align-items: stretch; gap: 24px; }
+  .l-cierre-pie .l-boton { justify-content: center; }
+  .l-pie { padding-top: 64px; }
+  .l-pie-marca { margin-bottom: 40px; }
+  .l-pie-filas { display: block; }
   .l-pie-enlaces { margin-top: 40px; }
+  .l-pie-legal { margin-top: 56px; gap: 16px; }
 }
