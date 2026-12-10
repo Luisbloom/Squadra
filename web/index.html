@@ -35,15 +35,199 @@
   <link rel="manifest" href="manifest.json">
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
+  <!-- Landing de escritorio. Solo se muestra en pantallas grandes con ratón,
+       sin sesión abierta y sin ruta ni parámetros (invitaciones, vuelta de
+       Stripe o de Google). En cualquier otro caso arranca la app directamente. -->
+  <div id="landing" hidden>
+    <header class="l-barra">
+      <a class="l-marca" href="./"><img src="landing/img/marca-squadra.png" alt="" width="40" height="40">SQUADRA</a>
+      <nav aria-label="Principal">
+        <a href="#convocatoria">Convocatorias</a>
+        <a href="#secciones">La temporada</a>
+        <a href="#empezar">Cómo empezar</a>
+        <button class="l-boton" type="button" data-entrar>Entrar</button>
+      </nav>
+    </header>
 
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
+    <main>
+      <section class="l-portada">
+        <div class="l-circulo"><img src="landing/img/portada.webp" alt="Un jugador de fútbol sala chuta a puerta en un pabellón" width="1400" height="933" loading="lazy"></div>
+        <div class="l-portada-texto">
+          <h1 class="l-titular l-entra">El vestuario,<br>en orden</h1>
+          <p class="l-entra" style="--orden:1">Squadra lleva la temporada de tu equipo de fútbol sala: convocatorias, alineación, gastos compartidos y cuotas pagadas con tarjeta.</p>
+          <div class="l-acciones l-entra" style="--orden:2">
+            <button class="l-boton" type="button" data-entrar>Entrar en Squadra</button>
+            <button class="l-enlace" type="button" data-entrar>Crear una cuenta</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="l-convocatoria" id="convocatoria" data-respuesta="">
+        <h2 class="l-titular l-entra">Sábado, 18:00. ¿<span data-palabra>Vienes</span>?</h2>
+        <p class="l-entra" style="--orden:1">Cada partido y cada entrenamiento llega a la agenda de todos. Cada jugador responde con un toque y el responsable sabe quién viene antes de hacer la alineación.</p>
+        <div class="l-partido l-entra" style="--orden:2">
+          <strong>Jornada 8</strong><strong>CD Las Acacias</strong>
+          <span>Pabellón Municipal Norte</span><span>Convocatoria a las 17:15</span>
+        </div>
+        <div class="l-respuesta" data-ui role="group" aria-label="Tu respuesta a la convocatoria">
+          <button type="button" aria-pressed="false" data-respuesta="voy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5l5 5L20 6.5" fill="none" stroke="currentColor" stroke-width="3"/></svg>Voy</button>
+          <button type="button" aria-pressed="false" data-respuesta="novoy"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19" fill="none" stroke="currentColor" stroke-width="3"/></svg>No voy</button>
+        </div>
+      </section>
+
+      <section class="l-secciones" id="secciones">
+        <h2 class="l-titular l-entra">Toda la temporada, en su sitio</h2>
+        <p class="l-entra" style="--orden:1">Cada parte del equipo tiene su color y su sitio en la app. Lo que antes iba en cinco grupos de chat, una libreta y una hoja de cálculo.</p>
+
+        <article class="l-hoja l-hoja--plantilla">
+          <h3>Plantilla y carta de jugador</h3>
+          <div class="l-hoja-texto">
+            <p class="l-cifra">5 en pista</p>
+            <p>Pon a los cinco en pista sobre el campo, apunta goles y asistencias en el acta y vota al mejor del partido.</p>
+            <p>Cada jugador tiene su carta de la temporada y la puede compartir. Hazte la tuya:</p>
+          </div>
+          <div class="l-taller">
+            <img class="l-foto" src="landing/img/foto-temporada.webp" alt="Dos equipos se saludan en el centro de la pista antes del partido" width="1400" height="933" loading="lazy">
+            <div class="l-carta" aria-live="polite">
+              <div class="l-carta-pos" data-carta="pos">ALA</div>
+              <div class="l-carta-dorsal" data-carta="dorsal">7</div>
+              <svg class="l-silueta" viewBox="0 0 100 90" aria-hidden="true"><circle cx="50" cy="26" r="22" fill="#5b6170"/><path d="M6 90c4-26 22-38 44-38s40 12 44 38z" fill="#5b6170"/></svg>
+              <div class="l-carta-nombre" data-carta="nombre">Tu nombre</div>
+              <div class="l-carta-detalle" data-carta="detalle">Ala · Liga de invierno</div>
+            </div>
+            <form class="l-formulario" onsubmit="return false">
+              <label>Nombre<input name="nombre" maxlength="14" autocomplete="off" placeholder="Tu nombre"></label>
+              <label>Dorsal<input name="dorsal" type="number" min="1" max="99" value="7"></label>
+              <label>Posición<select name="pos">
+                <option value="POR">Portero</option><option value="CIE">Cierre</option>
+                <option value="ALA" selected>Ala</option><option value="PIV">Pívot</option>
+              </select></label>
+              <label class="l-casilla"><input name="mvp" type="checkbox">MVP del último partido</label>
+            </form>
+          </div>
+        </article>
+
+        <article class="l-hoja l-hoja--gastos">
+          <h3>Gastos compartidos</h3>
+          <div class="l-hoja-texto">
+            <p class="l-cifra">106,00 €</p>
+            <p>Quien paga la pista, los balones o la gasolina lo apunta en un momento. Squadra reparte el total entre el equipo y nadie tiene que llevar la cuenta en una libreta.</p>
+          </div>
+          <figure><img class="l-foto" src="landing/img/foto-gastos.webp" alt="Un jugador paga en la taquilla del pabellón" width="1400" height="933" loading="lazy"><img class="l-pantalla" src="landing/img/gastos.webp" alt="Pantalla de gastos compartidos con el alquiler de pista, balones nuevos y gasolina" width="1440" height="900" loading="lazy"></figure>
+        </article>
+
+        <article class="l-hoja l-hoja--tesoreria">
+          <h3>Tesorería y cuotas</h3>
+          <div class="l-hoja-texto">
+            <p class="l-cifra">57,00 €</p>
+            <p>Cada jugador ve lo que debe y lo paga con tarjeta desde la app. El recibo le llega por correo y la caja del equipo se actualiza sola.</p>
+          </div>
+          <figure><img class="l-foto" src="landing/img/foto-balance.webp" alt="Libreta de cuentas y calculadora junto a la pista" width="1400" height="933" loading="lazy"><img class="l-pantalla" src="landing/img/tesoreria.webp" alt="Pantalla de tesorería con tres cuotas pendientes y el botón de pagar con tarjeta" width="1440" height="900" loading="lazy"></figure>
+        </article>
+
+        <article class="l-hoja l-hoja--documentos">
+          <h3>Documentos</h3>
+          <div class="l-hoja-texto">
+            <p>Reservas de pista, reglamentos de la liga y recibos, guardados en la temporada y al alcance de todo el equipo, no perdidos en un chat.</p>
+          </div>
+          <figure><img class="l-foto" src="landing/img/foto-documentos.webp" alt="Carpeta con el reglamento en el banquillo" width="1400" height="933" loading="lazy"><img class="l-pantalla" src="landing/img/documentos.webp" alt="Pantalla de documentos del equipo" width="1568" height="726" loading="lazy"></figure>
+        </article>
+      </section>
+
+      <section class="l-empezar" id="empezar">
+        <h2 class="l-titular l-entra">Montarlo cuesta un descanso</h2>
+        <div class="l-barra-etapas l-entra" style="--orden:1" data-ui>
+          <div class="l-etapa">Dos minutos</div>
+          <div class="l-etapa">Un enlace</div>
+          <div class="l-etapa">Toda la temporada</div>
+        </div>
+        <div class="l-etapa-pie l-entra" style="--orden:2">
+          <p>Primero creas la temporada con su nombre y su liga.</p>
+          <p>Luego mandas el enlace de invitación al grupo del equipo.</p>
+          <p>Después cada uno responde, paga y consulta desde su móvil o su ordenador, y tú dejas de hacer de secretario.</p>
+        </div>
+        <div class="l-etapa-foto">
+          <figure class="l-entra"><img src="landing/img/inicio.webp" alt="Inicio de una temporada: plantilla en pista, próximo partido, gastos y tesorería" width="1440" height="900" loading="lazy"></figure>
+          <p class="l-entra" style="--orden:1"><strong>La portada de la temporada</strong>Al entrar ves la última alineación, el próximo partido con la cuenta atrás, lo que se ha gastado y cómo va la caja.</p>
+        </div>
+      </section>
+
+      <section class="l-serio" aria-labelledby="l-serio-titulo">
+        <div class="l-fichas">
+          <div class="l-ficha l-ficha--titulo l-entra">
+            <h2 class="l-titular" id="l-serio-titulo">Lo serio, hecho bien</h2>
+            <p>Lo que no se ve en la pista también está cuidado.</p>
+          </div>
+          <div class="l-ficha l-entra" style="--orden:1"><strong>Pagos con Stripe</strong><span>La tarjeta nunca pasa por Squadra.</span></div>
+          <div class="l-ficha l-entra" style="--orden:2"><strong>Recibo en PDF</strong><span>Por correo, en cuanto se paga.</span></div>
+          <div class="l-ficha l-entra" style="--orden:1"><strong>Cada equipo, lo suyo</strong><span>Nadie ve datos de otra temporada.</span></div>
+          <div class="l-ficha l-entra" style="--orden:2"><strong>Dos pasos</strong><span>Con app de verificación o código por correo.</span></div>
+          <div class="l-ficha l-entra" style="--orden:3"><strong>Avisos al móvil</strong><span>Convocatorias y cobros, sin abrir la app.</span></div>
+          <div class="l-ficha l-entra" style="--orden:4"><strong>Tu calendario</strong><span>Los partidos en Google o Apple Calendar.</span></div>
+        </div>
+      </section>
+
+      <section class="l-cierre">
+        <figure class="l-cierre-foto"><img class="l-foto" src="landing/img/foto-acceso.webp" alt="Un jugador sale del vestuario hacia la pista" width="1400" height="933" loading="lazy"></figure>
+        <h2 class="l-titular l-entra">Tú juega.<br>Squadra, el resto</h2>
+        <div class="l-cierre-pie l-entra" style="--orden:1">
+          <p>Crea la temporada hoy y manda el enlace antes del próximo partido.</p>
+          <button class="l-boton l-boton--oscuro" type="button" data-entrar>Crear mi temporada</button>
+        </div>
+      </section>
+    </main>
+
+    <footer class="l-pie">
+      <p class="l-pie-marca" aria-hidden="true">SQUADRA</p>
+      <div class="l-pie-filas">
+        <div class="l-pie-sitios">
+          <button class="l-enlace" type="button" data-entrar>Entrar</button>
+          <button class="l-enlace" type="button" data-entrar>Crear cuenta</button>
+        </div>
+        <nav class="l-pie-enlaces" aria-label="Legal">
+          <a href="legal/aviso-legal.html">Aviso legal</a>
+          <a href="legal/privacidad.html">Privacidad</a>
+          <a href="legal/terminos.html">Términos</a>
+          <a href="legal/cookies.html">Cookies</a>
+          <a href="legal/eliminar-cuenta.html">Eliminar mi cuenta</a>
+        </nav>
+      </div>
+      <div class="l-pie-legal">
+        <span>Squadra · gestión de equipos de fútbol sala</span>
+        <a href="#landing" data-arriba>Volver arriba</a>
+      </div>
+    </footer>
+  </div>
+
   <script src="avisos_push.js"></script>
-  <script src="flutter_bootstrap.js" async></script>
+  <script>
+    (function () {
+      var claves = [];
+      try { claves = Object.keys(localStorage); } catch (e) {}
+      var conSesion = claves.some(function (k) { return k.indexOf('auth-token') !== -1; });
+      var escritorio = matchMedia('(min-width: 1024px) and (pointer: fine)').matches;
+      var limpia = !location.search && !location.hash;
+      // ?landing la enseña siempre (para revisarla en cualquier pantalla).
+      var forzada = location.search === '?landing';
+      if (forzada || (escritorio && limpia && !conSesion)) {
+        var css = document.createElement('link');
+        css.rel = 'stylesheet';
+        css.href = 'landing/landing.css';
+        css.onload = function () {
+          document.body.style.backgroundColor = '#14171c';
+          document.getElementById('landing').hidden = false;
+        };
+        document.head.appendChild(css);
+        var js = document.createElement('script');
+        js.src = 'landing/landing.js';
+        document.body.appendChild(js);
+      } else {
+        var app = document.createElement('script');
+        app.src = 'flutter_bootstrap.js';
+        app.async = true;
+        document.body.appendChild(app);
+      }
+    })();
+  </script>
 </body>
 </html>
