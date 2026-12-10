@@ -58,7 +58,7 @@
       <div class="l-caja l-cab-fila">
         <a class="l-marca" href="./" aria-label="Squadra, inicio">
           <img src="landing/img/marca-squadra.png" alt="" width="48" height="48">
-          <span><strong>SQUADRA</strong><small>La app de los equipos de fútbol sala</small></span>
+          <strong>SQUADRA</strong>
         </a>
         <div class="l-cab-acciones">
           <button class="l-enlace-icono" type="button" data-entrar><svg class="l-ico"><use href="#i-entrar"/></svg>Entrar</button>
@@ -200,13 +200,23 @@
               <h3><svg class="l-ico"><use href="#i-movil"/></svg>Hazte tu carta</h3>
               <p class="l-nota">Prueba cómo queda la tuya.</p>
               <div class="l-taller-fila">
-                <div class="l-carta" aria-live="polite">
-                  <div class="l-carta-pos" data-carta="pos">ALA</div>
-                  <div class="l-carta-dorsal" data-carta="dorsal">7</div>
-                  <svg class="l-silueta" viewBox="0 0 100 90" aria-hidden="true"><circle cx="50" cy="26" r="22" fill="#5b6170"/><path d="M6 90c4-26 22-38 44-38s40 12 44 38z" fill="#5b6170"/></svg>
-                  <div class="l-carta-nombre" data-carta="nombre">Tu nombre</div>
-                  <div class="l-carta-detalle" data-carta="detalle">Ala · Temporada 26/27</div>
-                  <div class="l-carta-datos"><span><b>12</b>PJ</span><span><b>9</b>G</span><span><b>4</b>A</span></div>
+                <div class="l-carta-marco">
+                  <div class="l-carta" data-ui role="img" aria-live="polite" aria-label="Tu carta: Ala, dorsal 7">
+                    <div class="l-carta-izq">
+                      <span class="l-carta-pos" data-carta="pos">ALA</span>
+                      <span class="l-carta-dorsal" data-carta="dorsal">7</span>
+                      <span class="l-carta-escudo">SQ</span>
+                    </div>
+                    <svg class="l-carta-silueta" viewBox="0 0 98 98" aria-hidden="true">
+                      <circle cx="49" cy="31.4" r="16.7" fill="#ffffff" fill-opacity=".18"/>
+                      <path class="l-carta-camiseta" d="M13.7 98C13.7 66.6 29.4 55.9 49 55.9S84.3 66.6 84.3 98Z"/>
+                      <path d="M39.2 57.8 49 68.6 58.8 57.8" fill="none" stroke="#000" stroke-opacity=".35" stroke-width="2.5"/>
+                    </svg>
+                    <div class="l-carta-nombre" data-carta="nombre">TU NOMBRE</div>
+                    <div class="l-carta-puesto" data-carta="puesto">ALA</div>
+                    <div class="l-carta-cifras"><span><b>12</b>PJ</span><span><b>9</b>G</span><span><b>4</b>A</span></div>
+                    <span class="l-carta-mvp" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 6 6.6.9-4.8 4.6 1.2 6.5L12 17.4l-5.9 3.1 1.2-6.5-4.8-4.6 6.6-.9z"/></svg>MVP</span>
+                  </div>
                 </div>
                 <form class="l-formulario" onsubmit="return false">
                   <label>Nombre<input name="nombre" maxlength="14" autocomplete="off" placeholder="Tu nombre"></label>
@@ -270,7 +280,7 @@
     <footer class="l-pie">
       <div class="l-caja l-pie-fila">
         <div>
-          <a class="l-marca" href="./"><img src="landing/img/marca-squadra.png" alt="" width="40" height="40"><span><strong>SQUADRA</strong><small>La app de los equipos de fútbol sala</small></span></a>
+          <a class="l-marca" href="./"><img src="landing/img/marca-squadra.png" alt="" width="40" height="40"><strong>SQUADRA</strong></a>
           <nav class="l-pie-enlaces" aria-label="Secciones">
             <a href="#funciones">Funciones</a><a href="#temporada">La temporada</a><a href="#carta">Tu carta</a><a href="#que-es">Qué es Squadra</a><a href="#preguntas">Preguntas</a>
           </nav>
@@ -285,7 +295,7 @@
       </div>
       <div class="l-pie-final">
         <div class="l-caja l-pie-final-fila">
-          <p>© 2026 Squadra</p>
+          <p>© 2026 Squadra · Desarrollada por <strong>Luis Miguel Pablos Orge</strong></p>
           <nav aria-label="Legal"><a href="legal/aviso-legal.html">Aviso legal</a><a href="legal/privacidad.html">Privacidad</a><a href="legal/terminos.html">Términos</a><a href="legal/cookies.html">Cookies</a></nav>
         </div>
         <p class="l-caja l-creditos">Fotos de Wikimedia Commons:

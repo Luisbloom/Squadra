@@ -55,11 +55,15 @@
   function pintar() {
     var d = form.elements;
     var dorsal = Math.min(99, Math.max(1, parseInt(d.dorsal.value, 10) || 1));
+    var nombre = d.nombre.value.trim() || 'Tu nombre';
     carta.querySelector('[data-carta="pos"]').textContent = d.pos.value;
     carta.querySelector('[data-carta="dorsal"]').textContent = dorsal;
-    carta.querySelector('[data-carta="nombre"]').textContent = d.nombre.value.trim() || 'Tu nombre';
-    carta.querySelector('[data-carta="detalle"]').textContent = (d.mvp.checked ? 'MVP · ' : '') + nombres[d.pos.value] + ' · Temporada 26/27';
-    carta.classList.toggle('mvp', d.mvp.checked);
+    carta.querySelector('[data-carta="nombre"]').textContent = nombre;
+    carta.querySelector('[data-carta="puesto"]').textContent = nombres[d.pos.value];
+    // Como en la app: quien ha sido MVP pasa a oro y lleva la insignia.
+    carta.classList.toggle('oro', d.mvp.checked);
+    carta.querySelector('.l-carta-mvp').hidden = !d.mvp.checked;
+    carta.setAttribute('aria-label', 'Tu carta: ' + nombre + ', ' + nombres[d.pos.value] + ', dorsal ' + dorsal + (d.mvp.checked ? ', MVP del último partido' : ''));
   }
   form.addEventListener('input', pintar);
   form.addEventListener('change', pintar);

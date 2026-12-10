@@ -4,19 +4,20 @@
 @font-face { font-family: "Anton"; src: url("fuentes/Anton-Regular.ttf") format("truetype"); font-display: swap; }
 @font-face { font-family: "Barlow"; src: url("fuentes/Barlow-Regular.ttf") format("truetype"); font-weight: 400; font-display: swap; }
 @font-face { font-family: "Barlow"; src: url("fuentes/Barlow-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
-@font-face { font-family: "Barlow"; src: url("fuentes/Barlow-Bold.ttf") format("truetype"); font-weight: 700; font-display: swap; }
+@font-face { font-family: "Barlow"; src: url("fuentes/Barlow-Bold.ttf") format("truetype"); font-weight: 700 800; font-display: swap; }
+@font-face { font-family: "Teko"; src: url("fuentes/Teko-SemiBold.ttf") format("truetype"); font-weight: 600; font-display: swap; }
 
 #landing {
   /* Colores de la app (lib/tema/tema_squadra.dart). */
   --fondo: #14171c;
-  --fondo2: #181b21;
-  --superficie: #1f232a;
+  --fondo2: #1b1e24;      /* superficie */
+  --superficie: #22262d;  /* elevada */
   --borde: #2c313a;
   --tinta: #eceef2;
-  --tenue: #a9b0bb;
+  --tenue: #9aa1ad;
   --oscuro: #0e1013;
   --oro: #e8c25a;
-  --oro-claro: #f3d27a;
+  --oro-claro: #f3dc93;   /* acentoPista */
   --agenda: #3d8bfd;
   --gastos: #2fbf8a;
   --tesoreria: #e8743b;
@@ -184,7 +185,7 @@ html:has(#landing:not([hidden])) { scroll-behavior: smooth; scroll-padding-top: 
 .l-marcador + p { margin-top: 20px; font-weight: 700; font-size: clamp(22px, 2vw, 28px); }
 
 /* Secciones */
-.l-seccion { padding: 88px 0; border-top: 1px solid #22262d; }
+.l-seccion { padding: 88px 0; border-top: 1px solid #262a31; }
 .l-seccion--alterna { background: var(--fondo2); }
 .l-cabecera-seccion { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; margin-bottom: 32px; }
 .l-intro { margin: 14px 0 36px; max-width: 62ch; font-size: 19px; color: var(--tenue); }
@@ -192,7 +193,7 @@ html:has(#landing:not([hidden])) { scroll-behavior: smooth; scroll-padding-top: 
 /* Tarjetas de funciones */
 .l-tarjetas { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; align-items: start; }
 .l-tarjeta { background: var(--superficie); border-radius: 0 0 6px 6px; padding: 18px 18px 20px; border-top: 3px solid var(--color); transition: background-color .2s ease, transform .25s var(--sale); }
-.l-tarjeta:hover { background: #242830; transform: translateY(-3px); }
+.l-tarjeta:hover { background: #2b3038; transform: translateY(-3px); }
 .l-tarjeta h3 { font-weight: 700; font-size: 20px; line-height: 1.2; }
 .l-tarjeta-sub { margin-top: 6px; font-size: 15px; color: var(--tenue); }
 .l-tarjeta ul { margin-top: 14px; display: grid; gap: 8px; }
@@ -227,22 +228,44 @@ html:has(#landing:not([hidden])) { scroll-behavior: smooth; scroll-padding-top: 
 .l-nota { font-size: 15px; color: var(--tenue); margin-bottom: 20px; }
 .l-galeria h3 { margin-bottom: 20px; }
 .l-taller-fila { display: flex; gap: 28px; align-items: flex-start; padding: 24px; background: var(--superficie); border-radius: 6px; }
+/* La carta, calcada de lib/plantilla/carta_jugador.dart: se dibuja a 150 × 212 y se escala. */
+.l-carta-marco { flex: none; width: 210px; height: 296.8px; filter: drop-shadow(0 8px 10px rgba(0,0,0,.5)); }
 .l-carta {
-  flex: none; width: 210px; aspect-ratio: 5 / 7; position: relative; padding: 18px 18px 0;
-  background: linear-gradient(160deg, #eef0f3 0%, #c9cdd4 55%, #aeb3bc 100%);
-  color: #1a1d22;
-  clip-path: polygon(0 0, 100% 0, 100% 86%, 50% 100%, 0 86%);
-  transition: transform .35s var(--sale);
+  --claro: #ffffff; --medio: #cfd5dd; --oscuro-c: #8f98a5; --tinta-c: #22262c; --camiseta: #5e656f;
+  position: relative; width: 150px; height: 212px;
+  transform: scale(1.4); transform-origin: 0 0;
+  background: linear-gradient(to bottom right, var(--claro) 0%, var(--medio) 30%, var(--oscuro-c) 70%, var(--medio) 100%);
+  clip-path: polygon(14% 0, 86% 0, 100% 7%, 100% 90%, 50% 100%, 0 90%, 0 7%);
+  color: var(--tinta-c);
+  font: 600 16px/1 "Teko", var(--titular);
 }
-.l-carta:hover { transform: rotate(-2deg) translateY(-4px); }
-.l-carta.mvp { background: linear-gradient(160deg, #fbe7a6 0%, #e8c25a 50%, #c99f3a 100%); }
-.l-carta-pos { font: 400 24px/1.15 var(--titular); }
-.l-carta-dorsal { font: 400 44px/1 var(--titular); }
-.l-silueta { position: absolute; left: 50%; top: 24%; transform: translateX(-50%); width: 50%; }
-.l-carta-nombre { position: absolute; left: 0; right: 0; top: 60%; padding: 0 12px; text-align: center; font: 400 24px/1 var(--titular); text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.l-carta-detalle { position: absolute; left: 0; right: 0; top: 71%; text-align: center; font-weight: 700; font-size: 12px; }
-.l-carta-datos { position: absolute; left: 0; right: 0; top: 78%; display: flex; justify-content: center; gap: 14px; font-size: 12px; font-weight: 600; }
-.l-carta-datos b { font: 400 15px/1 var(--titular); margin-right: 2px; }
+.l-carta.oro { --claro: #fff4cf; --medio: #e8c25a; --oscuro-c: #a9822a; --camiseta: #6c592b; }
+.l-carta-marco:hover .l-carta { transform: scale(1.4) rotate(-1.5deg); }
+.l-carta { transition: transform .35s var(--sale); }
+.l-carta-izq { position: absolute; left: 7px; top: 19px; width: 35px; display: flex; flex-direction: column; align-items: center; }
+.l-carta-pos { font-size: 28px; line-height: 1; }
+.l-carta-dorsal { font-size: 34px; line-height: 1; }
+.l-carta-escudo { margin-top: 5px; display: grid; place-items: center; width: 20px; height: 20px; border: 1.5px solid var(--tinta-c); border-radius: 50%; font-size: 10px; line-height: 1; padding-top: 1px; }
+.l-carta-silueta { position: absolute; right: 7px; top: 17px; width: 98px; height: 98px; }
+.l-carta-camiseta { fill: var(--camiseta); }
+.l-carta-nombre {
+  position: absolute; left: 14px; right: 14px; top: 124px; height: 27px;
+  display: grid; place-items: center; padding-top: 2px;
+  border-block: 1px solid rgba(34, 38, 44, .25);
+  font-size: 22px; text-transform: uppercase; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.l-carta-puesto { position: absolute; left: 14px; right: 14px; top: 159px; text-align: center; font: 800 12px/1 var(--texto); letter-spacing: .8px; color: rgba(34, 38, 44, .85); text-transform: uppercase; }
+.l-carta-cifras { position: absolute; left: 18px; right: 18px; top: 175px; height: 18px; display: flex; justify-content: center; align-items: baseline; gap: 10px; }
+.l-carta-cifras span { display: flex; align-items: baseline; gap: 2px; font: 800 8px/1 var(--texto); }
+.l-carta-cifras b { font: 600 17px/1 "Teko", var(--titular); font-variant-numeric: tabular-nums; }
+.l-carta-mvp {
+  position: absolute; right: 4px; top: 10px; height: 20px;
+  display: flex; align-items: center; gap: 2px; padding: 0 6px 0 4px;
+  background: #1a1405; border: 1.5px solid var(--oro); border-radius: 10px;
+  color: var(--oro); font-size: 12px; line-height: 1; padding-top: 1px;
+}
+.l-carta-mvp[hidden] { display: none; }
+.l-carta-mvp svg { width: 11px; height: 11px; fill: currentColor; margin-top: -1px; }
 .l-formulario { display: grid; gap: 14px; flex: 1; min-width: 0; }
 .l-formulario label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; color: var(--tenue); }
 .l-formulario input, .l-formulario select {
