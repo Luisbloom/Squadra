@@ -89,6 +89,20 @@ class _CuentaMemoria extends Fake
   @override
   Future<void> salir() async => eventos.add(null);
 
+  final correos = <bool>[];
+
+  @override
+  Future<void> enviarCodigoCorreo({required bool perdiLaApp}) async =>
+      correos.add(perdiLaApp);
+
+  @override
+  Future<void> confirmarCodigoCorreo(String codigo) async {
+    if (codigo != '654321') {
+      throw const ErrorCuenta('Código incorrecto. Revisa el último correo.');
+    }
+    eventos.add(_ana);
+  }
+
   @override
   Future<void> confirmarCodigo(String codigo) async {
     if (codigo != '123456') {
@@ -188,6 +202,55 @@ void main() {
       expect(find.text('Liga de otoño'), findsWidgets);
     },
   );
+
+  testWidgets('con app y correo, elige método; con el móvil perdido, entra por '
+      'correo', (tester) async {
+    final cuenta = _CuentaMemoria(
+      const SesionCuenta(
+        'ana',
+        'ana@example.test',
+        faltaCodigo: true,
+        conCorreo: true,
+      ),
+    );
+    await _montar(tester, cuenta);
+    expect(find.text('Recibir un código por correo'), findsOneWidget);
+    await _pulsar(tester, '¿Has perdido el móvil?');
+    expect(_campo('Código de 6 cifras'), findsNothing);
+    await _pulsar(tester, 'Enviar código a mi correo');
+    expect(cuenta.correos, [true]);
+    await tester.enterText(_campo('Código de 6 cifras'), '000000');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Código incorrecto. Revisa el último correo.'),
+      findsOneWidget,
+    );
+    await _pulsar(tester, 'Usar mi app de verificación');
+    await _pulsar(tester, 'Recibir un código por correo');
+    await _pulsar(tester, 'Enviar código a mi correo');
+    expect(cuenta.correos, [true, false]);
+    await tester.enterText(_campo('Código de 6 cifras'), '654321');
+    await tester.pumpAndSettle();
+    expect(find.text('Liga de otoño'), findsWidgets);
+  });
+
+  testWidgets('solo con correo, no ofrece la app', (tester) async {
+    await _montar(
+      tester,
+      _CuentaMemoria(
+        const SesionCuenta(
+          'ana',
+          'ana@example.test',
+          faltaCodigo: true,
+          conApp: false,
+          conCorreo: true,
+        ),
+      ),
+    );
+    expect(find.text('Enviar código a mi correo'), findsOneWidget);
+    expect(find.text('Usar mi app de verificación'), findsNothing);
+    expect(find.text('¿Has perdido el móvil?'), findsNothing);
+  });
 
   testWidgets('al recuperar la contraseña, el código va antes que la clave', (
     tester,

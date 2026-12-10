@@ -96,6 +96,10 @@ abstract interface class ServicioAdmin {
   Future<void> registrarEntrada();
   Future<String> factorPanel();
 
+  /// El código por correo como método de verificación en dos pasos.
+  Future<bool> correoActivo();
+  Future<void> usarCorreo(bool activar);
+
   /// Las funciones del panel exigen una sesión verificada con el código de
   /// una app como Google Authenticator o Duo Mobile.
   Future<EstadoVerificacion> estadoVerificacion();
@@ -179,6 +183,18 @@ class AdminSupabase implements ServicioAdmin {
 
   @override
   Future<int> vigenciaPanel() => _cliente.rpc<int>('admin_vigencia');
+
+  @override
+  Future<bool> correoActivo() async {
+    final estado = await _cliente.rpc<Map<String, dynamic>?>(
+      'estado_segundo_paso',
+    );
+    return estado?['correo'] == true;
+  }
+
+  @override
+  Future<void> usarCorreo(bool activar) =>
+      _cliente.rpc('usar_verificacion_correo', params: {'p_activar': activar});
 
   @override
   Future<void> registrarEntrada() => _cliente.rpc('admin_registrar_entrada');

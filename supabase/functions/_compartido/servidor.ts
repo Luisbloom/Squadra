@@ -3,7 +3,7 @@
 // solo se leen aquí, del entorno del servidor; nunca llegan a la app.
 
 import { plantillaCorreo, type TipoCorreo, webSquadra } from "./plantilla_correo.ts";
-import { faltaSegundoPaso } from "./segundo_paso.ts";
+import { cargaToken } from "./segundo_paso.ts";
 
 const URL_SUPABASE = Deno.env.get("SUPABASE_URL")!;
 const CLAVE_SERVICIO = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!;
@@ -57,6 +57,7 @@ export type Llamada = {
   apikey: string;
   id: string;
   correo?: string;
+  sesion?: string;
 };
 
 /// Llama a una función de la base de datos. Con [como], como el usuario que
@@ -83,7 +84,9 @@ export async function rpc<T>(
 }
 
 /// La sesión de quien llama, comprobada contra Supabase Auth.
-export async function quienLlama(peticion: Request): Promise<Llamada> {
+/// Con [sinSegundoPaso], también una sesión que aún no ha confirmado el código
+/// (solo para pedirlo por correo).
+export async function quienLlama(peticion: Request, sinSegundoPaso = false): Promise<Llamada> {
   const token = peticion.headers.get("Authorization")?.replace(/^Bearer /, "");
   const apikey = peticion.headers.get("apikey") ?? CLAVE_PUBLICA_ENTORNO;
   if (!token) throw new ErrorBase("Inicia sesión.", 401);
@@ -91,11 +94,13 @@ export async function quienLlama(peticion: Request): Promise<Llamada> {
     headers: { apikey, Authorization: `Bearer ${token}` },
   });
   if (!respuesta.ok) throw new ErrorBase("La sesión ha caducado.", 401);
-  const { id, email, factors } = await respuesta.json();
-  if (faltaSegundoPaso(token, factors)) {
+  const { id, email } = await respuesta.json();
+  // Auth ya ha validado el token: aquí solo se leen sus datos.
+  const { session_id: sesion, aal } = cargaToken(token);
+  if (!sinSegundoPaso && await rpc<boolean>("falta_segundo_paso_de", { p_usuario: id, p_sesion: sesion, p_aal: aal })) {
     throw new ErrorBase("Confirma tu identidad con el código de tu app de verificación.", 403);
   }
-  return { token, apikey, id: id as string, correo: email as string | undefined };
+  return { token, apikey, id: id as string, correo: email as string | undefined, sesion };
 }
 
 export type Correo = { correo: string; asunto: string; texto: string };

@@ -31,6 +31,10 @@ class _Admin implements ServicioAdmin {
 
   @override
   Future<String> factorPanel() async => 'f1';
+  @override
+  Future<bool> correoActivo() async => false;
+  @override
+  Future<void> usarCorreo(bool activar) async {}
 
   @override
   Future<int> vigenciaPanel() async {

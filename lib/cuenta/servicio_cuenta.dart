@@ -7,6 +7,8 @@ class SesionCuenta {
     this.correo, {
     this.recuperando = false,
     this.faltaCodigo = false,
+    this.conApp = true,
+    this.conCorreo = false,
   });
 
   final String id;
@@ -16,6 +18,10 @@ class SesionCuenta {
   /// La cuenta tiene una app de verificación y aún no se ha escrito el código:
   /// el servidor rechaza todo hasta entonces.
   final bool faltaCodigo;
+
+  /// Métodos que la cuenta acepta para el segundo paso.
+  final bool conApp;
+  final bool conCorreo;
 }
 
 class ErrorCuenta implements Exception {
@@ -42,6 +48,13 @@ abstract interface class ServicioCuenta {
 
   /// Confirma el código de 6 cifras de la app de verificación.
   Future<void> confirmarCodigo(String codigo);
+
+  /// Envía un código al correo de la cuenta. Con [perdiLaApp], al confirmarlo
+  /// se quita la app de verificación (móvil perdido).
+  Future<void> enviarCodigoCorreo({required bool perdiLaApp});
+
+  /// Confirma el código del correo y abre la sesión.
+  Future<void> confirmarCodigoCorreo(String codigo);
 
   /// Borra la cuenta (RGPD) y cierra la sesión en este dispositivo.
   Future<void> eliminarCuenta(String id);
@@ -94,24 +107,71 @@ class CuentaSupabase implements ServicioCuenta {
         final pendiente = await _almacenamiento.getItem(
           key: _marcaRecuperacion,
         );
+        final estado = await _estadoSegundoPaso();
         return SesionCuenta(
           id,
           sesion.user.email ?? '',
           recuperando: pendiente == id,
-          faltaCodigo: _faltaCodigo(),
+          faltaCodigo: estado.falta,
+          conApp: estado.app,
+          conCorreo: estado.correo,
         );
       });
 
   // La app solo decide qué pantalla mostrar: quien manda es el servidor, que
   // rechaza toda petición sin el código aunque aquí no se pudiera leer.
-  bool _faltaCodigo() {
+  Future<({bool falta, bool app, bool correo})> _estadoSegundoPaso() async {
+    try {
+      final estado = await _cliente.rpc<Map<String, dynamic>?>(
+        'estado_segundo_paso',
+      );
+      if (estado != null) {
+        return (
+          falta: estado['falta'] == true,
+          app: estado['app'] == true,
+          correo: estado['correo'] == true,
+        );
+      }
+    } catch (_) {
+      // Sin red: se decide con lo que dice el token (solo la app).
+    }
     try {
       final nivel = _cliente.auth.mfa.getAuthenticatorAssuranceLevel();
-      return nivel.currentLevel == AuthenticatorAssuranceLevels.aal1 &&
+      final falta =
+          nivel.currentLevel == AuthenticatorAssuranceLevels.aal1 &&
           nivel.nextLevel == AuthenticatorAssuranceLevels.aal2;
+      return (falta: falta, app: falta, correo: false);
     } on AuthException {
-      return false;
+      return (falta: false, app: false, correo: false);
     }
+  }
+
+  Future<Map<String, dynamic>> _segundoPaso(Map<String, String> cuerpo) async {
+    try {
+      final respuesta = await _cliente.functions.invoke(
+        'segundo-paso',
+        body: cuerpo,
+      );
+      return Map<String, dynamic>.from(respuesta.data as Map);
+    } on FunctionException catch (e) {
+      final detalle = e.details;
+      throw ErrorCuenta(
+        detalle is Map && detalle['error'] is String
+            ? detalle['error'] as String
+            : 'No se pudo completar. Vuelve a intentarlo.',
+      );
+    }
+  }
+
+  @override
+  Future<void> enviarCodigoCorreo({required bool perdiLaApp}) =>
+      _segundoPaso({'accion': perdiLaApp ? 'perdi_la_app' : 'enviar'});
+
+  @override
+  Future<void> confirmarCodigoCorreo(String codigo) async {
+    await _segundoPaso({'accion': 'confirmar', 'codigo': codigo});
+    // Renovar avisa a la puerta, que vuelve a preguntar al servidor.
+    await _cliente.auth.refreshSession();
   }
 
   @override
