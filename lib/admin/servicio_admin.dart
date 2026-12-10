@@ -97,6 +97,9 @@ abstract interface class ServicioAdmin {
   Future<AltaVerificacion> altaVerificacion();
   Future<void> verificar(String factor, String codigo);
 
+  /// Quita la app de verificación de la cuenta (Auth exige el código antes).
+  Future<void> desactivarVerificacion();
+
   /// JSON de `admin_estadisticas`: totales, `mes` y `mes_anterior`, series de
   /// 12 meses (`[{mes, valor}]`), repartos (`{clave: valor}`) y `proximas`.
   Future<Map<String, dynamic>> estadisticas();
@@ -182,6 +185,14 @@ class AdminSupabase implements ServicioAdmin {
       friendlyName: 'App de verificación',
     );
     return (factor: alta.id, enlace: alta.totp!.uri, clave: alta.totp!.secret);
+  }
+
+  @override
+  Future<void> desactivarVerificacion() async {
+    final mfa = _cliente.auth.mfa;
+    for (final f in (await mfa.listFactors()).all) {
+      await mfa.unenroll(f.id);
+    }
   }
 
   @override

@@ -9,9 +9,16 @@ import 'package:squadra/tema/tema_squadra.dart';
 /// QR con una app como Google Authenticator o Duo Mobile; después, cada vez
 /// que se entra con contraseña, se pide el código de 6 cifras de esa app. La
 /// base de datos rechaza las funciones del panel sin este paso.
+/// Con [paraPanel] en falso es el alta desde «Mi perfil»: al confirmar el
+/// código cierra la pantalla devolviendo `true`.
 class VerificacionAdmin extends StatefulWidget {
-  const VerificacionAdmin({super.key, required this.servicio});
+  const VerificacionAdmin({
+    super.key,
+    required this.servicio,
+    this.paraPanel = true,
+  });
   final ServicioAdmin servicio;
+  final bool paraPanel;
 
   @override
   State<VerificacionAdmin> createState() => _VerificacionAdminState();
@@ -68,7 +75,12 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
     });
     try {
       await widget.servicio.verificar(factor, codigo);
-      if (mounted) setState(() => _estado = const Verificada());
+      if (!mounted) return;
+      if (!widget.paraPanel) {
+        Navigator.pop(context, true);
+        return;
+      }
+      setState(() => _estado = const Verificada());
     } catch (e) {
       _codigo.clear();
       if (mounted) {
@@ -85,7 +97,9 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
 
   @override
   Widget build(BuildContext context) {
-    if (_estado is Verificada) return PanelAdmin(servicio: widget.servicio);
+    if (_estado is Verificada && widget.paraPanel) {
+      return PanelAdmin(servicio: widget.servicio);
+    }
     final alta = _alta;
     return Scaffold(
       appBar: AppBar(title: const Text('Verificación en dos pasos')),
@@ -106,10 +120,12 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
                         color: TemaSquadra.accion,
                       ),
                       if (alta != null) ...[
-                        const Text(
-                          'Protege el panel de administración',
+                        Text(
+                          widget.paraPanel
+                              ? 'Protege el panel de administración'
+                              : 'Protege tu cuenta',
                           textAlign: TextAlign.center,
-                          style: TextStyle(
+                          style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.w700,
                           ),
@@ -120,6 +136,12 @@ class _VerificacionAdminState extends State<VerificacionAdmin> {
                           '2. Añade una cuenta escaneando este código QR.\n'
                           '3. Escribe el código de 6 cifras que te muestra.',
                         ),
+                        if (!widget.paraPanel)
+                          const Text(
+                            'Desde entonces, al entrar con tu contraseña te '
+                            'pediremos también el código de la app.',
+                            style: TextStyle(fontSize: 13),
+                          ),
                         Center(
                           child: Container(
                             color: Colors.white,

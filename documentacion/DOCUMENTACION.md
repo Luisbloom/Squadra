@@ -293,6 +293,7 @@ Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **57 
   - **Contraseñas:** mínimo de 8 caracteres en la app y en `supabase/config.toml`.
   En los paneles: DMARC de `lmpablos.com` pasa de `p=none` (registro compartido de IONOS) a un TXT propio con `p=quarantine`; Supabase Auth exige 8 caracteres (comprobado: rechaza 7 con `weak_password`) y el token de acceso caduca a los 15 minutos, así que una cuenta bloqueada pierde el acceso en ese plazo. La protección de contraseñas filtradas exige el plan Pro.
   - **Verificación en dos pasos para toda la app:** con la contraseña robada de una cuenta con app de verificación (sesión `aal1`) se podía usar la app como esa persona y hasta borrar su cuenta; el código solo se pedía en el panel. Ahora el servidor exige el código para todo: un *pre-request* de PostgREST (`privado.antes_de_cada_peticion`), una política restrictiva `segundo_paso` en cada tabla (lecturas y tiempo real) y en Storage, y `quienLlama` en las funciones. La app pide el código nada más entrar, también antes de cambiar la contraseña desde el enlace de recuperación (`20261210170000_verificacion_obligatoria.sql`, `lib/cuenta/pedir_codigo.dart`). Una tabla nueva sin la política hace fallar `test/supabase/verificacion_obligatoria.sql`.
+  - **Para cualquier usuario:** desde «Mi perfil», un interruptor activa la verificación en dos pasos (QR para Google Authenticator, Duo Mobile u otra app) o la quita tras confirmar (`lib/cuenta/interruptor_verificacion.dart`). Desde ese momento el servidor exige el código a esa cuenta, igual que al administrador.
   - Auth ya impide sin el código quitar la app de verificación y cambiar el correo o la contraseña (`insufficient_aal`, comprobado). Una invitación adivinada no sirve: va ligada al correo del invitado.
   - Se quitó de *Redirect URLs* la dirección de red local `http://192.168.1.133:5302/` (sin HTTPS): permitía a alguien en la misma red recibir un enlace de acceso ajeno.
 - **Funciones privadas.** Las del esquema `privado` no se pueden llamar desde fuera; los permisos de ejecución se revocan y se conceden explícitamente en cada migración.
@@ -488,7 +489,7 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Tipo | Qué cubre | Cómo se lanza |
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
-| Widget y unidad (145) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Widget y unidad (146) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
 | SQL (18 archivos) | Verificación en dos pasos obligatoria, administrador y sus borrados, códigos de invitación, tope de correos, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
 | Deno (6) | Segundo paso en las funciones, calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF, plantilla del correo | `deno test` en `supabase/functions/` |

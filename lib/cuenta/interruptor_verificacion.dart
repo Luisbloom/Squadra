@@ -1,0 +1,126 @@
+import 'package:flutter/material.dart';
+import 'package:squadra/admin/servicio_admin.dart';
+import 'package:squadra/admin/verificacion_admin.dart';
+import 'package:squadra/temporadas/marco_temporadas.dart';
+
+/// En «Mi perfil»: activar o quitar la verificación en dos pasos. Activarla
+/// abre el QR para la app del móvil; desde entonces el servidor exige el
+/// código en cada inicio de sesión (privado.antes_de_cada_peticion).
+class InterruptorVerificacion extends StatefulWidget {
+  const InterruptorVerificacion({
+    super.key,
+    required this.servicio,
+    this.bloqueado = false,
+  });
+  final ServicioAdmin servicio;
+  final bool bloqueado;
+
+  @override
+  State<InterruptorVerificacion> createState() =>
+      _InterruptorVerificacionState();
+}
+
+class _InterruptorVerificacionState extends State<InterruptorVerificacion> {
+  bool? _activa;
+  bool _ocupado = false;
+  String? _aviso;
+
+  @override
+  void initState() {
+    super.initState();
+    _leer();
+  }
+
+  Future<void> _leer() async {
+    try {
+      final estado = await widget.servicio.estadoVerificacion();
+      if (mounted) setState(() => _activa = estado is! SinVerificacion);
+    } catch (_) {
+      // Sin Supabase (tests) o sin red: no se ofrece el interruptor.
+    }
+  }
+
+  Future<void> _cambiar(bool activar) async {
+    setState(() {
+      _ocupado = true;
+      _aviso = null;
+    });
+    try {
+      if (activar) {
+        final hecha = await abrirPantallaTemporada<bool>(
+          context,
+          VerificacionAdmin(servicio: widget.servicio, paraPanel: false),
+        );
+        if (hecha == true && mounted) {
+          setState(() {
+            _activa = true;
+            _aviso = 'Verificación en dos pasos activada.';
+          });
+        }
+      } else if (await _confirmarQuitar()) {
+        await widget.servicio.desactivarVerificacion();
+        if (mounted) {
+          setState(() {
+            _activa = false;
+            _aviso = 'Verificación en dos pasos desactivada.';
+          });
+        }
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _aviso = 'No se pudo cambiar. Vuelve a intentarlo.');
+      }
+    } finally {
+      if (mounted) setState(() => _ocupado = false);
+    }
+  }
+
+  Future<bool> _confirmarQuitar() async =>
+      await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('¿Quitar la verificación en dos pasos?'),
+          content: const Text(
+            'Volverás a entrar solo con tu contraseña. Si alguien la '
+            'consigue, podrá entrar en tu cuenta.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancelar'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Quitar'),
+            ),
+          ],
+        ),
+      ) ??
+      false;
+
+  @override
+  Widget build(BuildContext context) {
+    final activa = _activa;
+    if (activa == null) return const SizedBox.shrink();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        SwitchListTile(
+          contentPadding: EdgeInsets.zero,
+          value: activa,
+          onChanged: _ocupado || widget.bloqueado ? null : _cambiar,
+          title: const Text('Verificación en dos pasos'),
+          subtitle: Text(
+            activa
+                ? 'Al entrar con tu contraseña te pedimos el código de tu app '
+                      'de verificación.'
+                : 'Pide también un código de una app del móvil, como Google '
+                      'Authenticator o Duo Mobile, además de la contraseña.',
+          ),
+        ),
+        if (_aviso case final aviso?)
+          Semantics(liveRegion: true, child: Text(aviso)),
+      ],
+    );
+  }
+}
