@@ -69,6 +69,7 @@
   }
   form.addEventListener('input', pintar);
   form.addEventListener('change', pintar);
+  form.addEventListener('submit', function (e) { e.preventDefault(); });
 
   // Entradas escalonadas, una vez, al aparecer.
   var grupos = ['.l-seccion .l-titulo', '.l-cabecera-seccion .l-enlace-dorado', '.l-intro', '.l-tarjeta', '.l-linea li',
