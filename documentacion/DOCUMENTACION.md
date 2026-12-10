@@ -291,7 +291,7 @@ Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **56 
 ` suelto en el título de una actividad colaba propiedades o eventos falsos (con enlaces) en el calendario suscrito de todo el equipo. Ahora se escapa cualquier salto de línea y se quitan los caracteres de control (`calendario/ics.ts`).
   - **Agotamiento del cupo de correo:** una sola cuenta podía disparar 200 correos al día a direcciones cualquiera y dejar a todos sin correos de confirmación, recuperación de contraseña y recibos. Ahora los avisos de la app tienen un tope de 30 al día por cuenta y de 60 para la plataforma (`20261210160000_limite_correos.sql`).
   - **Contraseñas:** mínimo de 8 caracteres en la app y en `supabase/config.toml`.
-  Quedan como acciones en los paneles: DMARC de `lmpablos.com` en `p=none` (conviene `p=quarantine`), el mismo mínimo de 8 en Supabase Auth y, si se quiere que bloquear una cuenta corte el acceso antes, bajar la caducidad del token (hoy 1 h). La protección de contraseñas filtradas exige el plan Pro.
+  En los paneles: DMARC de `lmpablos.com` pasa de `p=none` (registro compartido de IONOS) a un TXT propio con `p=quarantine`; Supabase Auth exige 8 caracteres (comprobado: rechaza 7 con `weak_password`) y el token de acceso caduca a los 15 minutos, así que una cuenta bloqueada pierde el acceso en ese plazo. La protección de contraseñas filtradas exige el plan Pro.
 - **Funciones privadas.** Las del esquema `privado` no se pueden llamar desde fuera; los permisos de ejecución se revocan y se conceden explícitamente en cada migración.
 
 ![Políticas RLS en el panel de Supabase](capturas/supabase-rls.jpg)
