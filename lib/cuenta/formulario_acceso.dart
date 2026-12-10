@@ -581,6 +581,9 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
                                   if (presenta) const QueEsSquadra(),
                                 ],
                               ),
+                              // Contrapeso de la marca: el contenido queda centrado
+                              // en el alto, no pegado abajo.
+                              const SizedBox(height: 40),
                             ],
                           ),
                         ),
