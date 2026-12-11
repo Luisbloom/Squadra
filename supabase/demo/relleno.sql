@@ -67,7 +67,7 @@ join auth.users u on u.email=r.correo
 join public.miembros m on m.usuario_id=u.id
 join public.actividades a on a.temporada_id=m.temporada_id
 where a.temporada_id='d0000000-0000-4000-8000-000000000001'
-  and a.titulo='Partido contra AD Los Rosales' and a.fecha=date '2026-11-28'
+  and a.titulo='Partido contra AD Los Rosales' and a.fecha=current_date - 2
 on conflict (actividad_id,usuario_id) do nothing;
 
 commit;

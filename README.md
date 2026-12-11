@@ -40,7 +40,7 @@ flutter pub get
 flutter run -d chrome --web-port=5301 --dart-define-from-file=.dart_tool/demo-local/.env
 ```
 
-El script crea un Supabase independiente llamado `squadra-demo-local`, aplica las migraciones, carga los tres equipos de muestra y comprueba el acceso de siete cuentas. La API está en el puerto 55321 y PostgreSQL en el 55322. El script regenera los datos de las **tres temporadas locales de demo** cada vez que se ejecuta. Guarda la contraseña de esas cuentas en `.dart_tool/demo-local/cuentas_prueba.json`. Para preparar solo los datos, ejecuta el script sin opciones.
+El script crea un Supabase independiente llamado `squadra-demo-local`, aplica las migraciones, carga los tres equipos de muestra y comprueba el acceso de siete cuentas. La API está en el puerto 44321 y PostgreSQL en el 44322 (fuera del rango 49152-65535, que Windows puede reservarse al reiniciar). El script regenera los datos de las **tres temporadas locales de demo** cada vez que se ejecuta. Guarda la contraseña de esas cuentas en `.dart_tool/demo-local/cuentas_prueba.json`. Para preparar solo los datos, ejecuta el script sin opciones.
 
 Con `-Probar` también ejecuta todos los archivos SQL de `test/supabase` y los dos recorridos de servicios Flutter. Con Chrome y el ChromeDriver de la misma versión, usa `./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA_AL_EJECUTABLE` para añadir los recorridos de agenda y foto de perfil. Puedes indicar la ruta al ejecutable de la CLI con `-Supabase`. Para detener los servicios y conservar los datos ejecuta `supabase stop --workdir .dart_tool/demo-local`.
 
