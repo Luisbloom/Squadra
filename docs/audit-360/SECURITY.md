@@ -52,7 +52,7 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 - **Ficheros sensibles que alguna vez hayan estado en Git** (`.env`, `google-services.json`, `adminsdk`, `.jks`, `cuentas_prueba`): ninguno.
 - **Dependencias:** OSV-Scanner sobre `pubspec.lock` no encuentra ninguna vulnerabilidad conocida en los 127 paquetes.
 - **App:** solo lleva la clave publicable de Supabase.
-  - `google-services.json` está en `.gitignore`. Sus claves de Firebase son públicas por diseño, aunque conviene restringirlas en la consola de Google Cloud.
+  - `google-services.json` está en `.gitignore`. Sus claves de Firebase son públicas por diseño; la de Android está restringida desde el 04/12 al paquete `com.lmpablos.squadra` y a la huella de su certificado.
 
 ## Web
 

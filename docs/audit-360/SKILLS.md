@@ -2,7 +2,7 @@
 
 ## Skills
 
-No se ha instalado ninguna skill nueva. Las oficiales que pide el prompt para las tecnologías del proyecto ya estaban instaladas, en el proyecto (`.claude/skills`) o en el usuario. Instalar otras repetidas solo habría gastado contexto.
+No se ha instalado ninguna skill nueva. Las oficiales recomendadas para las tecnologías del proyecto ya estaban instaladas, en el proyecto (`.claude/skills`) o en el usuario. Instalar otras repetidas solo habría gastado contexto.
 
 | Skill | Procedencia | Dónde | Uso en esta auditoría |
 |---|---|---|---|

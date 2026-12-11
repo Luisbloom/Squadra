@@ -1,9 +1,9 @@
 # Auditoría 360 de Squadra — 2026-12-03
 
-**Proyecto:** Flutter 3.47 (web y APK) + Supabase (Postgres, RLS, Auth, Storage, Realtime, pg_cron y 6 Edge Functions en Deno) + Stripe en modo prueba + Resend + Firebase Cloud Messaging + Cloudflare Pages.
+**Proyecto:** Flutter 3.47 (web y APK) + Supabase (Postgres, RLS, Auth, Storage, Realtime, pg_cron y 6 Edge Functions en Deno en el momento de la auditoría; hoy son 10) + Stripe en modo prueba + Resend + Firebase Cloud Messaging + Cloudflare Pages.
 
 - Rama: `auditoria-360`, que parte de `continuacion-squadra` en 5166604.
-- Durante la auditoría en producción solo se hicieron lecturas. Después, **con tu autorización**, se desplegaron las 3 migraciones, `pagar-con-tarjeta` y la web, comprobando antes y después la visibilidad de cada usuario real ([PENDING.md](PENDING.md)).
+- Durante la auditoría en producción solo se hicieron lecturas. Después, **con autorización del autor del proyecto**, se desplegaron las 3 migraciones, `pagar-con-tarjeta` y la web, comprobando antes y después la visibilidad de cada usuario real ([PENDING.md](PENDING.md)).
 
 ## Resumen
 
@@ -26,7 +26,7 @@
   - la capacidad del plan alojado;
   - más de 1.000 usuarios simultáneos;
   - el comportamiento ante fallos reales de Stripe, Resend o FCM de extremo a extremo;
-  - un recorrido visual completo.
+  - un recorrido visual completo (hecho después, el 10-11/12, con Playwright).
   Ver [PENDING.md](PENDING.md).
 
 ## Método
@@ -56,13 +56,13 @@
 | Carta y póster | Código | Widgets | H-10 |
 | Web publicada | Cabeceras | `curl -I` | H-06 |
 | Dependencias y secretos | `pub outdated`, OSV y búsqueda en el historial | — | — |
-| Interfaz visual y accesibilidad | **No** en esta pasada | Tests de widgets con `Semantics` ya existentes | — |
+| Interfaz visual y accesibilidad | **No** en esta pasada; después, 28 recorridos de Playwright (10-11/12) | Tests de widgets con `Semantics` ya existentes | — |
 
 ## Documentos
 
 - [FINDINGS.md](FINDINGS.md): hallazgos con causa, evidencia y estado.
 - [CHANGES.md](CHANGES.md): qué se cambió y por qué.
-- [PENDING.md](PENDING.md): **lo que necesita tu autorización** y lo que queda por hacer.
+- [PENDING.md](PENDING.md): lo que se desplegó, lo que se hizo en los paneles y las pruebas que no se ejecutaron.
 - [SECURITY.md](SECURITY.md), [TEST_RESULTS.md](TEST_RESULTS.md), [LOAD_TESTS.md](LOAD_TESTS.md), [CONCURRENCY.md](CONCURRENCY.md), [PERFORMANCE.md](PERFORMANCE.md), [SCALABILITY.md](SCALABILITY.md), [COST_ANALYSIS.md](COST_ANALYSIS.md), [MONITORING.md](MONITORING.md), [SKILLS.md](SKILLS.md) y [MIROFISH.md](MIROFISH.md).
 
 Esto no garantiza que el proyecto esté libre de errores o vulnerabilidades. Es lo que se ha podido comprobar con las pruebas descritas.

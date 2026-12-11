@@ -30,9 +30,9 @@ Cómo se usan:
 - No hay ninguna llamada a un LLM por usuario ni por petición, así que se pueden simular miles de usuarios gratis.
 - Incluye comportamientos humanos imperfectos: doble pulsación, respuestas cambiadas, acciones sin permiso y abandono (iteraciones que salen sin escribir nada).
 
-Faltan, porque necesitan recorridos de navegador o de varias sesiones:
-- sesión caducada en mitad de una operación;
-- conexión lenta;
-- cambio de permisos durante la sesión.
+Quedaron fuera de k6, porque necesitan recorridos de navegador o de varias sesiones:
+- **sesión caducada en mitad de una operación:** cubierta después con la prueba de widget de `puerta_cuenta_test` (un diálogo abierto se cierra al terminar la sesión, H-13) y con los recorridos de Playwright del 10-11/12 (sesión cerrada en otra pestaña);
+- **cambio de permisos durante la sesión:** RLS consulta el cargo en cada petición, así que quitar a alguien de un equipo le corta el acceso en la siguiente (ver [SECURITY.md](SECURITY.md));
+- **conexión lenta:** sin probar.
 
 Ver [PENDING.md](PENDING.md).
