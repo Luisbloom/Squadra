@@ -771,7 +771,8 @@ class _FilaActividad extends StatelessWidget {
           Wrap(
             spacing: 8,
             children: [
-              if (!temporada.archivada)
+              // Con el acta guardada la convocatoria queda fija en el servidor.
+              if (!temporada.archivada && actividad.acta == null)
                 SegmentedButton<bool>(
                   segments: const [
                     ButtonSegment(
