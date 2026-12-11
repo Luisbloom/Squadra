@@ -1,6 +1,8 @@
 import 'dart:math';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:squadra/comun/intencion_web.dart';
 import 'package:squadra/tema/carpeta.dart';
 import 'package:squadra/tema/tema_squadra.dart';
 
@@ -69,6 +71,23 @@ class BarraSquadra extends StatelessWidget {
         color: TemaSquadra.tinta,
       ),
     );
+    // En la web, la marca de Squadra lleva a la landing (en la APK no hay).
+    Widget aLanding(Widget hijo) => !kIsWeb
+        ? hijo
+        : Semantics(
+            link: true,
+            label: 'Squadra, volver a la portada',
+            excludeSemantics: true,
+            child: Tooltip(
+              message: 'Ir a la portada',
+              child: InkWell(
+                onTap: volverALanding,
+                borderRadius: BorderRadius.circular(8),
+                child: hijo,
+              ),
+            ),
+          );
+    final logo = escudo ?? aLanding(const MarcaSquadra());
     if (pestanas != null) {
       return Container(
         height: 64,
@@ -86,7 +105,7 @@ class BarraSquadra extends StatelessWidget {
                 onPressed: alVolver,
                 icon: const Icon(Icons.arrow_back),
               ),
-            escudo ?? const MarcaSquadra(),
+            logo,
             // Con poco ancho, el escudo basta y las pestañas ganan el sitio.
             if (ancho >= 1280)
               ConstrainedBox(
@@ -120,13 +139,17 @@ class BarraSquadra extends StatelessWidget {
               onPressed: alVolver,
               icon: const Icon(Icons.arrow_back),
             ),
-          escudo ?? const MarcaSquadra(),
+          logo,
           // Nombre y detalle ocupan el hueco; la acción queda pegada a la derecha.
           Expanded(
             child: Row(
               spacing: 10,
               children: [
-                Flexible(child: marca),
+                Flexible(
+                  child: escudo == null && nombre == 'SQUADRA'
+                      ? aLanding(marca)
+                      : marca,
+                ),
                 if (detalle != null && amplio)
                   Flexible(
                     child: Text(
