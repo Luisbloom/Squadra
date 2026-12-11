@@ -55,6 +55,7 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 | 10/12 | Claude | Escaneo 360 de seguridad con ataques locales: corregidas la inyección en el calendario (`
 | 10/12 | Claude | Verificación en dos pasos para toda la app: con solo la contraseña de una cuenta con app de verificación se podía usar la app y borrar la cuenta. Pre-request de PostgREST, políticas restrictivas, comprobación en las funciones y pantalla del código al entrar | Reproducido y bloqueado con ataques locales; probado en el navegador (código erróneo, correcto y recarga) |
 | 10/12 | Claude | Cualquier usuario puede activar o quitar la verificación en dos pasos desde «Mi perfil» (reutiliza la pantalla del QR del panel) | Probado en el navegador: activar, salir y entrar con código, y quitar; la política de privacidad lo recoge |
+| 10-11/12 | Claude y Codex | Landing pública con la carta de jugador idéntica a la de la app y fotos propias generadas por Codex a partir de un encargo escrito por Claude. Acceso y Mi perfil rediseñados, retoques en toda la app, CSP completa y direcciones profesionales para cada pantalla, con 28 recorridos automáticos en escritorio y móvil | Estilo de la landing (web de comunidad, sin capturas), qué fotos usar, «Desarrollada por…» en el pie, que la raíz sea siempre la landing y que cada pantalla tenga su dirección; autorizar cada publicación |
 ` suelto), el agotamiento del cupo de correo (200 correos al día desde una cuenta) y la contraseña mínima (8) | Validado con pruebas de ataque; DMARC `p=quarantine`, mínimo de 8 en Auth y token de 15 min aplicados en los paneles |
 
 En total, 114 commits entre el 20 y el 30 de noviembre de 2026 y 162 hasta el 4 de diciembre, sin contar las fusiones de ramas.
@@ -88,6 +89,10 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 | La demo local fallaba por acentos estropeados y por una primera suscripción de Realtime perdida | Ejecutando la demo desde cero | El script pasa el SQL por archivo y «calienta» Realtime antes de las pruebas |
 | `dart format` reformateó archivos que no se habían tocado | Revisando `git status` | Se deshizo; solo se formatean los archivos editados |
 | La auditoría encontró que la agenda se releía entera con cada «Voy» y que algunos diálogos sobrevivían al cierre de sesión | Auditoría 360 del 03/12, con agentes independientes | Releer solo la actividad que cambió y cerrar los diálogos con la sesión, cada uno con su prueba |
+| El parámetro `?alta` de «Crea tu equipo» se quedaba en la dirección: al cerrar sesión volvía a salir el registro | Revisión 360 pedida por el autor | La app lo lee una vez y lo quita; después, cada paso tiene su dirección (`/alta`, `/entrar`) |
+| Unas reglas de `_redirects` hacían que Cloudflare redirigiera `/entrar` a la raíz y «Entrar» devolvía a la landing | Comprobando cada dirección con `curl` justo después de publicar | Quitadas en minutos: el modo SPA de Pages ya sirve todas las rutas |
+| Al registrarse, escribir el nombre ponía en rojo el correo y la contraseña sin haberlos tocado | Al rehacer las capturas de la documentación | El formulario de acceso valida como los demás: tras el primer intento de enviar |
+| Si la sesión se cerraba con una temporada abierta, la temporada pisaba la dirección del acceso | Barrido de «cagadas» pedido por el autor tras echar en falta una salida a la landing | La pantalla solo escribe la dirección si sigue siendo la suya |
 
 ---
 
@@ -108,4 +113,5 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 - **El enunciado y el plan en el repositorio** hacen que cada sesión nueva arranque con el contexto correcto.
 - **Con el diseño, una maqueta aprobada vale más que una descripción:** ante la duda, la IA debe enseñar capturas pronto en vez de iterar a ciegas.
 - **La seguridad tiene que estar en la base de datos**, no en la app: la IA tiende a poner la regla en la interfaz y hay que llevarla al servidor y probarla con peticiones directas.
+- **Publicar no es terminar:** tras cada despliegue hay que comprobar en producción cada dirección y cada flujo, no solo que la compilación haya subido.
 - **Las claves nunca pasan por el chat ni por Git:** se guardan en `.env` fuera del repositorio y se verifican por huella.

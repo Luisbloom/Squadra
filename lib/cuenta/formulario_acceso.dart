@@ -237,7 +237,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
       onDisposeAction: AutofillContextAction.cancel,
       child: Form(
         key: _formulario,
-        autovalidateMode: AutovalidateMode.onUserInteraction,
+        autovalidateMode: AutovalidateMode.onUserInteractionIfError,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [

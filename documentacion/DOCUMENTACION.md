@@ -50,7 +50,9 @@ Además de lo que pide el enunciado, Squadra añade asistencia y convocatoria po
 
 Las capturas de la app están hechas con la demo local (`scripts/demo-local.ps1`): la temporada «Liga de invierno 2026-27» con 14 miembros, cuotas, gastos y la convocatoria de la jornada 8.
 
-### 2.1 Acceso
+### 2.1 Landing y acceso
+
+En el navegador, `squadra.lmpablos.com` abre siempre una **landing pública**, con o sin sesión. Explica la app con la estética de Squadra: la carta de jugador que el visitante personaliza, las secciones con sus colores y fotos propias generadas con IA. Desde ella, «Entrar» lleva a `/entrar` y «Crea tu equipo» a `/alta`. Dentro de la app, el logo de Squadra de la barra vuelve a la landing. La APK no tiene landing: abre directamente el acceso.
 
 Quien entra sin conocer la app ve qué es antes de iniciar sesión. Se puede entrar con correo y contraseña (con confirmación por correo y recuperación de contraseña) o con Google. En móvil, la explicación es un bloque plegable encima del formulario.
 
@@ -234,6 +236,30 @@ flowchart LR
 | `plantilla/` | La carta de jugador y su foto |
 | `tema/` | Colores, tipografías y componentes comunes (carpeta, mosaicos, barras) |
 | `comun/` | Avisos por correo y push, fechas, identificadores, estados de lectura y la ubicación en la URL de la web |
+
+### La web: direcciones, landing y cabeceras
+
+Cada pantalla de la web tiene su dirección y su título de pestaña. Al recargar se vuelve a la misma pantalla, y el botón atrás del navegador cierra la pantalla abierta.
+
+| Dirección | Pantalla |
+|---|---|
+| `/` | Landing (HTML estático, `web/index.html` y `web/landing/`) |
+| `/entrar`, `/alta`, `/recuperar`, `/nueva-clave` | Acceso, registro, pedir el enlace y nueva contraseña |
+| `/temporadas` | Mis temporadas |
+| `/temporada/<id>` y `/temporada/<id>/<sección>` | Portada y secciones (`agenda`, `gastos`, `tesoreria`, `documentos`, `plantilla`) |
+| `/mi-perfil` | Mi perfil |
+| `/unirse/<código>` | Unirse con un código de invitación (también sin sesión: se abre al entrar) |
+
+- `web/arranque.js` decide qué cargar. En la raíz, la landing. En cualquier otra dirección, la app Flutter (`usePathUrlStrategy`).
+- Lo que llega a la raíz con datos se reenvía a la app sin perderlos: Google, confirmación de correo, recuperación de contraseña y los enlaces antiguos con almohadilla (`/#/temporada/…`, `/#/unirse/…`).
+- Cada pantalla escribe su dirección con `UbicacionWeb.ir` (`lib/comun/ubicacion.dart`), sin añadir historial.
+- Los correos, los avisos push y la vuelta de Stripe llevan a la pantalla de la app, nunca a la landing.
+- Cloudflare Pages sirve `index.html` en cualquier dirección (modo SPA, sin `404.html` ni `_redirects`).
+- `web/_headers` añade una política de seguridad de contenido (CSP) completa:
+  - solo scripts propios y el motor CanvasKit de Flutter, sin código en línea;
+  - conexiones solo a Supabase y a las fuentes de Flutter;
+  - ninguna web puede incrustarla;
+  - además, `Permissions-Policy`, `nosniff` y HSTS.
 
 Cada módulo separa la **pantalla** (widgets), el **servicio** (las llamadas a Supabase detrás de una interfaz, que en las pruebas se sustituye por un doble) y la **lógica pura** (reparto, saldos, alineación), que se prueba sin red.
 
@@ -483,7 +509,7 @@ Las claves secretas nunca llegan a la app. El secreto del cron vive en Vault, de
 |---|---|---|
 | Base de datos, Auth, Storage, Realtime | Supabase alojado | `supabase db push` aplica las migraciones pendientes |
 | Edge Functions | Supabase | `supabase functions deploy <nombre> --no-verify-jwt` (cada función comprueba su propia autorización) |
-| Web | Cloudflare Pages, dominio `squadra.lmpablos.com` | `flutter build web --dart-define-from-file=configuracion/.env` y subida de `build/web` |
+| Web | Cloudflare Pages, dominio `squadra.lmpablos.com` | `flutter build web --dart-define-from-file=configuracion/.env` y `wrangler pages deploy build/web --project-name squadra-club`. Modo SPA: no añadir `404.html` ni `_redirects`, porque Pages redirigiría `/entrar` a la raíz. Las cabeceras de seguridad van en `web/_headers` |
 | Android | APK firmado | `flutter build apk --release`, con el identificador `com.lmpablos.squadra` y la firma de `key.properties` |
 
 Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la conciliación de recordatorios o recibos dudosos, están en el [README](../README.md).
@@ -495,7 +521,7 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Tipo | Qué cubre | Cómo se lanza |
 |---|---|---|
 | Análisis estático | Sin avisos | `flutter analyze` |
-| Widget y unidad (153) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
+| Widget y unidad (154) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
 | SQL (21 archivos) | Verificación en dos pasos obligatoria, verificación por correo, vigencia del código del administrador, registro de accesos y borrados, códigos de invitación, tope de correos, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
 | Deno (6) | Segundo paso en las funciones, calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF, plantilla del correo | `deno test` en `supabase/functions/` |
@@ -536,6 +562,7 @@ Con dos sesiones abiertas a la vez (dos perfiles de navegador):
 - **El servidor manda.** Permisos, importes, estados y reparto se deciden en PostgreSQL; la app muestra solo lo que el cargo permite, pero no es la barrera.
 - **Céntimos enteros** en toda la cadena, de la base de datos a Stripe.
 - **Rectificar en vez de editar** el dinero, para conservar el historial.
+- **Landing aparte de la app.** La raíz de la web es una página estática ligera, sin capturas de la app, que no carga Flutter hasta que se entra. Cada pantalla de la app tiene su dirección limpia.
 - **Estética propia**, la carpeta del entrenador, cartas de jugador y mosaicos de colores por sección, con tipografías Anton, Barlow, Teko y Kalam.
 
 **Limitaciones conocidas:**
@@ -545,3 +572,4 @@ Con dos sesiones abiertas a la vez (dos perfiles de navegador):
 - Una subida que se abandona a medias deja una reserva invisible que no se limpia sola.
 - Todo funciona en los planes gratuitos: Resend envía hasta 100 correos al día entre la app y Auth, y la capacidad de Supabase está estimada, no medida en el proyecto alojado ([auditoría](../docs/audit-360/SCALABILITY.md)).
 - La APK se reparte a mano; Squadra no se publica en Google Play.
+- La dirección de una temporada lleva su identificador interno (`/temporada/<uuid>`), porque las temporadas no tienen un nombre corto único.

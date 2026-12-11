@@ -29,7 +29,11 @@ La documentación técnica completa está en [DOCUMENTACION.md](DOCUMENTACION.md
 
 ## 1. Entrar en Squadra
 
-Al abrir la web se ve el acceso. Se entra con correo y contraseña o con Google. Desde aquí también se recupera la contraseña.
+Al abrir `squadra.lmpablos.com` se ve la landing, que explica qué es Squadra. «Entrar» lleva al acceso (`/entrar`) y «Crea tu equipo» a la ficha de inscripción (`/alta`). En la app de Android se empieza directamente en el acceso.
+
+![Landing de Squadra en el navegador](capturas/recorrido/00-landing.jpg)
+
+En el acceso se entra con correo y contraseña o con Google. Desde aquí también se recupera la contraseña, y el logo de arriba vuelve a la landing. Las capturas de la landing y del acceso son del 11 de diciembre, con el diseño definitivo.
 
 ![Pantalla de acceso](capturas/recorrido/01-acceso.jpg)
 
