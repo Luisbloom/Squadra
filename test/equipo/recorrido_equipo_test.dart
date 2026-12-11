@@ -339,7 +339,7 @@ void main() {
       expect(copiado, visible);
       expect(find.text('Código copiado'), findsOneWidget);
       await _pulsar(tester, find.text('Copiar enlace'));
-      expect(copiado, 'https://squadra.lmpablos.com/#/unirse/$visible');
+      expect(copiado, 'https://squadra.lmpablos.com/unirse/$visible');
       expect(leerCodigoInvitacion(copiado!), club.codigos.first);
       tester.view.resetViewInsets();
       await _pulsar(tester, find.text('Volver al equipo'));

@@ -83,6 +83,9 @@ class _MisTemporadasState extends State<MisTemporadas> {
         _abrir(unirse: true, codigo: codigo);
       } else if (UbicacionWeb.tomar() case final ubicacion?) {
         _abrir(temporadaId: ubicacion.temporada, seccion: ubicacion.seccion);
+      } else {
+        UbicacionWeb.guardar(null);
+        if (UbicacionWeb.tomarPerfil()) widget.alPerfil();
       }
     });
   }

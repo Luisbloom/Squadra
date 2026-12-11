@@ -36,7 +36,6 @@
   transition: opacity .4s ease;
 }
 #landing[hidden] { display: none; }
-#landing.saliendo { opacity: 0; pointer-events: none; }
 :where(#landing) *, :where(#landing) *::before, :where(#landing) *::after { box-sizing: border-box; }
 :where(#landing) :where(h1, h2, h3, p, ul, ol, figure) { margin: 0; padding: 0; }
 :where(#landing) :where(ul, ol) { list-style: none; }

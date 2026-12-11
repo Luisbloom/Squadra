@@ -10,7 +10,22 @@ void main() {
       final ruta = UbicacionWeb.ruta(id, seccion);
       expect(UbicacionWeb.leer(ruta), (temporada: id, seccion: seccion));
     }
-    expect(UbicacionWeb.ruta(null), '/');
+    expect(UbicacionWeb.ruta(null), '/temporadas');
+  });
+
+  test('las secciones van con su nombre visible y entienden el antiguo', () {
+    expect(
+      UbicacionWeb.ruta(id, SeccionTemporada.balance),
+      '/temporada/$id/tesoreria',
+    );
+    expect(
+      UbicacionWeb.ruta(id, SeccionTemporada.miembros),
+      '/temporada/$id/plantilla',
+    );
+    expect(UbicacionWeb.leer('/temporada/$id/balance'), (
+      temporada: id,
+      seccion: SeccionTemporada.balance,
+    ));
   });
 
   test('rutas ajenas o rotas no abren nada', () {

@@ -5,11 +5,18 @@ import 'package:squadra/temporadas/servicio_secciones.dart';
 /// Temporada y sección abiertas. `seccion` null es la portada.
 typedef Ubicacion = ({String temporada, SeccionTemporada? seccion});
 
-/// En la web, la temporada y la sección abiertas van en la URL
-/// (`#/temporada/<id>/<seccion>`) para volver a ellas al recargar.
+/// En la web, cada pantalla tiene su dirección (`/entrar`, `/temporadas`,
+/// `/temporada/<id>/<seccion>`, `/mi-cuenta`…) y su título de pestaña, y al
+/// recargar se vuelve a ella. La raíz `/` es la landing (web/arranque.js).
 abstract final class UbicacionWeb {
   static Ubicacion? _pendiente;
   static String? _invitacion;
+  static bool _perfil = false;
+
+  static const rutaPerfil = '/mi-cuenta';
+
+  /// La última dirección escrita, para volver a ella al cerrar una pantalla.
+  static ({String ruta, String? titulo})? actual;
 
   /// Lee la URL con la que se cargó la página. Se llama en `main`, antes de
   /// que Flutter pueda reescribirla.
@@ -18,6 +25,29 @@ abstract final class UbicacionWeb {
     final ruta = PlatformDispatcher.instance.defaultRouteName;
     _pendiente = leer(ruta);
     _invitacion = leerInvitacion(ruta);
+    _perfil = Uri.tryParse(ruta)?.path == rutaPerfil;
+  }
+
+  /// Si la página se cargó en Mi cuenta, una sola vez.
+  static bool tomarPerfil() {
+    final perfil = _perfil;
+    _perfil = false;
+    return perfil;
+  }
+
+  /// Escribe [ruta] en la dirección (sin añadir historial) y pone el título.
+  static void ir(String ruta, {String? titulo}) {
+    if (!kIsWeb) return;
+    actual = (ruta: ruta, titulo: titulo);
+    SystemNavigator.routeInformationUpdated(
+      uri: Uri(path: ruta),
+      replace: true,
+    );
+    SystemChrome.setApplicationSwitcherDescription(
+      ApplicationSwitcherDescription(
+        label: titulo == null ? 'Squadra' : '$titulo · Squadra',
+      ),
+    );
   }
 
   /// El código del enlace de invitación (`#/unirse/<código>`), una sola vez.
@@ -42,18 +72,27 @@ abstract final class UbicacionWeb {
     return ubicacion;
   }
 
-  static void guardar(String? temporada, [SeccionTemporada? seccion]) {
-    if (!kIsWeb) return;
-    SystemNavigator.routeInformationUpdated(
-      uri: Uri(path: ruta(temporada, seccion)),
-      replace: true,
-    );
-  }
+  static void guardar(String? temporada, [SeccionTemporada? seccion]) => ir(
+    ruta(temporada, seccion),
+    titulo: temporada == null
+        ? 'Mis temporadas'
+        : seccion?.etiqueta ?? 'Inicio',
+  );
 
   static String ruta(String? temporada, [SeccionTemporada? seccion]) =>
       temporada == null
-      ? '/'
-      : '/temporada/$temporada${seccion == null ? '' : '/${seccion.name}'}';
+      ? '/temporadas'
+      : '/temporada/$temporada${seccion == null ? '' : '/${tramo(seccion)}'}';
+
+  /// La sección en la dirección con el nombre que se ve: «Tesorería» es
+  /// `tesoreria` y «Plantilla» `plantilla` (no los nombres internos).
+  static String tramo(SeccionTemporada seccion) => seccion.etiqueta
+      .toLowerCase()
+      .replaceAll('á', 'a')
+      .replaceAll('é', 'e')
+      .replaceAll('í', 'i')
+      .replaceAll('ó', 'o')
+      .replaceAll('ú', 'u');
 
   /// Lee `/temporada/<id>[/<seccion>]`; cualquier otra cosa es null.
   static Ubicacion? leer(String ruta) {
@@ -63,7 +102,10 @@ abstract final class UbicacionWeb {
     }
     if (!RegExp(r'^[0-9a-fA-F-]{36}$').hasMatch(partes[1])) return null;
     final seccion = partes.length == 3
-        ? SeccionTemporada.values.where((s) => s.name == partes[2]).firstOrNull
+        // También el nombre interno, el de los enlaces antiguos (/balance…).
+        ? SeccionTemporada.values
+              .where((s) => tramo(s) == partes[2] || s.name == partes[2])
+              .firstOrNull
         : null;
     return (temporada: partes[1], seccion: seccion);
   }

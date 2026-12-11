@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:squadra/comun/ubicacion.dart';
 import 'package:squadra/cuenta/intencion_web.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
@@ -35,12 +36,36 @@ class FormularioAcceso extends StatefulWidget {
 }
 
 class _FormularioAccesoState extends State<FormularioAcceso> {
-  // «Crea tu equipo» en la landing llega con ?alta y abre la inscripción.
+  // Cada paso tiene su dirección; al recargar se vuelve al mismo.
   late _Paso _paso = widget.recuperacion != null
       ? _Paso.cambiarClave
-      : tomarAlta()
-      ? _Paso.alta
-      : _Paso.entrar;
+      : !kIsWeb
+      ? _Paso.entrar
+      : switch (Uri.base.path) {
+          '/alta' => _Paso.alta,
+          '/recuperar' => _Paso.pedirEnlace,
+          _ => _Paso.entrar,
+        };
+
+  void _anunciar() => switch (_paso) {
+    _Paso.entrar => UbicacionWeb.ir('/entrar', titulo: 'Entrar'),
+    _Paso.alta => UbicacionWeb.ir('/alta', titulo: 'Crear cuenta'),
+    _Paso.pedirEnlace => UbicacionWeb.ir(
+      '/recuperar',
+      titulo: 'Recuperar contraseña',
+    ),
+    _Paso.cambiarClave => UbicacionWeb.ir(
+      '/nueva-clave',
+      titulo: 'Nueva contraseña',
+    ),
+  };
+
+  @override
+  void initState() {
+    super.initState();
+    _anunciar();
+  }
+
   var _formulario = GlobalKey<FormState>();
   final _nombre = TextEditingController();
   final _correo = TextEditingController();
@@ -55,6 +80,7 @@ class _FormularioAccesoState extends State<FormularioAcceso> {
     FocusManager.instance.primaryFocus?.unfocus();
     setState(() {
       _paso = paso;
+      _anunciar();
       _formulario = GlobalKey<FormState>();
       _clave.clear();
       _nombre.clear();
