@@ -22,7 +22,8 @@ self.addEventListener("push", (evento) => {
 self.addEventListener("notificationclick", (evento) => {
   evento.notification.close();
   const ruta = evento.notification.data?.ruta ?? "/";
-  const destino = new URL("../#" + (ruta.startsWith("/") ? ruta : "/"), self.location.href).href;
+  // La raíz es la landing: sin ruta concreta, el aviso abre la app.
+  const destino = new URL(ruta.startsWith("/") && ruta !== "/" ? ruta : "/entrar", self.location.origin).href;
   evento.waitUntil((async () => {
     const abiertas = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const app = new URL("../", self.location.href).href;

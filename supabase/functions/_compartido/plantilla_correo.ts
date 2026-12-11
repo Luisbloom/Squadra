@@ -17,14 +17,15 @@ function escapar(texto: string) {
 export function plantillaCorreo(asunto: string, texto: string, tipo: TipoCorreo): string {
   const { seccion, titulo, accion } = presentacion[tipo];
   const importe = tipo === "recibo" && /^Pago confirmado: ([\d.,\s]+€)$/.exec(asunto);
-  let enlace = webSquadra;
+  // La raíz es la landing: los correos abren la app.
+  let enlace = `${webSquadra}entrar`;
   const parrafos = texto.trim().split(/\r?\n\s*\r?\n/).map((parte) => {
     const corto = (tipo === "invitacion" && /^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(parte)) ||
       (tipo === "seguridad" && /^\d{6}$/.test(parte));
     const codigo = corto ||
       (tipo === "invitacion" && /^[\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12}$/i.test(parte));
     // El botón de la invitación abre Squadra con el código ya escrito.
-    if (codigo && tipo === "invitacion") enlace = `${webSquadra}#/unirse/${encodeURIComponent(parte)}`;
+    if (codigo && tipo === "invitacion") enlace = `${webSquadra}unirse/${encodeURIComponent(parte)}`;
     const estilo = corto
       ? "padding:16px;background:#f7f3e7;border-left:4px solid #e8c25a;font-family:Consolas,monospace;font-size:30px;font-weight:bold;letter-spacing:4px;"
       : codigo

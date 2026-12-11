@@ -3,6 +3,7 @@ import 'package:squadra/agenda/servicio_agenda.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:squadra/comun/ubicacion.dart';
 import 'package:squadra/cuenta/formulario_acceso.dart';
 import 'package:squadra/cuenta/pantalla_mi_cuenta.dart';
 import 'package:squadra/cuenta/pedir_codigo.dart';
@@ -183,16 +184,24 @@ class _AreaCuentaState extends State<_AreaCuenta> {
           servicioEquipo: widget.servicioEquipo,
           servicioAgenda: widget.servicioAgenda,
           alCaducar: widget.alCaducar,
-          alPerfil: () => abrirPantallaTemporada<void>(
-            context,
-            PantallaMiCuenta(
-              sesion: widget.sesion,
-              servicio: widget.servicio,
-              alCaducar: widget.alCaducar,
-              servicioTemporadas: widget.servicioTemporadas,
-              servicioEquipo: widget.servicioEquipo,
-            ),
-          ),
+          alPerfil: () async {
+            final antes = UbicacionWeb.actual;
+            UbicacionWeb.ir(UbicacionWeb.rutaPerfil, titulo: 'Mi cuenta');
+            await abrirPantallaTemporada<void>(
+              context,
+              PantallaMiCuenta(
+                sesion: widget.sesion,
+                servicio: widget.servicio,
+                alCaducar: widget.alCaducar,
+                servicioTemporadas: widget.servicioTemporadas,
+                servicioEquipo: widget.servicioEquipo,
+              ),
+            );
+            // Al cerrar sesión desde aquí, la dirección ya es la del acceso.
+            if (UbicacionWeb.actual?.ruta != UbicacionWeb.rutaPerfil) return;
+            if (antes == null) return UbicacionWeb.guardar(null);
+            UbicacionWeb.ir(antes.ruta, titulo: antes.titulo);
+          },
         ),
       ),
     ),

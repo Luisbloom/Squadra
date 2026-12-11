@@ -37,6 +37,8 @@ dependencies:
   supabase_flutter: 2.18.3
   flutter_localizations:
     sdk: flutter
+  flutter_web_plugins:
+    sdk: flutter
   file_picker: ^13.4.1
   http: ^1.6.0
   url_launcher: ^6.3.3

@@ -1,22 +1,28 @@
 // Puerta de entrada. Va en un archivo propio para que la política de
 // seguridad (CSP) no tenga que permitir scripts en línea.
-// - /         la landing, siempre (con o sin sesión).
-// - /entrar   la app: acceso, o el club si ya hay sesión.
-// - /alta     la app abriendo la ficha de inscripción.
+// - /            la landing, siempre (con o sin sesión).
+// - cualquier otra dirección es la app, que pone la suya (/entrar, /alta,
+//   /temporadas, /temporada/<id>/<sección>, /mi-cuenta, /unirse/<código>…).
 (function () {
-  var ruta = location.pathname.replace(/\/+$/, '');
-  if (ruta === '/entrar' || ruta === '/alta') {
+  if (location.pathname !== '/') {
     var app = document.createElement('script');
     app.src = '/flutter_bootstrap.js';
     app.async = true;
     document.body.appendChild(app);
     return;
   }
-  // Lo que llega a la raíz con parámetros es para la app: confirmación de
-  // correo, Google, recuperar contraseña, invitaciones (#/unirse/…), avisos y
-  // enlaces antiguos. También la app instalada (PWA) de antes del cambio.
+  // Lo que llega a la raíz con datos es para la app:
+  // - enlaces antiguos con almohadilla (/#/temporada/…, /#/unirse/…) pasan a
+  //   su dirección limpia;
+  // - Google, confirmación de correo y recuperar contraseña (?code=…, #error…)
+  //   van al acceso conservándolos;
+  // - la app instalada (PWA) de antes del cambio también.
   var forzada = location.search === '?landing';
   var instalada = matchMedia('(display-mode: standalone)').matches;
+  if (!forzada && location.hash.indexOf('#/') === 0) {
+    location.replace(location.hash.slice(1) + location.search);
+    return;
+  }
   if (!forzada && (location.search || location.hash || instalada)) {
     location.replace('/entrar' + location.search + location.hash);
     return;

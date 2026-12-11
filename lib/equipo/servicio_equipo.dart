@@ -138,7 +138,7 @@ String mostrarCodigoInvitacion(String codigo) => codigo.length == 8
 
 /// Enlace que lleva el QR: abre Squadra con «Unirse con código» relleno.
 String enlaceInvitacion(String codigo) =>
-    'https://squadra.lmpablos.com/#/unirse/${mostrarCodigoInvitacion(codigo)}';
+    'https://squadra.lmpablos.com/unirse/${mostrarCodigoInvitacion(codigo)}';
 
 class EquipoSupabase implements ServicioEquipo {
   EquipoSupabase({SupabaseClient? cliente})
