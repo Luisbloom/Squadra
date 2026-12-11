@@ -1,21 +1,12 @@
-// Landing web: el paso a la app Flutter (que no se carga hasta entonces), la
+// Landing web: el paso a la app Flutter (en /entrar y /alta), la
 // convocatoria del móvil, la carta del visitante, el menú y las entradas.
 (function () {
   var landing = document.getElementById('landing');
   landing.classList.add('l-js');
 
-  // Entrar: arranca Flutter y quita la landing.
-  var arrancada = false;
+  // Entrar y Crea tu equipo llevan a la app, cada una con su dirección.
   function entrar(evento) {
-    if (arrancada) return;
-    arrancada = true;
-    // «Crea tu equipo» abre la inscripción: la app lee ?alta al arrancar.
-    if (evento.currentTarget.dataset.entrar === 'alta') history.replaceState(null, '', '?alta');
-    var app = document.createElement('script');
-    app.src = 'flutter_bootstrap.js';
-    document.body.appendChild(app);
-    landing.classList.add('saliendo');
-    setTimeout(function () { window.scrollTo(0, 0); landing.remove(); }, 400);
+    location.assign(evento.currentTarget.dataset.entrar === 'alta' ? '/alta' : '/entrar');
   }
   landing.querySelectorAll('[data-entrar]').forEach(function (b) { b.addEventListener('click', entrar); });
 
