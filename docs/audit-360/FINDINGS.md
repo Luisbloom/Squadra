@@ -35,7 +35,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 - **Impacto:** spam con la reputación del dominio, cuota de Resend agotada (plan gratuito: 100 correos/día) y nadie recibe invitaciones ni recibos.
 - **Solución:** como mucho 5 temporadas nuevas al día por cuenta y 40 invitaciones al día por temporada, con un cerrojo consultivo para que dos peticiones simultáneas no se salten el límite. Error `54000` con un mensaje claro.
 - **Prueba:** `test/supabase/limites_antispam.sql`.
-- **Riesgo residual:** 3 temporadas × 40 invitaciones = 120 > 100/día de Resend. Ver PENDING (límite global o plan de pago).
+- **Riesgo residual (cerrado el 10/12):** 3 temporadas × 40 invitaciones = 120 > 100/día de Resend. `20261210160000_limite_correos.sql` limita los correos que pide la app a 30 al día por cuenta y 60 en total, por debajo del tope de Resend.
 
 ### H-21 · RLS que evalúa una función por fila (ALTO) · Corregido
 - **Evidencia (prueba de volumen):** `select count(*) from actividades` como jugador, que es lo mismo que `GET /rest/v1/actividades?select=id` sin filtro, tarda **29 ms con 1.000 usuarios y 254 ms con 10.000**. Crece en línea con el total de filas de todos los equipos. Cualquier cuenta puede pedirla en bucle: es barata para el cliente y cara para el servidor.
@@ -68,7 +68,7 @@ Estados: **Corregido** (con prueba), **Pendiente** (en [PENDING.md](PENDING.md))
 
 ### H-06 · Cabeceras de seguridad (MEDIO) · Corregido (en producción desde 2026-12-03)
 - **Evidencia:** `curl -I https://squadra.lmpablos.com/` solo devuelve `nosniff` y `referrer-policy`.
-- **Solución:** `web/_headers` con `X-Frame-Options: DENY`, `frame-ancestors 'none'` y HSTS. No se añade una CSP completa porque Flutter web carga fuentes y wasm externos; necesitaría su propio ensayo.
+- **Solución:** `web/_headers` con `X-Frame-Options: DENY`, `frame-ancestors 'none'` y HSTS. La CSP completa llegó el 10/12 (`web/_headers` y `web/arranque.js`), probada en local y en producción sin violaciones.
 
 ### H-11 · Tesorería sin paginar (MEDIO) · Corregido
 - `gastos`, `pagos`, `cuotas`, `salidas` y `documentos` se piden sin `.range()`. El balance se calcula en el cliente.
@@ -105,7 +105,7 @@ Aviso del Security Advisor. Se activa en *Authentication → Policies*. Según l
 
 ### H-17, H-20 · Aceptados
 - **H-17:** los índices están sin usar porque producción tiene pocos datos; las consultas por temporada los necesitarán.
-- **H-20:** justificado en H-05.
+- **H-20:** justificado en H-05. El 11/12 se intentó fijar el `search_path` para callar el aviso y se retiró antes de publicarlo, porque devolvía la lentitud de la agenda.
 
 ### Descartados
 - **H-15:** `repartos` tiene una clave ajena a `miembros` sin cascada y ninguna función borra miembros, así que no puede existir un participante que ya no sea miembro.

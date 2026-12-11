@@ -6,7 +6,7 @@ Estado: **terminado y en producción** (2026-12-04). La migración y la función
 
 - **Titular:** proyecto académico, sin actividad comercial. No hay razón social ni NIF. Se identifica como «el autor del proyecto», con un correo de contacto.
 - **Edad mínima: 14 años.** Es la edad del consentimiento digital en España (art. 7 LOPDGDD). Un menor de 14 necesita que su padre, madre o tutor gestione la cuenta.
-- **Contacto:** `privacidad@avisos.lmpablos.com`. **Hay que crear ese buzón o redirigirlo en IONOS.** El correo estará en una sola constante para poder cambiarlo.
+- **Contacto:** `privacidad@avisos.lmpablos.com`. El buzón recibe correo desde el 2026-12-04 (ver abajo). La dirección está en una sola constante para poder cambiarla.
 - **Borrar la cuenta** desde «Mi cuenta». Lo exige el derecho de supresión del RGPD.
 
 ## Skills

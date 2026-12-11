@@ -371,152 +371,151 @@ class _FormularioCuotaState extends State<FormularioCuota> {
       final i = _importeDe(u);
       return s == null || i == null ? null : s + i;
     });
-    return AlertDialog(
-      title: const Text('Nuevo cobro'),
-      content: SizedBox(
-        width: 440,
+    // El mismo marco que Nuevo gasto o Nueva actividad, con el color de Tesorería.
+    return PopScope(
+      canPop: !_guardando,
+      child: MarcoClub(
+        color: TemaSquadra.colorBalance,
+        panel: true,
+        titulo: 'Nuevo cobro',
+        descripcion:
+            'Cada persona lo verá en su Tesorería y podrá pagarlo con tarjeta.',
+        etiquetaVolver: 'Volver a tesorería',
+        alVolver: _guardando ? null : () => Navigator.pop(context),
         child: Form(
           key: _formulario,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              spacing: 12,
-              children: [
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            spacing: 12,
+            children: [
+              TextFormField(
+                controller: _concepto,
+                enabled: !_guardando,
+                autofocus: true,
+                inputFormatters: [LengthLimitingTextInputFormatter(120)],
+                textCapitalization: TextCapitalization.sentences,
+                decoration: const InputDecoration(
+                  labelText: 'Concepto',
+                  hintText: 'Cuota de diciembre, inscripción, equipación…',
+                ),
+                validator: (valor) => (valor ?? '').trim().isEmpty
+                    ? 'Escribe el concepto del cobro.'
+                    : null,
+              ),
+              if (!_distintos)
                 TextFormField(
-                  controller: _concepto,
+                  controller: _importe,
                   enabled: !_guardando,
-                  autofocus: true,
-                  inputFormatters: [LengthLimitingTextInputFormatter(120)],
-                  textCapitalization: TextCapitalization.sentences,
+                  keyboardType: const TextInputType.numberWithOptions(
+                    decimal: true,
+                  ),
                   decoration: const InputDecoration(
-                    labelText: 'Concepto',
-                    hintText: 'Cuota de diciembre, inscripción, equipación…',
+                    labelText: 'Importe por persona',
+                    suffixText: '€',
+                    hintText: '0,00',
                   ),
-                  validator: (valor) => (valor ?? '').trim().isEmpty
-                      ? 'Escribe el concepto del cobro.'
-                      : null,
+                  onChanged: (_) => setState(() {}),
+                  validator: (valor) {
+                    final total = leerEuros(valor ?? '');
+                    if (total == null) {
+                      return 'Escribe un importe como 15,00.';
+                    }
+                    if (total <= 0) return 'El importe debe ser positivo.';
+                    return null;
+                  },
                 ),
-                if (!_distintos)
-                  TextFormField(
-                    controller: _importe,
-                    enabled: !_guardando,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      decimal: true,
-                    ),
-                    decoration: const InputDecoration(
-                      labelText: 'Importe por persona',
-                      suffixText: '€',
-                      hintText: '0,00',
-                    ),
-                    onChanged: (_) => setState(() {}),
-                    validator: (valor) {
-                      final total = leerEuros(valor ?? '');
-                      if (total == null) {
-                        return 'Escribe un importe como 15,00.';
-                      }
-                      if (total <= 0) return 'El importe debe ser positivo.';
-                      return null;
-                    },
-                  ),
-                SwitchListTile(
-                  contentPadding: EdgeInsets.zero,
-                  value: _distintos,
-                  onChanged: _guardando
-                      ? null
-                      : (valor) => setState(() {
-                          _distintos = valor;
-                          // Se parte del importe común para no reescribirlo.
-                          for (final c in _importes.values) {
-                            if (c.text.isEmpty) c.text = _importe.text;
-                          }
-                        }),
-                  title: const Text('Un importe distinto para cada uno'),
+              SwitchListTile(
+                contentPadding: EdgeInsets.zero,
+                value: _distintos,
+                onChanged: _guardando
+                    ? null
+                    : (valor) => setState(() {
+                        _distintos = valor;
+                        // Se parte del importe común para no reescribirlo.
+                        for (final c in _importes.values) {
+                          if (c.text.isEmpty) c.text = _importe.text;
+                        }
+                      }),
+                title: const Text('Un importe distinto para cada uno'),
+              ),
+              OutlinedButton.icon(
+                onPressed: _guardando ? null : _elegirLimite,
+                icon: const Icon(Icons.event_outlined),
+                label: Text(
+                  _limite == null
+                      ? 'Fecha límite (opcional)'
+                      : 'Pagar antes del ${fechaCorta(_limite!)}',
                 ),
-                OutlinedButton.icon(
-                  onPressed: _guardando ? null : _elegirLimite,
-                  icon: const Icon(Icons.event_outlined),
-                  label: Text(
-                    _limite == null
-                        ? 'Fecha límite (opcional)'
-                        : 'Pagar antes del ${fechaCorta(_limite!)}',
-                  ),
-                ),
-                Text(
-                  total != null && total > 0
-                      ? 'A quién (${_elegidos.length}): cobrarás '
-                            '${euros(total)} en total'
-                      : 'A quién',
-                  style: Theme.of(context).textTheme.titleSmall,
-                ),
-                for (final m in widget.miembros)
-                  Row(
-                    children: [
-                      Expanded(
-                        child: CheckboxListTile(
-                          contentPadding: EdgeInsets.zero,
-                          dense: true,
-                          controlAffinity: ListTileControlAffinity.leading,
-                          value: _elegidos.contains(m.usuarioId),
-                          onChanged: _guardando
-                              ? null
-                              : (marcado) => setState(
-                                  () => marcado == true
-                                      ? _elegidos.add(m.usuarioId)
-                                      : _elegidos.remove(m.usuarioId),
-                                ),
-                          title: Text(
-                            m.nombre +
-                                (m.usuarioId == widget.cuenta ? ' (tú)' : ''),
-                          ),
+              ),
+              Text(
+                total != null && total > 0
+                    ? 'A quién (${_elegidos.length}): cobrarás '
+                          '${euros(total)} en total'
+                    : 'A quién',
+                style: Theme.of(context).textTheme.titleSmall,
+              ),
+              for (final m in widget.miembros)
+                Row(
+                  children: [
+                    Expanded(
+                      child: CheckboxListTile(
+                        contentPadding: EdgeInsets.zero,
+                        dense: true,
+                        controlAffinity: ListTileControlAffinity.leading,
+                        value: _elegidos.contains(m.usuarioId),
+                        onChanged: _guardando
+                            ? null
+                            : (marcado) => setState(
+                                () => marcado == true
+                                    ? _elegidos.add(m.usuarioId)
+                                    : _elegidos.remove(m.usuarioId),
+                              ),
+                        title: Text(
+                          m.nombre +
+                              (m.usuarioId == widget.cuenta ? ' (tú)' : ''),
                         ),
                       ),
-                      if (_distintos && _elegidos.contains(m.usuarioId))
-                        SizedBox(
-                          width: 96,
-                          child: TextField(
-                            controller: _importes[m.usuarioId],
-                            enabled: !_guardando,
-                            keyboardType: const TextInputType.numberWithOptions(
-                              decimal: true,
-                            ),
-                            decoration: InputDecoration(
-                              isDense: true,
-                              suffixText: '€',
-                              labelText: 'Importe de ${m.nombre}',
-                              floatingLabelBehavior:
-                                  FloatingLabelBehavior.never,
-                            ),
-                            onChanged: (_) => setState(() {}),
+                    ),
+                    if (_distintos && _elegidos.contains(m.usuarioId))
+                      SizedBox(
+                        width: 96,
+                        child: TextField(
+                          controller: _importes[m.usuarioId],
+                          enabled: !_guardando,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
                           ),
+                          decoration: InputDecoration(
+                            isDense: true,
+                            suffixText: '€',
+                            labelText: 'Importe de ${m.nombre}',
+                            floatingLabelBehavior: FloatingLabelBehavior.never,
+                          ),
+                          onChanged: (_) => setState(() {}),
                         ),
-                    ],
-                  ),
-                if (_error != null)
-                  Semantics(
-                    liveRegion: true,
-                    child: Text(
-                      _error!,
-                      style: TextStyle(
-                        color: Theme.of(context).colorScheme.error,
                       ),
+                  ],
+                ),
+              if (_error != null)
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: TextStyle(
+                      color: Theme.of(context).colorScheme.error,
                     ),
                   ),
-              ],
-            ),
+                ),
+              if (_guardando)
+                const LinearProgressIndicator(semanticsLabel: 'Creando cobro'),
+              FilledButton(
+                onPressed: _guardando ? null : _enviar,
+                child: const Text('Crear cobro'),
+              ),
+            ],
           ),
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _guardando ? null : () => Navigator.pop(context),
-          child: const Text('Cancelar'),
-        ),
-        FilledButton(
-          onPressed: _guardando ? null : _enviar,
-          child: const Text('Crear cobro'),
-        ),
-      ],
     );
   }
 }

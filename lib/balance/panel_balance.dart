@@ -324,11 +324,9 @@ class _PanelBalanceState extends State<PanelBalance> {
   Future<void> _nuevaCuota(List<MiembroEquipo> miembros) async {
     if (_ocupado) return;
     String? creadaId;
-    final creada = await showDialog<bool>(
-      context: context,
-      useRootNavigator: false,
-      barrierDismissible: false,
-      builder: (_) => FormularioCuota(
+    final creada = await abrirPanel<bool>(
+      context,
+      FormularioCuota(
         cuenta: widget.cuenta,
         miembros: [
           for (final m in miembros)
