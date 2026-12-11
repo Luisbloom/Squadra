@@ -1,6 +1,6 @@
-# Pendiente y acciones que necesitan autorización
+# Despliegues, acciones en paneles y pruebas no ejecutadas
 
-## Desplegado en producción (2026-12-03, con tu autorización)
+## Desplegado en producción (2026-12-03, con autorización del autor)
 
 1. **Las 3 migraciones:** `20261204090000_limites_e_indices`, `20261204100000_rls_por_conjunto` y `20261204110000_agenda_por_actividad`.
    - Antes y después se sacó la huella de visibilidad de cada usuario real en las 15 tablas (`equivalencia_rls.sql` dentro de una transacción con `rollback`).
@@ -16,9 +16,9 @@
 
 **También el 2026-12-04, en la web (`c7fe883`) y en otra APK:** H-11, H-13, H-14 y el resto de H-12.
 
-**Efecto del límite de H-03 en tus pruebas:** cada pasada de `test/supabase/recorrido_real_test.dart` crea 4 temporadas con la cuenta `prueba.responsable`. Contra producción solo podrá pasarse **una vez al día**. En la pila local se puede repetir envejeciendo esas altas (`update miembros set incorporado_el = incorporado_el - interval '1 day'` de las cuentas `prueba.*`).
+**Efecto del límite de H-03 en las pruebas:** cada pasada de `test/supabase/recorrido_real_test.dart` crea 4 temporadas con la cuenta `prueba.responsable`. Contra producción solo podrá pasarse **una vez al día**. En la pila local se puede repetir envejeciendo esas altas (`update miembros set incorporado_el = incorporado_el - interval '1 day'` de las cuentas `prueba.*`).
 
-## Lo haces tú en un panel
+## Acciones en los paneles de los servicios
 
 - **H-02: descartado.** La protección de contraseñas filtradas requiere el plan Pro de Supabase y el proyecto no usará planes de pago.
 - ~~**Resend:** verificar un dominio propio~~. Hecho: `avisos.lmpablos.com` tiene SPF y DKIM verificados y el DMARC de `lmpablos.com`. Desde 2026-12-04 también recibe `privacidad@avisos.lmpablos.com`.
@@ -31,14 +31,15 @@
 | Id | Por qué no se ha corregido ya | Qué haría falta |
 |---|---|---|
 | ~~H-12 (resto), H-11, H-13, H-14~~ | Corregidos y publicados el 2026-12-04 (ver FINDINGS) | — |
-| H-03 (residual) | Aceptado. El plan gratuito de Resend (100 correos al día) es menor que lo que permiten los límites por cuenta. Si se llega al tope, los correos de ese día quedan `rechazado` y la app sigue funcionando. No se pasará a un plan de pago | — |
+| ~~H-03 (residual)~~ | Cerrado el 10/12: los correos de la app tienen un tope de 30 al día por cuenta y 60 en total, por debajo de los 100 de Resend | — |
 
 ## Pruebas que no se han ejecutado
 
 - **Carga contra Supabase alojado:** prohibido por las normas de la auditoría y descartado por el usuario. La capacidad del plan gratuito está **estimada**, no medida (ver [SCALABILITY.md](SCALABILITY.md)).
 - **Pico de 2.500 usuarios y niveles de 2.500, 5.000 y 10.000:** no se pasó de 1.000 porque ese nivel ya mostraba degradación antes de optimizar, y en este PC el generador y el servidor comparten CPU. Con el mismo PC no darían una medida fiable.
 - **Aguante largo (15 min o más):** solo se hicieron ejecuciones de 3–4 min.
-- **Recorrido visual de todas las pantallas con navegador o emulador (Playwright, Flutter Driver):** no se hizo en esta pasada. Los tests de widgets (138) cubren los flujos. Los recorridos de Chrome que ya existen están en `scripts/demo-local.ps1 -Chrome`.
-- **Stripe con Stripe CLI y Resend real:** no hubo envíos ni cobros. Se usan los tests de Node con proveedores simulados (6 pruebas) y los SQL de idempotencia del recibo.
+- **Conexión lenta o inestable:** no se ha simulado (ni con k6 ni en el navegador).
+- ~~**Recorrido visual de todas las pantallas con navegador**~~: hecho después de la auditoría. El 10-11/12 se pasaron 28 recorridos de Playwright en escritorio y móvil (recarga, atrás, enlaces profundos, sesión cerrada en otra pestaña e invitaciones) y el 11/12 se capturaron todas las pantallas para `documentacion/RECORRIDO.md`. Las pruebas de widget son ya 154.
+- **Stripe con Stripe CLI:** no se usó. Los cobros reales en modo prueba se comprobaron a mano en Stripe y Resend (ver `docs/plan.md`, T5 y recibos en PDF), además de los tests de Node con proveedores simulados y los SQL de idempotencia del recibo.
 - **Resiliencia ante 429/500 de proveedores externos:** cubierta por código y tests unitarios (backoff de la cola push, estado `incierto` de los correos), no con fallos provocados de extremo a extremo.
 - ~~**`test/supabase/demo.sql`**~~: la demo local se regeneró el 2026-12-09 con `scripts/demo-local.ps1 -Probar` y pasa, junto con los otros SQL y los dos recorridos reales.

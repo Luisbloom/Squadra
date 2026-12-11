@@ -39,3 +39,15 @@
 ## No ejecutado
 
 Ver [PENDING.md](PENDING.md#pruebas-que-no-se-han-ejecutado).
+
+## Estado al 11/12/2026
+
+| Prueba | Resultado |
+|---|---|
+| `flutter analyze` | Sin avisos |
+| `flutter test` | 154 superadas, 2 omitidas |
+| Deno (6 archivos de `supabase/functions`) | 15 superadas |
+| SQL (`test/supabase/*.sql`, 21 archivos) | Todos pasan en la demo regenerada, `demo.sql` incluido (H-18 resuelto al regenerar) |
+| Recorridos reales (`scripts/demo-local.ps1 -Probar`) | 2 de 2 |
+| Playwright (web publicada y local) | 28 recorridos en escritorio y móvil |
+| Ataques de inyección SQL (`scripts/ataques_inyeccion.mjs`) | 58 de 58 frenados |

@@ -50,10 +50,10 @@ try {
     $toml = @'
 project_id = "squadra-demo-local"
 [api]
-port = 55321
+port = 44321
 [db]
-port = 55322
-shadow_port = 55320
+port = 44322
+shadow_port = 44320
 major_version = 17
 [studio]
 enabled = false
@@ -79,7 +79,7 @@ verify_enabled = true
     Comprobar-Salida 'estado del Supabase local'
     $estado = $salida | Out-String | ConvertFrom-Json
     $url = [uri]$estado.API_URL
-    if (!$url.IsLoopback -or $url.Port -ne 55321) { throw 'La API no es la demo local esperada.' }
+    if (!$url.IsLoopback -or $url.Port -ne 44321) { throw 'La API no es la demo local esperada.' }
     $publica = $estado.PUBLISHABLE_KEY
     if (!$publica) { $publica = $estado.ANON_KEY }
     if (!$publica) { throw 'Falta la clave publica del Supabase local.' }

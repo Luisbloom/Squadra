@@ -1,0 +1,10 @@
+# La landing y las páginas legales son públicas; la app va detrás del acceso.
+User-agent: *
+Allow: /
+Disallow: /temporadas
+Disallow: /temporada/
+Disallow: /mi-perfil
+Disallow: /unirse/
+Disallow: /nueva-clave
+
+Sitemap: https://squadra.lmpablos.com/sitemap.xml

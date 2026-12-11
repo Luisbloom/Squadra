@@ -224,6 +224,9 @@ void main() {
     await _montar(tester, agenda, cargo: 'jugador');
     expect(find.text('MVP · Marcos'), findsOneWidget);
     expect(find.text('Votar MVP'), findsNothing);
+    // Con acta la convocatoria es fija: ya no se responde Voy / No voy.
+    expect(find.text('Voy'), findsNothing);
+    expect(find.text('No voy'), findsNothing);
   });
 
   testWidgets('el jugador responde y la capitana convoca por partido', (

@@ -66,3 +66,7 @@ supabase/.temp/
 
 # Configuración de Firebase del proyecto (se descarga de la consola)
 android/app/google-services.json
+
+# Generador de los PDF de la documentación
+scripts/documentacion-pdf/node_modules/
+scripts/documentacion-pdf/*.html
