@@ -1,12 +1,10 @@
 -- Revisión final: avisos del asesor de Supabase.
 
--- Columnas calculadas de la agenda: solo llaman a funciones de `privado` con
--- el esquema escrito, pero sin search_path fijo el asesor las marca
--- (function_search_path_mutable).
-alter function public.lista_convocados(public.actividades) set search_path = '';
-alter function public.lista_espera(public.actividades) set search_path = '';
-alter function public.titulares_partido(public.actividades) set search_path = '';
-alter function public.mvp_partido(public.actividades) set search_path = '';
+-- Las columnas calculadas de la agenda (lista_convocados, lista_espera,
+-- titulares_partido, mvp_partido) siguen sin search_path fijo a propósito:
+-- con SET, Postgres no las integra en la consulta y la agenda se vuelve
+-- mucho más lenta (auditoría 360, H-05 y H-20). Solo llaman a funciones de
+-- `privado` con el esquema escrito.
 
 -- Claves foráneas sin índice que las cubra (unindexed_foreign_keys): al
 -- borrar una actividad o una cuenta, Postgres busca las filas que dependen.

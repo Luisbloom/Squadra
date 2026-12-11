@@ -12,7 +12,7 @@ No se ha instalado ninguna skill nueva. Las oficiales que pide el prompt para la
 | `dart-run-static-analysis`, `flutter-add-widget-test` | flutter/agent-plugins | proyecto | Análisis estático y test de widget del formulario de temporada |
 | `security-audit` | anthropics | proyecto | Método aplicado a mano: superficie de ataque, autorización y abuso de coste |
 | `resend`, `email-best-practices` | resend/resend-skills | usuario | Límites del plan, idempotencia y diferencia entre «aceptado» y «entregado» |
-| `webapp-testing` | anthropics/skills | usuario | No usada en esta pasada: no se hizo recorrido de navegador (ver PENDING) |
+| `webapp-testing` | anthropics/skills | usuario | No usada en esta pasada. Después (10-11/12) sirvió para los 28 recorridos de Playwright y las capturas de la documentación |
 
 **Sin instalar, a propósito:**
 - `stripe-best-practices` (stripe/ai): Stripe está solo en modo prueba (`sk_test_` obligatorio en el código) y la revisión del webhook se hizo con su propio test.

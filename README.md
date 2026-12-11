@@ -1,6 +1,10 @@
 # Squadra
 
-Aplicación Flutter para coordinar una temporada de fútbol sala en Android y web. Incluye invitaciones y roles, agenda en directo, asistencia, convocatorias, cuotas, caja del equipo y documentos privados.
+Aplicación Flutter para coordinar la temporada de un equipo de fútbol sala en Android y web: invitaciones y cargos, agenda en directo con asistencia, convocatoria y lista de espera, alineación, acta y MVP, gastos compartidos, cuotas con Stripe, caja del equipo, documentos privados, verificación en dos pasos y panel de administración.
+
+- Web publicada: <https://squadra.lmpablos.com>
+- Qué hace la app: [docs/requisitos.md](docs/requisitos.md) · Estado del trabajo: [docs/plan.md](docs/plan.md)
+- Documentación técnica, recorrido de uso y bitácora de IA (con sus PDF): [documentacion/](documentacion/)
 
 ## Arrancar la aplicación
 
@@ -57,11 +61,13 @@ Para los avisos push genera las claves VAPID con `deno run supabase/functions/pu
 Para los avisos en la APK hace falta un proyecto de Firebase con la app `com.lmpablos.squadra`. Su `google-services.json` va a `android/app/` (no se sube a git; sin él la APK compila sin avisos). La clave de su cuenta de servicio se guarda como secreto `FIREBASE_SERVICE_ACCOUNT` (el JSON en una línea, con `project_id`, `client_email` y `private_key`).
 
 ```powershell
-foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta','recibo') {
+foreach ($funcion in 'avisos','pagar-con-tarjeta','stripe-webhook','recordatorios','calendario','push','eliminar-cuenta','recibo','segundo-paso','admin') {
     supabase functions deploy $funcion --no-verify-jwt
     if ($LASTEXITCODE -ne 0) { throw "Falló el despliegue de $funcion" }
 }
 ```
+
+El panel de administración solo lo ven las cuentas dadas de alta a mano en `privado.superadmins` desde el SQL Editor (`insert into privado.superadmins (usuario_id) values ('UUID_DE_LA_CUENTA');`). Para entrar, esa cuenta necesita la verificación en dos pasos activada.
 
 Al actualizar una instalación anterior, publica las migraciones de cuotas y de cobros exclusivos por Stripe, las funciones y la app en la misma ventana de actualización. Los clientes antiguos necesitan actualizarse para enviar el importe que vio el jugador. Si una reserva de tarjeta anterior quedó sin identificador de sesión, contrasta su identificador de pago con los registros de Stripe antes de resolverla. Una reserva incierta se mantiene bloqueada para evitar un segundo cobro.
 
@@ -82,7 +88,7 @@ En el SQL Editor del **proyecto de pruebas**, ejecuta los scripts de [supabase/d
 | Cobros individuales | Hay doce cuotas mensuales de 15 €, dos cargos de equipación de 17,50 € y 22 €, y una inscripción vencida de 20 €. Marcos ve tres cargos por un total de 57 €. |
 | Caja y Stripe | La caja empieza en 0 € y faltan 239,50 € por cobrar. Si Marcos paga su inscripción de 20 € en Stripe de prueba, quedan 219,50 € pendientes y entran exactamente 20 € en caja. |
 
-Las direcciones de demo terminan en `.test`. Para comprobar la entrega del recibo utiliza una cuenta con un buzón de prueba que controles. Los fallos de correo, el reenvío del evento firmado, la caducidad de Checkout y la recuperación de la reserva tienen pruebas independientes.
+Las direcciones de demo terminan en `.test`. Para comprobar que llega el recibo utiliza una cuenta con un buzón de prueba que controles. Los fallos de correo, el reenvío del evento firmado, la caducidad de Checkout y la recuperación de la reserva tienen pruebas independientes.
 
 ## Datos, permisos y sincronización
 
@@ -99,21 +105,30 @@ erDiagram
     actividades ||--o{ asistencias : recoge
     temporadas ||--o{ gastos : registra
     gastos ||--o{ repartos : "se reparte en"
+    actividades ||--o| actas : resultado
+    actividades ||--o{ estadisticas_partido : "goles y asistencias"
+    actividades ||--o{ votos_mvp : "un voto por convocado"
+    gastos ||--o{ rectificaciones_gasto : "conserva versiones"
     temporadas ||--o{ cuotas : cobra
+    cuotas ||--o{ cargos_cuota : "un cargo por persona"
     cuotas ||--o{ pagos : recibe
+    temporadas ||--o{ salidas_caja : reembolsos
     temporadas ||--o{ fichas_documentos : guarda
+    miembros ||--o| calendarios : "enlace .ics"
 ```
 
-| Enunciado | Squadra | Restricciones clave |
-|---|---|---|
-| `profiles` | `perfiles` | Una fila por cuenta de Auth |
-| `trips` | `temporadas` | `archivada_el`; cambiar fechas falla si deja actividades fuera |
-| `trip_members` | `miembros` | PK (`temporada_id`, `usuario_id`): nadie es miembro dos veces |
-| `trip_invitations` | `invitaciones` | Caducan a los 7 días; usada y revocada son excluyentes |
-| `activities` | `actividades` | El autor debe ser miembro (FK compuesta) |
-| `expenses` | `gastos` | Autor y pagador deben ser miembros de la misma temporada (FK compuestas) |
-| `expense_splits` | `repartos` | PK (`gasto_id`, `usuario_id`) y `orden` único; cada participante es miembro de la temporada del gasto |
-| `trip_documents` | `fichas_documentos` | Archivo en el bucket privado `documentos-temporada` |
+| Tabla | Restricciones clave |
+|---|---|
+| `perfiles` | Una fila por cuenta de Auth |
+| `temporadas` | `archivada_el`; cambiar fechas falla si deja actividades fuera |
+| `miembros` | PK (`temporada_id`, `usuario_id`): nadie es miembro dos veces |
+| `invitaciones` | Código corto de un solo uso; caducan a los 7 días; usada y revocada son excluyentes |
+| `actividades` | El autor debe ser miembro (FK compuesta) |
+| `asistencias` | Una respuesta por miembro y actividad; hasta 14 convocados por partido y lista de espera ordenada |
+| `gastos` | Autor y pagador deben ser miembros de la misma temporada (FK compuestas) |
+| `repartos` | PK (`gasto_id`, `usuario_id`) y `orden` único; cada participante es miembro de la temporada del gasto |
+| `cuotas`, `cargos_cuota`, `pagos` | Un cargo por persona y cuota; el pago con tarjeta solo se confirma con el evento firmado de Stripe |
+| `fichas_documentos` | Archivo en el bucket privado `documentos-temporada` |
 
 Importes en céntimos enteros. Crear temporada, aceptar invitación y guardar gasto con reparto son funciones transaccionales de PostgreSQL. El detalle, con la tesorería, está en [DOCUMENTACION.md](documentacion/DOCUMENTACION.md#5-modelo-de-datos).
 
@@ -133,7 +148,7 @@ node --experimental-transform-types --test test/correo/*.test.mjs
 cd supabase/functions; deno test --allow-all calendario push _compartido; cd ../..
 ```
 
-La orden de Node (versión 24) prueba el correo y la entrega repetida de un evento firmado con proveedores simulados. La de Deno prueba el calendario .ics, el cifrado de Web Push, la firma de FCM y el recibo en PDF. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
+La orden de Node (versión 24) prueba el correo y el reenvío repetido de un evento firmado con proveedores simulados. La de Deno prueba el calendario .ics, el cifrado de Web Push, la firma de FCM y el recibo en PDF. En el SQL Editor del proyecto de pruebas, `test/supabase/recibo_tarjeta.sql` verifica que al caducar una sesión se puede volver a pagar y que la segunda confirmación conserva un único abono y recibo. La prueba revierte su transacción. Para los dos recorridos contra Supabase, crea `configuracion/cuentas_prueba.json` con la contraseña elegida en el paso de cuentas.
 
 ```json
 {
@@ -195,16 +210,4 @@ El mismo cron reintenta los recibos de tarjeta que quedaron pendientes después 
 flutter drive --driver=test_driver/integration_test.dart --target=integration_test/agenda_test.dart -d web-server --browser-name=chrome --driver-port=4444 --headless --dart-define-from-file=RUTA_JSON_DE_PRUEBA
 ```
 
-Esta compilación incorpora las credenciales de prueba. Elimina la copia temporal al terminar y usa la compilación normal de `lib/main.dart` para la entrega.
-
-## Guion de demostración
-
-1. Abre la app en dos perfiles de navegador independientes. Como Lucía, crea una temporada, invita a Ana como capitana y acepta la invitación en la segunda sesión. Incorpora también a tres jugadores si vas a reproducir el ejemplo de reparto entre tres. Para un ensayo rápido, la Liga de invierno de la semilla ya tiene jugadores suficientes.
-2. Deja abierta la Agenda de un jugador. En la segunda sesión, la capitana crea un entrenamiento y después cambia el pabellón y la dirección. El jugador verá la nueva ubicación sin recargar. Desde el entrenamiento puede abrir Google Maps para consultar la ruta.
-3. Para ensayar con las mismas dos sesiones, el responsable puede cambiar el cargo de Ana a entrenadora después de la prueba de Agenda. Desde la cuenta con ese cargo, abre Gastos en la temporada activa. Registra, por ejemplo, 10 € de material a partes iguales entre tres jugadores. Selecciónalos en el orden en que quieres asignar los céntimos sobrantes. Guarda y vuelve a abrir el gasto. El detalle debe mostrar 3,34 € para el primero y 3,33 € para cada uno de los otros dos. Puedes repetirlo con otro importe y otros miembros.
-4. Para demostrar también los cobros, el responsable crea una cuota de 10 € por jugador para Ana y Marcos. Desde cada cuenta, abre su cuota y completa Checkout en modo de prueba. En Tesorería comprueba que ambas cuotas figuran pagadas, que la caja ha sumado exactamente 20 € y que cada jugador recibe un único recibo.
-5. Abre el documento de demo desde una cuenta miembro. Entra como Nora y comprueba que esa temporada no aparece. El segundo recorrido de integración comprueba además la denegación de descarga y firma de enlaces con esa cuenta.
-6. Ampliación (opcional): con la convocatoria de un partido llena, un jugador marca «Voy» y queda en la lista de espera; cuando un convocado marca «No voy», el primero en espera entra y recibe el aviso push. En un partido ya jugado, la capitana rellena el acta, los convocados votan al MVP y, al cerrar la votación, la carta del ganador pasa a oro.
-7. Archiva la temporada de la demostración y verifica que la agenda y el balance siguen disponibles para consulta.
-
-[Enunciado y criterios de aceptación](docs/requisitos.md) · [Estado del proyecto](docs/plan.md)
+Esta compilación incorpora las credenciales de prueba. Elimina la copia temporal al terminar y usa la compilación normal de `lib/main.dart` para publicar.

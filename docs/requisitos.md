@@ -1,192 +1,141 @@
-Enunciado de proyecto: Viaje en Común
+# Requisitos de Squadra
 
-Viaje en Común es una aplicación móvil para organizar viajes en grupo. Los viajeros podrán preparar un itinerario compartido, registrar gastos, consultar cuánto debe aportar cada persona y guardar documentos del viaje. La aplicación se desarrollará con Flutter y utilizará Supabase para la autenticación, la base de datos PostgreSQL, el almacenamiento privado de archivos y la sincronización del itinerario.
+Squadra organiza la temporada de un equipo de fútbol sala amateur: quién forma parte del equipo, los entrenamientos y partidos, lo que cada uno adelanta de su bolsillo, las cuotas del equipo y los documentos. Se construye con **Flutter** (web y Android) y **Supabase** (Auth, PostgreSQL, Storage, Realtime y Edge Functions), con **Stripe** para los cobros y **Resend** para los correos.
 
-El proyecto está planteado como un trabajo de nivel intermedio–avanzado. Puedes realizarlo individualmente o en un equipo de dos personas. El resultado debe poder demostrarse con varias cuentas y dispositivos, desde la creación de un viaje hasta la consulta del balance final.
+Este documento recoge qué tiene que hacer la app y cómo se comprueba. El estado del trabajo está en [plan.md](plan.md) y la explicación técnica en [la documentación](../documentacion/DOCUMENTACION.md).
 
-1. Situación de partida
+## 1. Situación de partida
 
-Lucía está organizando una escapada a Lisboa con Ana y Marcos. Las reservas están repartidas entre varios correos, los horarios se acuerdan en un chat y cada persona apunta sus gastos donde puede. Antes de salir, el grupo necesita consultar la versión actual del plan. Durante el viaje, necesita saber quién pagó cada compra y a quién le corresponde.
+Lucía lleva un equipo de fútbol sala. Las reservas de pista están en su correo, los horarios se acuerdan en un chat y cada uno apunta lo que paga donde puede. El equipo necesita consultar siempre la versión actual del calendario, saber quién va a cada partido y cuánto ha pagado y cuánto le corresponde a cada uno.
 
-Lucía creará un viaje en la aplicación e invitará a sus amigos. Ana se encargará de completar el itinerario y Marcos registrará los gastos que pague. Si cambian la hora de una actividad mientras los tres tienen abierta la aplicación, la agenda se actualizará en sus dispositivos. Al terminar, podrán consultar las cuentas y conservar el viaje archivado.
+Lucía crea la temporada e invita al equipo. Ana, la capitana, completa la agenda, y Marcos registra lo que paga. Si cambia la hora o el pabellón de un entrenamiento mientras los demás tienen la app abierta, la agenda se actualiza sola. Al acabar, el equipo consulta las cuentas y la temporada queda archivada.
 
-2. Objetivos del proyecto
+## 2. Objetivos
 
-- Construir una aplicación móvil con varios flujos completos y estados de carga, error y recuperación.
-- Modelar en PostgreSQL un dominio con usuarios, viajes, miembros, actividades, gastos, repartos y documentos.
-- Aplicar permisos por viaje mediante Row Level Security (RLS) y comprobarlos desde Supabase.
-- Implementar operaciones que mantienen varios registros consistentes, como aceptar una invitación o guardar un gasto con su reparto.
-- Verificar que dos usuarios pueden trabajar sobre el mismo viaje desde dispositivos distintos.
+- Flujos completos con estados de carga, vacío, error y recuperación.
+- Un modelo en PostgreSQL con usuarios, temporadas, miembros, actividades, asistencias, gastos, repartos, cuotas, pagos y documentos.
+- Permisos por temporada con Row Level Security (RLS), comprobados también con peticiones directas a Supabase.
+- Operaciones que dejan varios registros consistentes a la vez, como aceptar una invitación o guardar un gasto con su reparto.
+- Varias personas trabajando sobre la misma temporada desde dispositivos distintos.
 
-3. Usuarios y permisos
+## 3. Usuarios y permisos
 
-Una cuenta puede participar en varios viajes con permisos diferentes en cada uno. Por ejemplo, Ana puede ser editora del viaje a Lisboa y propietaria de otro viaje a Roma.
+Una cuenta puede estar en varias temporadas, con un cargo distinto en cada una.
 
-| Acción | Propietario | Editor | Lector |
+| Acción | Responsable | Entrenador o capitán | Jugador |
 | --- | --- | --- | --- |
-| Consultar el viaje, sus miembros y su contenido | Sí | Sí | Sí |
+| Consultar la temporada, sus miembros y su contenido | Sí | Sí | Sí |
 | Crear actividades, gastos y documentos | Sí | Sí | |
-| Editar o eliminar actividades, gastos y documentos | Cualquier elemento | Los que haya creado | |
-| Editar los datos generales del viaje | Sí | | |
-| Crear o revocar invitaciones | Sí | | |
-| Cambiar el rol de otro miembro | Sí | | |
-| Archivar o reactivar el viaje | Sí | | |
+| Editar o eliminar actividades, gastos y documentos | Cualquiera | Los suyos | |
+| Responder «Voy» o «No voy» y pagar sus cuotas | Sí | Sí | Sí |
+| Gestionar la convocatoria y rellenar el acta | Sí | Sí | |
+| Editar los datos de la temporada | Sí | | |
+| Crear o revocar invitaciones y cambiar cargos | Sí | | |
+| Crear cobros y registrar reembolsos | Sí | | |
+| Archivar o reactivar la temporada | Sí | | |
 
-La creación de un viaje asignará el rol de propietario a su creador. Los roles disponibles al invitar a otra persona serán editor y lector. Cualquier miembro, incluido un lector, podrá figurar en el reparto de un gasto. Así, una persona puede consultar lo que debe sin tener permiso para modificar las cuentas.
+Quien crea la temporada es su responsable. Al invitar se elige jugador, capitán o entrenador. Cualquier miembro, también un jugador, puede figurar en el reparto de un gasto y ver lo que debe sin poder modificar las cuentas.
 
-Flutter mostrará las acciones disponibles para cada usuario. Supabase aplicará las mismas reglas cuando reciba una petición directa, incluso si alguien modifica la aplicación o utiliza otro cliente.
+La app enseña solo las acciones que cada uno puede hacer, y Supabase aplica las mismas reglas aunque alguien modifique la app o use otro cliente.
 
-4. Requisitos funcionales
+## 4. Requisitos funcionales
 
-4.1. Registro, inicio de sesión y perfil
+### 4.1. Cuenta y perfil
 
-La aplicación permitirá crear una cuenta con correo y contraseña, iniciar y cerrar sesión, y recuperar el acceso mediante correo. El perfil incluirá un nombre visible para los compañeros de viaje.
+- Crear una cuenta con correo y contraseña o con Google, iniciar y cerrar sesión y recuperar el acceso por correo. Al crearla se confirma tener 14 años o más y se aceptan los textos legales.
+- Verificación en dos pasos opcional, con app de verificación o código por correo.
+- Perfil con nombre visible y foto de la carta de jugador. La cuenta se puede eliminar desde la app.
+- Con una sesión válida se entra en Mis temporadas. Si la sesión caduca durante una operación, la app lo explica y ofrece volver a entrar. Al cerrar sesión no queda nada de la cuenta anterior.
 
-Al abrir la aplicación con una sesión válida, el usuario llegará a Mis viajes. Si la sesión ha caducado durante una operación, la aplicación mostrará el motivo y ofrecerá volver a identificarse. El cierre de sesión debe limpiar del estado de la aplicación los datos de la cuenta anterior.
+### 4.2. Temporadas
 
-4.2. Creación y gestión de viajes
+- Al crear una temporada se indican el nombre, el equipo, la sede, las fechas de inicio y fin y una descripción opcional. Los importes van en euros y las horas en hora local.
+- Mis temporadas lista las temporadas en las que participa el usuario, con su cargo, y tiene una sección de archivadas.
+- La responsable puede archivar la temporada: los miembros conservan la lectura y ella puede reactivarla. Mientras está archivada se rechaza cualquier escritura, también aceptar invitaciones. No se pueden cambiar las fechas si dejan fuera actividades existentes.
 
-El formulario de creación incluirá título, destino, fecha de inicio, fecha de fin y una descripción opcional. Todos los importes del proyecto se expresarán en euros. Las fechas y horas del itinerario se introducirán según la hora local del destino.
+### 4.3. Invitaciones y miembros
 
-En Mis viajes, el usuario verá los viajes en los que participa, ordenados por fecha de inicio, y podrá consultar los archivados en una sección propia. La tarjeta de cada viaje mostrará su nombre, destino, fechas y el rol del usuario. La ficha del viaje dará acceso a la agenda, los gastos, los documentos y los miembros.
+- La responsable indica el correo y el cargo. Squadra genera una invitación de un solo uso con un código corto, un enlace y un QR, y la envía por correo.
+- Solo puede aceptarla la cuenta del correo invitado. Caduca a los siete días y se puede revocar. La app distingue una invitación caducada, una revocada y una de otra cuenta.
+- Aceptar registra la incorporación y el uso de la invitación en una sola operación. Repetirla no duplica al miembro.
+- El cambio de cargo se aplica en el siguiente intento de escritura, aunque el otro tenga abierta una pantalla con los permisos anteriores.
 
-El propietario podrá archivar el viaje. Mientras esté archivado, sus miembros conservarán el acceso de lectura y el propietario podrá reactivarlo. Las operaciones de escritura, incluida la aceptación de invitaciones, deberán respetar ese estado. Si el propietario cambia las fechas, el sistema rechazará el cambio cuando deje actividades existentes fuera del nuevo intervalo.
+### 4.4. Agenda, asistencia y convocatoria
 
-4.3. Invitaciones y miembros
+- Actividades de categoría entrenamiento, partido, reunión o desplazamiento, con título, fecha, hora de inicio y, opcionalmente, hora de fin, pabellón, dirección, hora de convocatoria y notas sobre el equipamiento. La fecha debe estar dentro de la temporada y la hora de fin, después de la de inicio.
+- La agenda se agrupa por días, se filtra por día y categoría y se actualiza con Supabase Realtime. Al recuperar la conexión vuelve a consultar los datos.
+- Cada miembro responde «Voy» o «No voy». En los partidos, quien va entra en la convocatoria hasta 14 plazas y, si está llena, en la lista de espera, que sube sola cuando alguien se da de baja.
+- Tras el partido se rellena el acta (resultado, goles y asistencias) y los convocados votan al MVP durante 24 horas.
+- La agenda se puede suscribir en el calendario del móvil con un enlace privado.
 
-El propietario indicará el correo del invitado y su rol. La aplicación generará una invitación de un solo uso y mostrará un código o enlace que el propietario pueda compartir. Para completar la incorporación, el destinatario deberá iniciar sesión con la cuenta correspondiente al correo invitado.
+### 4.5. Gastos compartidos
 
-Las invitaciones tendrán una validez de siete días. El propietario podrá consultar su estado y revocar las pendientes. La aplicación distinguirá entre una invitación caducada, una revocada y una que pertenece a otra cuenta. Al aceptar una invitación, Supabase deberá registrar la incorporación y el uso de la invitación en una misma operación. Repetir la petición con la cuenta que ya la aceptó devolverá el estado de incorporación existente sin duplicar al miembro.
+- Cada gasto tiene concepto, importe positivo, fecha, categoría (alquiler de pista, inscripción, arbitraje, equipaciones, balones, transporte u otros), quién pagó y entre quién se reparte. Quien lo registra puede ser distinto de quien pagó, y todos deben ser de la temporada.
+- Reparto a partes iguales, con los céntimos sobrantes de uno en uno según el orden de selección, o personalizado, que solo se guarda si suma el total.
+- Los importes se guardan en céntimos. El gasto y su reparto se guardan juntos o no se guarda nada. Un gasto no se edita en silencio: se rectifica y queda el historial.
+- El resumen muestra el total y, por miembro, lo pagado, lo que le corresponde y el saldo, con «Debe aportar», «Debe recibir» o «Al día». La suma de saldos es exactamente cero.
+- Los gastos se exportan a CSV.
 
-Una vez incorporado el usuario, el propietario podrá cambiar su rol entre editor y lector. El permiso actualizado deberá aplicarse al siguiente intento de escritura, aunque el otro usuario todavía tenga abierta una pantalla con los permisos anteriores.
+### 4.6. Tesorería
 
-4.4. Itinerario compartido
+- Todo el dinero pasa por la caja del equipo, nunca entre compañeros.
+- La responsable crea cuotas con importe por persona y fecha límite. Cada jugador paga las suyas con tarjeta en Stripe Checkout (modo prueba). El pago solo se confirma con el aviso firmado de Stripe y llega un recibo en PDF por correo.
+- Los saldos de gastos se pueden convertir en un cobro, y la responsable registra los reembolsos a quien adelantó dinero.
+- La caja muestra lo cobrado, lo gastado, lo pendiente y cada movimiento.
 
-La agenda se mostrará agrupada por días y ordenada por hora. Una actividad tendrá título, fecha, hora de inicio, categoría y, opcionalmente, hora de fin, dirección y notas. Las categorías iniciales serán transporte, alojamiento, comida, visita y tiempo libre.
+### 4.7. Documentos
 
-El propietario y los editores podrán crear actividades. Se preservará el autor de cada una para aplicar los permisos de edición y eliminación. La fecha deberá estar dentro del viaje y, cuando se indique una hora de fin, tendrá que ser posterior a la de inicio. Cada actividad corresponderá a un solo día.
+- Archivos PDF, JPEG o PNG de hasta 10 MB con título, categoría, autor y fecha, en un bucket privado de Supabase Storage. Solo los miembros de la temporada los abren.
+- La subida enseña el progreso. Un documento aparece cuando están guardados el archivo y sus datos; si algo falla a mitad, se puede reintentar sin dejar entradas que apunten a archivos inexistentes.
 
-La agenda incorporará un filtro por categoría y un estado vacío que indicará el día seleccionado. También deberá actualizarse mediante Supabase Realtime cuando otra persona añada, edite o elimine una actividad. Al recuperar la conexión o volver a la pantalla, la aplicación volverá a consultar la agenda para reflejar los cambios que hayan ocurrido mientras estaba desconectada.
+## 5. Modelo de datos
 
-4.5. Gastos compartidos
+| Tabla | Qué guarda |
+| --- | --- |
+| `perfiles` | Nombre visible y foto de cada cuenta |
+| `temporadas` | Nombre, equipo, sede, fechas, escudo y archivo |
+| `miembros` | Pertenencia a la temporada con cargo, permiso, posición y dorsal |
+| `invitaciones` | Código, correo, cargo, caducidad, uso y revocación |
+| `actividades`, `asistencias` | Agenda, respuestas, convocatoria y lista de espera |
+| `actas`, `estadisticas_partido`, `votos_mvp` | Resultado, goles, asistencias y votos |
+| `gastos`, `repartos`, `rectificaciones_gasto` | Gastos, su reparto y su historial |
+| `cuotas`, `cargos_cuota`, `pagos`, `salidas_caja` | Cobros, lo que debe cada uno, pagos y salidas de caja |
+| `fichas_documentos` | Datos de cada documento |
+| `calendarios` | Enlace privado de cada miembro para la agenda |
 
-Cada gasto incluirá un concepto, un importe positivo, una fecha, una categoría, la persona que pagó y los miembros entre los que se reparte. La persona que registra el gasto puede ser distinta de quien lo pagó. Los miembros seleccionados deberán pertenecer al mismo viaje.
+Una cuenta no puede estar dos veces en la misma temporada ni dos veces en el reparto de un gasto, y quien paga y quienes participan deben ser de la temporada. Crear una temporada con su responsable, aceptar una invitación y guardar un gasto con su reparto son operaciones atómicas en funciones de PostgreSQL que validan permisos y datos.
 
-Habrá dos modalidades de reparto:
+## 6. Requisitos técnicos
 
-- A partes iguales. El sistema divide el importe entre las personas seleccionadas. Si sobran céntimos, los asigna de uno en uno siguiendo el orden en que se seleccionaron los participantes. La vista previa mostrará el importe exacto de cada persona.
-- Por importes personalizados. El usuario introduce lo que corresponde a cada participante. El formulario solo permite guardar cuando la suma coincide con el total del gasto.
+**Flutter**
+- La lógica de reparto y saldos se prueba sin interfaz.
+- Formularios con validación y mensajes junto al campo.
+- Estados de carga, vacío, error y conexión recuperada en los flujos principales.
+- Pulsar varias veces un botón no duplica una invitación, un gasto, un pago ni una subida.
+- Diseño probado en móvil y escritorio, con formularios usables con el teclado abierto.
+- Fechas e importes en formato español.
 
-Los importes se guardarán en céntimos enteros. El gasto y sus repartos se crearán o actualizarán juntos. Si falla la validación de un reparto, la operación completa debe conservar el estado anterior. La aplicación permitirá consultar el detalle de un gasto y filtrar la lista por categoría o por persona que pagó.
+**Supabase**
+- Auth, PostgreSQL, Storage, Realtime y Edge Functions.
+- Todo el esquema en migraciones, para levantar el proyecto desde cero.
+- RLS en todas las tablas expuestas y políticas de Storage ligadas a la pertenencia a la temporada.
+- En la app solo la URL y la clave publicable; las claves secretas viven en Supabase.
+- Datos de demostración con una temporada compartida, otra privada y cuentas con cargos distintos.
 
-La pantalla de resumen mostrará el gasto total registrado y, para cada miembro, cuánto ha pagado, cuánto le corresponde y su saldo. El saldo se calcula como importe pagado menos importe asignado. Un valor positivo indica que esa persona debe recibir dinero y uno negativo indica que debe aportarlo. La suma de todos los saldos debe ser exactamente cero.
-
-Ejemplo de referencia: Ana registra un alojamiento de 120 € que pagó ella y reparte entre tres personas. Marcos registra un transporte de 30 € que pagó él y que se reparte por igual entre Marcos y Lucía.
-
-| Miembro | Ha pagado | Le corresponde | Saldo |
-| --- | --- | --- | --- |
-| Ana | 120,00 € | 40,00 € | +80,00 € |
-| Marcos | 30,00 € | 55,00 € | −25,00 € |
-| Lucía | 0,00 € | 55,00 € | −55,00 € |
-| Total | 150,00 € | 150,00 € | 0,00 € |
-
-4.6. Documentos privados
-
-Cada viaje tendrá una sección para guardar reservas, billetes, entradas u otros archivos. El propietario y los editores podrán subir documentos en PDF, JPEG o PNG de hasta 10 MB. Cada documento tendrá un título visible, un autor y una fecha de subida.
-
-Los archivos se almacenarán en un bucket privado de Supabase Storage. Solo los miembros del viaje podrán abrirlos o descargarlos. Los permisos de eliminación seguirán la tabla de roles.
-
-Durante la subida, la interfaz mostrará el progreso. Un documento aparecerá como disponible cuando se hayan guardado el archivo y sus datos. Si la operación falla a mitad, el flujo deberá permitir reintentar y evitar que queden entradas visibles que apunten a archivos inexistentes.
-
-5. Modelo de datos propuesto
-
-Se pueden adaptar los nombres y la estructura. La entrega debe explicar las relaciones, las restricciones de integridad y cómo se aplican los permisos.
-
-| Tabla | Finalidad | Campos orientativos |
-| --- | --- | --- |
-| profiles | Perfil asociado a la cuenta | id, display_name |
-| trips | Información general y estado del viaje | id, title, destination, start_date, end_date, description, archived_at |
-| trip_members | Participantes y roles por viaje | trip_id, user_id, role, joined_at |
-| trip_invitations | Invitaciones, caducidad y uso | id, trip_id, email, role, token_hash, expires_at, used_at, revoked_at |
-| activities | Elementos de la agenda | id, trip_id, created_by, title, date, start_time, end_time, category, address, notes |
-| expenses | Gastos realizados | id, trip_id, created_by, paid_by, title, amount_cents, date, category |
-| expense_splits | Parte del gasto que corresponde a cada persona | expense_id, user_id, amount_cents |
-| trip_documents | Metadatos de los archivos privados | id, trip_id, created_by, title, storage_path, mime_type, size_bytes, created_at |
-
-Como mínimo, el diseño deberá impedir que una cuenta aparezca dos veces como miembro del mismo viaje o dos veces en el reparto de un gasto. También deberá comprobar que el pagador y los participantes del reparto pertenecen al viaje del gasto.
-
-Crear un viaje con su propietario, aceptar una invitación y guardar un gasto con sus repartos son operaciones que deberán ser atómicas en PostgreSQL. Puedes implementarlas mediante funciones de base de datos llamadas desde Flutter. Cada función deberá validar los permisos y datos de la cuenta que la ejecuta.
-
-6. Requisitos técnicos y de interfaz
-
-Flutter:
-- Organizar el código de modo que la lógica de reparto y saldo pueda probarse sin iniciar la interfaz. La elección de la solución de estado y navegación queda abierta.
-- Implementar formularios con validación y mensajes junto al campo que se debe corregir.
-- Representar los estados de carga, lista vacía, error y conexión recuperada en los flujos principales.
-- Evitar que pulsar varias veces el botón de envío duplique una invitación, un gasto o una subida.
-- Probar el diseño en dos tamaños de pantalla y comprobar que los formularios se pueden completar con el teclado abierto.
-- Mostrar fechas e importes en formato español. Usar etiquetas como «Debe aportar», «Debe recibir» y «Al día» para que el saldo se entienda también sin distinguir los colores.
-
-Supabase:
-- Utilizar Auth, PostgreSQL, Storage y Realtime en los flujos definidos.
-- Versionar mediante migraciones las tablas, restricciones, funciones y políticas necesarias para levantar el proyecto desde cero.
-- Activar RLS en las tablas expuestas a la aplicación y aplicar políticas de almacenamiento vinculadas a la pertenencia al viaje.
-- Configurar Flutter con la URL del proyecto y su clave publicable. Las claves con privilegios elevados deberán permanecer fuera de la app y del repositorio.
-- Preparar datos de demostración con un viaje compartido, al menos otro viaje privado y cuentas con roles distintos.
-
-7. Criterios de aceptación
+## 7. Comprobaciones
 
 | Escenario | Resultado esperado |
 | --- | --- |
-| Lucía crea «Escapada a Lisboa» | El viaje aparece en su lista y su cuenta queda registrada como propietaria. |
-| Marcos introduce un código emitido para el correo de Ana | La incorporación se rechaza y la invitación sigue disponible para Ana. |
-| Ana acepta la invitación desde dos dispositivos casi a la vez | Se crea una sola membresía y ambos dispositivos pueden mostrar que Ana ya está incorporada. |
-| Ana, como editora, añade una visita | Lucía ve la visita en la agenda abierta en otro dispositivo sin recargar manualmente. |
-| Marcos, como lector, intenta actualizar una actividad directamente contra Supabase | La petición se rechaza y la actividad conserva sus datos. |
-| Se reparte un gasto de 10,00 € entre tres personas | Se guardan 3,34 €, 3,33 € y 3,33 €, según el orden de selección. |
-| Se intenta guardar un gasto de 20,00 € con un reparto de 19,99 € | La operación se rechaza y no queda ningún registro parcial. |
-| Se introducen los gastos del ejemplo de Lisboa | El total es 150,00 € y los saldos de Ana, Marcos y Lucía son +80,00 €, −25,00 € y −55,00 €, respectivamente. |
-| Una cuenta ajena al viaje intenta descargar un billete | El acceso se rechaza aunque conozca la ruta del archivo. |
-| Lucía archiva el viaje mientras Ana tiene abierto un formulario de actividad | Ana recibe un mensaje al intentar guardar y el itinerario permanece intacto. |
+| Lucía crea «Liga de invierno 2026-27» | La temporada aparece en su lista y ella es la responsable. |
+| Marcos introduce un código emitido para el correo de Ana | Se rechaza y la invitación sigue disponible para Ana. |
+| Ana acepta la invitación desde dos dispositivos casi a la vez | Hay un solo miembro y los dos dispositivos lo muestran. |
+| La capitana cambia el pabellón de un entrenamiento | Un jugador con la agenda abierta ve el cambio sin recargar. |
+| Un jugador intenta modificar una actividad directamente contra Supabase | Se rechaza y la actividad no cambia. |
+| Se reparte un gasto de 10,00 € entre tres personas | Se guardan 3,34 €, 3,33 € y 3,33 € según el orden, también al reabrirlo. |
+| Se intenta guardar un gasto de 20,00 € con un reparto de 19,99 € | Se rechaza y no queda nada a medias. |
+| Una cuenta ajena intenta descargar un documento | Se rechaza aunque conozca la ruta del archivo. |
+| Lucía archiva la temporada mientras Ana edita una actividad | Ana recibe un mensaje al guardar y la agenda no cambia. |
+| Un jugador paga una cuota con tarjeta | El pago entra en la caja solo tras el aviso firmado de Stripe y llega el recibo. |
+| Un partido tiene la convocatoria llena | Quien marca «Voy» entra en la lista de espera y sube si alguien se da de baja. |
 
-8. Entrega y demostración
-
-La entrega incluirá el repositorio Flutter, las migraciones SQL, un README de instalación, los datos de demostración y las pruebas. El README explicará cómo configurar Supabase, ejecutar las migraciones, preparar las cuentas de prueba y arrancar la aplicación. Incorporará un esquema breve del modelo de datos y las decisiones relevantes sobre permisos y sincronización.
-
-Las pruebas deberán cubrir el cálculo de saldos, el reparto con redondeo y el rechazo de importes incorrectos. Además, la validación debe incluir al menos un caso de escritura sin permisos y uno de acceso a un archivo privado por parte de una cuenta ajena al viaje. Estas comprobaciones pueden formar parte de una suite de integración o acompañarse de pasos reproducibles y resultados esperados.
-
-En la demostración se utilizarán dos sesiones abiertas a la vez. El recorrido empezará con la creación de un viaje y la aceptación de una invitación. Después se modificará una actividad para observar su actualización en la segunda sesión, se registrará un gasto y se comprobará el balance. El cierre de la demo mostrará el acceso legítimo a un documento y el rechazo de un acceso desde otra cuenta.
-
-Rúbrica de evaluación:
-
-| Criterio | Peso |
-| --- | --- |
-| Flujos completos de viajes, invitaciones, agenda, gastos y documentos | 30 % |
-| Autorización por roles y privacidad de datos y archivos | 25 % |
-| Integridad del modelo, transacciones y exactitud del reparto | 20 % |
-| Usabilidad de la aplicación y gestión de errores | 15 % |
-| Pruebas, documentación y reproducibilidad de la entrega | 10 % |
-
-9. Ampliaciones opcionales
-
-Una vez completados los criterios de aceptación, puedes elegir una ampliación:
-
-- Liquidación de saldos. Proponer quién debería pagar a quién, permitir registrar transferencias realizadas y recalcular el saldo pendiente.
-- Consulta sin conexión. Guardar localmente la última agenda y señalar cuándo se sincronizó por última vez.
-- Encuestas. Permitir que el grupo vote entre varias actividades antes de incorporar la ganadora al itinerario.
-- Exportación de gastos. Generar un CSV con los gastos, sus participantes y el resumen de saldos.
-- Recordatorios de viaje. Programar avisos antes de actividades marcadas como importantes y actualizarlos si cambia la hora.
-
-El proyecto se considera completo cuando un grupo puede organizar y cerrar un viaje realista, sus miembros ven los datos que les corresponden y el balance coincide al céntimo con los gastos registrados.
-
-Variante elegida — 4. Temporada de Club — Organización de un equipo deportivo amateur
-
-Un equipo de fútbol sala necesita coordinar entrenamientos, partidos y desplazamientos. Un compañero reserva la pista, otro compra material y el resto consulta los horarios. La aplicación permitirá organizar cada temporada y saber cuánto ha pagado y cuánto le corresponde a cada miembro.
-
-- Espacio principal. Una temporada con nombre del equipo, sede y fechas. El responsable del equipo crea el espacio e invita a entrenadores, capitanes y jugadores con el rol correspondiente.
-- Agenda. Entrenamientos, partidos, reuniones y desplazamientos. Cada entrada puede incluir el pabellón, la hora de convocatoria y notas sobre el equipamiento.
-- Gastos. Alquiler de pistas, inscripciones, balones y transporte. Un gasto de desplazamiento se puede repartir únicamente entre los jugadores que compartieron ese trayecto.
-- Documentos. Reservas de pista, reglamentos de competición, recibos y fotografías de equipamiento.
-- Archivado. Al finalizar la temporada, los miembros pueden consultar el calendario y el balance acumulado mientras el siguiente periodo se gestiona en otro espacio.
-
-Caso de demostración. La capitana cambia un entrenamiento de pabellón y un jugador con la agenda abierta ve la nueva ubicación. Después, el entrenador registra un gasto de 10 € repartido entre tres jugadores. La aplicación asigna 3,34 €, 3,33 € y 3,33 € según el orden de selección y conserva el mismo resultado al volver a abrir el gasto.
+Las pruebas automáticas cubren el cálculo de saldos, el reparto con redondeo, el rechazo de importes incorrectos, las escrituras sin permiso y el acceso a archivos de otra temporada.

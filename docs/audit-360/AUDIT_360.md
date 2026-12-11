@@ -7,7 +7,7 @@
 
 ## Resumen
 
-- **21 hallazgos registrados:** 3 ALTO, 6 MEDIO, 5 BAJO, 3 informativos aceptados y 4 descartados (falsos positivos o preexistentes). **Ningún crítico.** Detalle en [FINDINGS.md](FINDINGS.md).
+- **23 hallazgos registrados** (21 en la auditoría y 2 más el 09/12): 3 ALTO, 7 MEDIO, 6 BAJO, 3 informativos y 4 descartados (falsos positivos o preexistentes). **Ningún crítico.** Detalle en [FINDINGS.md](FINDINGS.md).
 - **Seguridad:**
   - no se encontró ninguna fuga entre equipos: RLS en todas las tablas, verificado con tráfico real;
   - ningún secreto en el código ni en el historial;
@@ -66,3 +66,16 @@
 - [SECURITY.md](SECURITY.md), [TEST_RESULTS.md](TEST_RESULTS.md), [LOAD_TESTS.md](LOAD_TESTS.md), [CONCURRENCY.md](CONCURRENCY.md), [PERFORMANCE.md](PERFORMANCE.md), [SCALABILITY.md](SCALABILITY.md), [COST_ANALYSIS.md](COST_ANALYSIS.md), [MONITORING.md](MONITORING.md), [SKILLS.md](SKILLS.md) y [MIROFISH.md](MIROFISH.md).
 
 Esto no garantiza que el proyecto esté libre de errores o vulnerabilidades. Es lo que se ha podido comprobar con las pruebas descritas.
+
+## Estado al 11/12/2026
+
+- **Hallazgos:** todos los ALTO, MEDIO y BAJO están corregidos y publicados. H-01 también se corrigió (09/12). Siguen aceptados H-17 (índices aún sin uso) y H-20 (las cuatro columnas calculadas de la agenda sin `search_path`, a propósito por rendimiento); H-02 sigue descartado porque exige el plan Pro.
+- **Después de la auditoría:**
+  - pruebas de intrusión contra la demo local (09/12): 64 llamadas de una cuenta ajena y de un jugador, todas rechazadas;
+  - escaneo 360 de seguridad (10/12): inyección en el `.ics`, tope de correos de 30 al día por cuenta y 60 en total, y contraseña mínima de 8;
+  - 58 ataques de inyección SQL, todos frenados;
+  - verificación en dos pasos para toda la app y para el panel de administración;
+  - CSP completa en la web, probada sin violaciones;
+  - 28 recorridos de navegador con Playwright en escritorio y móvil.
+- **Pruebas actuales:** `flutter analyze` sin avisos, 154 pruebas de Flutter (2 omitidas), 15 de Deno, las de Node, 21 archivos SQL y los dos recorridos reales en la demo local.
+- **Edge Functions:** 10 (las 6 de la auditoría más `eliminar-cuenta`, `recibo`, `segundo-paso` y `admin`).

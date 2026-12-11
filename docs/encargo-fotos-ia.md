@@ -1,5 +1,7 @@
 # Encargo: fotos propias generadas con IA para la landing de Squadra
 
+> **Hecho** (commit `9eae66d`). Las siete fotos de `web/landing/img/` ya son propias; desde el 11/12 se sirven también en anchuras de 500/600, 960 y 1440 px. Se conserva como registro del encargo.
+
 Para Codex. Sustituye las 7 fotos de Wikimedia Commons de la landing (`web/landing/img/`) por fotos **nuevas, generadas con IA**, que cumplan la misma función y mantengan la estética de la página.
 
 ## Contexto

@@ -17,7 +17,7 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 
 ### Separación entre equipos
 
-- Todas las políticas `SELECT` filtran por `privado.mi_rol(temporada_id)`. Es una función `SECURITY DEFINER` que lee `miembros` con `auth.uid()`.
+- Todas las políticas `SELECT` filtran por `temporada_id in (select privado.mis_temporadas(...))` desde H-21 (antes, `privado.mi_rol(temporada_id)` por fila). Es una función `SECURITY DEFINER` que lee `miembros` con `auth.uid()`.
 - `leer_perfiles` y `leer_foto_perfil` usan `EXISTS` sobre `miembros` y `perfiles`. Como esa subconsulta también pasa por RLS, solo se ven los perfiles de quien comparte temporada contigo.
 - **Comprobado con tráfico real.** En las pruebas de carga, el perfil `curioso_sin_permiso` intentó leer la agenda de otro equipo y crear actividades en él. Solo en la carga de 1.000 usuarios fueron 1.110 escrituras ajenas.
   - **0 filas filtradas y 0 escrituras aceptadas**: la métrica `acceso_indebido` dio 0 en todas las ejecuciones.
@@ -32,6 +32,10 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 | `avisos` | JWT | Los destinatarios los calcula la BD y solo se envía si quien llama es el autor o el responsable. Sin límite propio: **H-03** se corrige en la BD |
 | `push`, `recordatorios` | Secreto del cron en Vault (`x-squadra-cron`) | Sin el secreto devuelve 401 (comprobado en producción). Solo se envía a una lista cerrada de servicios push (evita SSRF) |
 | `calendario` | Token aleatorio de 64 caracteres hexadecimales | Formato validado; si no, 404. Se puede regenerar y se borra al salir del equipo |
+| `eliminar-cuenta` | JWT del usuario | Borra sus archivos con la API de Storage y después llama a `eliminar_cuenta`. Añadida el 04/12 |
+| `recibo` | JWT del usuario | Solo quien pagó descarga su recibo en PDF (`datos_recibo`). Añadida el 09/12 |
+| `segundo-paso` | JWT, también sin el segundo paso confirmado | Código de verificación por correo; la base de datos decide si vale. Añadida el 10/12 |
+| `admin` | JWT con `aal2` de un administrador | Borrados de cuentas y temporadas; cada acción queda en el registro. Añadida el 10/12 |
 
 ## Correo (Resend)
 
@@ -39,7 +43,7 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 - La `Idempotency-Key` es estable por aviso, destinatario y asunto.
 - El HTML escapa `&`, `<` y `>`. El contenido dinámico (nombres, conceptos) sale de la BD.
 - Que Resend acepte el envío no significa que llegue: el estado se guarda como `aceptado`, `rechazado` o `incierto` y la app nunca dice «entregado».
-- Los correos salen de `avisos.lmpablos.com`, verificado en Resend con SPF y DKIM. El DMARC de `lmpablos.com` (`p=none`) también cubre el subdominio. Desde 2026-12-04 ese subdominio también recibe correo: `privacidad@avisos.lmpablos.com`.
+- Los correos salen de `avisos.lmpablos.com`, verificado en Resend con SPF y DKIM. El DMARC de `lmpablos.com` (`p=quarantine` desde el 10/12) también cubre el subdominio. Desde 2026-12-04 ese subdominio también recibe correo: `privacidad@avisos.lmpablos.com`.
 
 ## Secretos
 
@@ -57,8 +61,8 @@ Todo se consultó con `supabase db query --remote --read-only` y `supabase db ad
 
 ## Riesgos residuales
 
-1. Resend gratuito tiene un tope de 100 correos al día. Con los límites de H-03, una sola cuenta aún podría agotarlo (3 temporadas × 40 invitaciones).
-2. Sin CSP completa en la web.
+1. ~~Resend gratuito tiene un tope de 100 correos al día~~: desde el 10/12 la app no pide más de 30 al día por cuenta ni 60 en total.
+2. ~~Sin CSP completa en la web~~: publicada el 10/12.
 3. H-02: se puede usar una contraseña filtrada.
-4. El JWT de Supabase dura lo configurado en el proyecto. Sacar a alguien de un equipo no cierra su sesión, pero RLS corta su acceso en la siguiente petición, porque `mi_rol` se consulta cada vez.
-5. No se ha hecho prueba de intrusión manual de la web ni de la APK. Esta revisión es de código, configuración y tráfico simulado.
+4. El JWT de Supabase dura 15 minutos desde el 10/12. Sacar a alguien de un equipo no cierra su sesión, pero RLS corta su acceso en la siguiente petición, porque `mi_rol` se consulta cada vez.
+5. ~~No se ha hecho prueba de intrusión manual~~: el 09/12 y el 10/12 se atacó la demo local (64 llamadas de intrusión, escaneo 360 y 58 inyecciones SQL), todo rechazado. La APK no se ha analizado por separado.

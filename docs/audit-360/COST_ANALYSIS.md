@@ -16,7 +16,7 @@ Los precios son de las páginas oficiales consultadas el 2026-12-03. Pueden camb
 
 1. **Resend, 100 correos al día.** Es el límite más cercano.
    - Un equipo nuevo invita a unos 15 jugadores, y cada cuota y cada recibo de tarjeta también mandan un correo.
-   - Con unos 5 equipos activos el mismo día se llega al tope. A partir de ahí los correos se rechazan (estado `rechazado`) y no se reintentan.
+   - Con unos 5 equipos activos el mismo día se llega al tope. Desde el 10/12 la app no pide más de 60 correos al día en total (30 por cuenta), así que deja margen para los de Auth, los recibos y los recordatorios; pasado ese tope, la invitación o la cuota se crean igual y la app ofrece compartir el código.
 2. **Egress de Supabase, 5 GB al mes.** Se alcanza con unos 7.000 usuarios registrados. Las recargas por Realtime ya son de una sola actividad (H-12 corregido), así que apenas lo adelantan.
 3. **Realtime, 200 conexiones.** Unos 100–200 usuarios con la app abierta a la vez.
 4. **Tamaño de BD, 500 MB.** Unos 60.000 usuarios-temporada.
@@ -24,7 +24,7 @@ Los precios son de las páginas oficiales consultadas el 2026-12-03. Pueden camb
 ## Medidas que no cuestan dinero
 
 - **H-12 (hecho):** menos lecturas repetidas, lo que significa menos egress y menos CPU.
-- Los límites de H-03 ya evitan que una sola cuenta agote Resend con invitaciones, aunque no del todo (ver el riesgo residual).
+- Los límites de H-03 y el tope de correos del 10/12 evitan que una sola cuenta agote Resend.
 - Revisar *Usage* en el panel de Supabase a mitad de mes ([MONITORING.md](MONITORING.md)).
 
 **Las pruebas de esta auditoría no han generado ningún coste:** todas se hicieron en local, sin correos ni cobros, con solo 5 consultas de lectura y 2 ejecuciones del advisor contra producción.

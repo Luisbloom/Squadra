@@ -96,7 +96,7 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 | «Nuevo cobro» era un diálogo con otro estilo y cortaba la etiqueta «Concepto» | Revisión a fondo del 11/12, mirando las capturas | Pasa a ser un panel como el resto de formularios |
 | La demo local no arrancaba tras reiniciar: Windows se había reservado los puertos 55299-55398 | Revisión a fondo del 11/12 | La demo pasa a los puertos 44320-44322, fuera del rango dinámico |
 | La demo tenía fechas fijas y, al pasar los días, la agenda se quedaba sin partidos por jugar | Revisión a fondo del 11/12 | Fechas relativas a hoy en los datos de muestra |
-| Los asesores de Supabase señalaban cuatro funciones sin `search_path` fijo y tres claves ajenas sin índice; Lighthouse, un `robots.txt` que era la propia web y fotos demasiado grandes en móvil | Revisión a fondo del 11/12 | Migración `20261211090000_indices_y_search_path.sql`, `robots.txt`, `sitemap.xml` y fotos con varias anchuras |
+| Los asesores de Supabase señalaban cuatro funciones sin `search_path` fijo y tres claves ajenas sin índice; Lighthouse, un `robots.txt` que era la propia web y fotos demasiado grandes en móvil | Revisión a fondo del 11/12 | Migración `20261211090000_indices_y_search_path.sql` con los índices, `robots.txt`, `sitemap.xml` y fotos con varias anchuras. La IA fijó también el `search_path` de las cuatro funciones; al repasar la auditoría se vio que deshacía la mejora de rendimiento de H-05 y se quitó antes de llegar a producción |
 
 ---
 

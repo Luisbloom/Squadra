@@ -4,13 +4,13 @@
 
 - Demo reproducible y pruebas de integración sobre datos aislados.
 - Rectificación de gastos con historial y reembolso confirmado por el beneficiario.
-- Estado de la entrega de avisos y de la sincronización en tesorería.
+- Estado del envío de avisos y de la sincronización en tesorería.
 - Nombres de temporadas legibles y un único cargo deportivo por tarjeta.
-- Entrega Android con identidad propia, firma de publicación y verificación de builds.
+- APK de Android con identidad propia, firma de publicación y verificación de builds.
 
-Variante 4, «Temporada de Club», del enunciado de `docs/requisitos.md`, que manda sobre este plan. Replanificado el 23 de noviembre de 2026 tras revisar el trabajo anterior.
+Lo que la app tiene que hacer está en `docs/requisitos.md`, que manda sobre este plan. Replanificado el 23 de noviembre de 2026 tras revisar el trabajo anterior.
 
-El [plan de continuación del 26 de noviembre](superpowers/plans/2026-11-26-continuacion-squadra.md) recoge el orden de trabajo y las verificaciones de la entrega.
+El [plan de continuación del 26 de noviembre](superpowers/plans/2026-11-26-continuacion-squadra.md) recoge el orden de trabajo y las verificaciones de aquella etapa.
 
 ## Agenda y gastos compartidos · 28/11
 
@@ -35,7 +35,7 @@ Añadir Google al acceso y al alta desde el formulario de cuenta. El servicio de
 
 El responsable fija el importe de cada jugador. El jugador autoriza esa cifra en Stripe Checkout. El webhook firmado confirma el pago, actualiza la tesorería y deja preparado el recibo para su envío. La cuota queda reservada mientras se resuelve el pago. Si cambia el importe antes de empezar a pagar, el jugador debe revisar la nueva cifra.
 
-Esta decisión sustituye los adelantos y el registro o confirmación manual de movimientos que aparecen en el enunciado y en el historial de módulos. La caja conserva los movimientos anteriores para consulta. La integración gestiona cobros de jugadores. El guion de entrega vigente figura en el README.
+Esta decisión sustituye los adelantos y el registro o confirmación manual de movimientos que aparecen en el historial de módulos. La caja conserva los movimientos anteriores para consulta. La integración gestiona cobros de jugadores.
 
 Verificación local del 27/11: análisis de Flutter limpio, 98 pruebas superadas y compilación web correcta. Pasaron las cinco pruebas de Node con proveedores simulados y los tres scripts SQL en PostgreSQL 17.12. Se comprobó que un jugador solo puede iniciar su cargo exacto y que carece de permisos para confirmar el pago o modificar el libro de cobros.
 
@@ -73,21 +73,21 @@ Stripe reenvió el evento de prueba `evt_1UgNnlGy90Rd3oNI1Bc1Hoho` al webhook de
 | [x] | 8b. Cuotas marcadas a mano (sustituidas por los cobros de la tesorería) | — |
 | | **Tesorería** (T1–T9, ver Decisiones → Dinero). Va antes del módulo 9 | |
 | [x] | T1. La carta deja de depender del saldo; categorías de gasto arbitraje, equipaciones y otros | Tests de la carta; gasto con categoría nueva |
-| [x] | T2. Avisos por Resend desplegados. El recibo se guarda junto al pago y se reintenta si falla el envío. | El aviso de inscripción y el recibo de 20 € llegaron al buzón controlado; Gmail clasificó el recibo como spam. Entrega a un segundo destinatario verificada el 03/12. |
+| [x] | T2. Avisos por Resend desplegados. El recibo se guarda junto al pago y se reintenta si falla el envío. | El aviso de inscripción y el recibo de 20 € llegaron al buzón controlado; Gmail clasificó el recibo como spam. Llegada a un segundo destinatario verificada el 03/12. |
 | [x] | T3. Pagos con estado (tabla `pagos`): quien paga declara, quien recibe confirma o rechaza, se anula en vez de borrar. Los pagos entre compañeros y «Quién paga a quién» se retiraron en T9 | Pagar dos veces deja un pago; quien paga no confirma; anular conserva el historial |
 | [x] | T4. Caja y cuotas: la cuota es deuda con la caja, importe por jugador y fecha límite (vencida calculada); se paga entera con un pago a la caja; migrar las cuotas actuales; correo de cuota nueva | Cuota de 15 €: pagar 10 € rechazado, 15 € aceptado; la caja sube solo al confirmar; cada jugador ve solo lo suyo |
 | [x] | T5. Stripe de prueba en funcionamiento. Supabase confirma un único abono con sesión de Checkout de 20 € por «Inscripción de la liga». | Reenvío verificado con un único abono y recibo. Al expirar otra sesión en Stripe, Supabase canceló la reserva y abrió un nuevo Checkout para la misma cuota. La caja conservó 0 € ingresados y 20 € pendientes. |
 | [x] | T6. Gastos pagados con la caja: solo el responsable, nunca por encima de lo que hay; se anulan, no se borran. Si solo afecta a algunos, se les pide con una cuota de importe por persona (`salidas_caja`, `lib/balance/caja.dart`) | La caja baja al registrarlo; más de lo que hay rechazado; anular devuelve el dinero; suma cero entre compañeros intacta |
 | [x] | T7. Pantalla Tesorería (la antigua Balance): arriba una tarjeta con lo que te toca pagar o recibir y «Por confirmar»; debajo, pestañas Cobros, Gastos y saldos y Caja. En directo con Realtime (`revision_tesoreria`) y se vuelve a leer al volver a la app (tras pagar con Stripe). Sin filtro de movimientos ni justificantes | Tests de widget de cada flujo; Ana ve en directo la confirmación de Lucía contra Supabase real; `flutter build web` |
 | [x] | T8. Recordatorios con reserva por cargo y confirmación posterior a la aceptación por Resend. Ventanas de reintento cada 15 min entre las 08:00 y las 22:45 UTC. | El cron entregó el recordatorio de una cuota de prueba en la bandeja de entrada. Dos ejecuciones simultáneas reservaron ese cargo una sola vez. También se verificaron el reintento, el lote parcial y la exclusión de una cuota pagada. |
-| [x] | T9. Todo al equipo (25/11/2026, a petición del usuario y siguiendo el ejemplo del profesor, `D:\proyectostripe`): fuera los pagos entre compañeros y «Quién paga a quién»; los cobros tienen importe fijo por persona que el responsable cambia mientras no esté pagado; «Cobrar saldos» convierte lo que cada uno debe por los gastos en un cobro; el equipo devuelve desde la caja a quien le deben y cuenta cuando este lo confirma; la caja sale como una fila más del balance (suma cero). Webhook también con `async_payment_succeeded` y Checkout con el correo del jugador; `supabase/functions/.env.example` | Widget: cobrar saldos, pagar, devolver y confirmar, editar importe; real: `registrar_pago` rechazado, cobrar saldos una vez por deuda, devolución acotada y solo la confirma quien la recibe, vista = Dart |
+| [x] | T9. Todo al equipo (25/11/2026, a petición del usuario): fuera los pagos entre compañeros y «Quién paga a quién»; los cobros tienen importe fijo por persona que el responsable cambia mientras no esté pagado; «Cobrar saldos» convierte lo que cada uno debe por los gastos en un cobro; el equipo devuelve desde la caja a quien le deben y cuenta cuando este lo confirma; la caja sale como una fila más del balance (suma cero). Webhook también con `async_payment_succeeded` y Checkout con el correo del jugador; `supabase/functions/.env.example` | Widget: cobrar saldos, pagar, devolver y confirmar, editar importe; real: `registrar_pago` rechazado, cobrar saldos una vez por deuda, devolución acotada y solo la confirma quien la recibe, vista = Dart |
 | [x] | 9. Asistencia en entrenamientos y partidos, recuento en directo y convocatoria por partido hasta 14 miembros | Dos sesiones reales, cambio de respuesta, temporada archivada y dos editores compitiendo por la plaza 14 verificados |
-| [x] | 12. Entrega: semilla de demo (con documentos), pruebas contra Supabase, README y guion de demo | 30/11: README seguido desde un clon limpio de `main` (todo en verde); `scripts/demo-local.ps1 -Probar` en frío: SQL de `test/supabase` y los dos recorridos reales pasan |
+| [x] | 12. Demo y README: semilla de demo (con documentos), pruebas contra Supabase y README | 30/11: README seguido desde un clon limpio de `main` (todo en verde); `scripts/demo-local.ps1 -Probar` en frío: SQL de `test/supabase` y los dos recorridos reales pasan |
 | [x] | 13. Demo final con dos sesiones y revisión de diseño y código | 30/11: `demo-local.ps1 -Chrome` en frío: capitana y jugador en dos sesiones de Chrome (agenda en directo) y foto de perfil pasan |
 
-Ampliación opcional elegida (01/12): **exportar gastos a CSV**. En Gastos, «Exportar CSV» guarda una fila por participante y el resumen de saldos: el saldo de los gastos, lo pendiente tras los cobros de saldo y devoluciones de la caja (mismo cálculo que Tesorería) y el estado «Pagado», «Devuelto», «Al día» o «Pendiente» (`lib/gastos/exportar_csv.dart`, `test/gastos/exportar_csv_test.dart`: ejemplo de Lisboa, pagos y devoluciones parciales, escape de fórmulas). Verificado en Android el 01/12.
+Primera función extra (01/12): **exportar gastos a CSV**. En Gastos, «Exportar CSV» guarda una fila por participante y el resumen de saldos: el saldo de los gastos, lo pendiente tras los cobros de saldo y devoluciones de la caja (mismo cálculo que Tesorería) y el estado «Pagado», «Devuelto», «Al día» o «Pendiente» (`lib/gastos/exportar_csv.dart`, `test/gastos/exportar_csv_test.dart`: ejemplo de 150 €, pagos y devoluciones parciales, escape de fórmulas). Verificado en Android el 01/12.
 
-Ampliación del profesor para Temporada de Club (03/12): **convocatoria con lista de espera y promoción automática**. Marcar «Voy» en un partido convoca si quedan plazas (14) y, si no, pone al jugador al final de la lista de espera. Una baja, o quitar a un convocado sin sustituto, da la plaza al primero de la lista. Responsables y editores pueden reordenar la lista (para que el primero sea quien elijan) y convocar directamente a quien marcó «Voy»; con la convocatoria llena eligen a quién sustituye, y el sustituido no vuelve solo a la lista. Los entrenadores no entran en la lista. Los partidos ya jugados conservan su convocatoria. Todas las operaciones bloquean la temporada, así que dos peticiones a la vez por la última plaza dejan a una convocada y a la otra en espera (`supabase/migrations/20261203090000_lista_de_espera.sql`, `test/supabase/recordatorios_y_convocatoria.sql`, `test/agenda/recorrido_agenda_test.dart`).
+Ampliación (03/12): **convocatoria con lista de espera y promoción automática**. Marcar «Voy» en un partido convoca si quedan plazas (14) y, si no, pone al jugador al final de la lista de espera. Una baja, o quitar a un convocado sin sustituto, da la plaza al primero de la lista. Responsables y editores pueden reordenar la lista (para que el primero sea quien elijan) y convocar directamente a quien marcó «Voy»; con la convocatoria llena eligen a quién sustituye, y el sustituido no vuelve solo a la lista. Los entrenadores no entran en la lista. Los partidos ya jugados conservan su convocatoria. Todas las operaciones bloquean la temporada, así que dos peticiones a la vez por la última plaza dejan a una convocada y a la otra en espera (`supabase/migrations/20261203090000_lista_de_espera.sql`, `test/supabase/recordatorios_y_convocatoria.sql`, `test/agenda/recorrido_agenda_test.dart`).
 
 En la web, la temporada y la sección abiertas se guardan en la URL (`/temporada/<id>/<seccion>` desde el 11/12; antes `#/temporada/…`, `lib/comun/ubicacion.dart`) y se restauran al recargar. Comprobado por el usuario en Chrome el 01/12.
 
@@ -116,9 +116,9 @@ Añadido el 03/12 a petición del usuario:
 
 Orden: A1 → A2 → A3 → A4 → C1 → P1 → P2. Cada módulo es un commit. Aplicado en el Supabase alojado con permiso del usuario el 03/12.
 
-## Criterios de aceptación → módulo
+## Comprobaciones de los requisitos → módulo
 
-| Criterio | Módulo |
+| Comprobación | Módulo |
 | --- | --- |
 | Crear temporada y quedar como responsable | 1 |
 | Código emitido para otro correo rechazado y sigue disponible | 1 |
@@ -130,7 +130,7 @@ Orden: A1 → A2 → A3 → A4 → C1 → P1 → P2. Cada módulo es un commit. 
 | Ejemplo de 150 € con saldos +80 / −25 / −55 | 6 |
 | Cuenta ajena descarga un archivo → rechazado | 7, 8 |
 | Archivar con un formulario abierto → mensaje y agenda intacta | 4 |
-| Variante 4: la capitana cambia el pabellón y el jugador lo ve; 10 € entre tres jugadores se conserva al reabrir | 4, 5 |
+| La capitana cambia el pabellón y el jugador lo ve; 10 € entre tres jugadores se conserva al reabrir | 4, 5 |
 
 ## Decisiones
 
@@ -139,10 +139,10 @@ Orden: A1 → A2 → A3 → A4 → C1 → P1 → P2. Cada módulo es un commit. 
 - Escrituras solo por funciones de base de datos: validan rol, autoría, archivo y datos en la misma transacción.
 - Commits pequeños en español, uno o varios por módulo verificado.
 - La protección de contraseñas filtradas de Supabase Auth requiere el plan Pro; se deja desactivada.
-- La app sigue creciendo después de la entrega (24/11/2026): cuanto más completa, mejor.
-- El 26/11/2026 se retiraron la clasificación de liga y las estadísticas del alcance de la entrega. Quedan como idea futura.
-- Historial de dinero (25/11/2026), sustituido por la decisión del 27/11. Stripe y Resend son requisito del profesor; el ejemplo de referencia es su tienda mínima (`D:\proyectostripe`).
-  - Los gastos compartidos y su balance se quedan tal cual pide el enunciado (apartado 4.5, suma cero).
+- La app sigue creciendo (24/11/2026): cuanto más completa, mejor.
+- El 26/11/2026 se retiró la clasificación de liga del alcance. Queda como idea futura.
+- Historial de dinero (25/11/2026), sustituido por la decisión del 27/11. Los cobros van con Stripe y los correos con Resend.
+  - Los gastos compartidos y su balance se quedan como piden los requisitos (suma cero).
   - Cobros: el responsable pide un importe fijo por persona y puede cambiarlo mientras no esté pagado. Se paga entero, una vez, con tarjeta (Stripe en modo prueba, nunca dinero real) o en mano (Bizum, efectivo, transferencia), y entonces lo confirma el responsable.
   - Saldos de los gastos: «Cobrar saldos» los pide como cobro «Saldo de gastos»; el equipo devuelve desde la caja a quien le deben y cuenta cuando este lo confirma. La caja sale como una fila más del balance para que la suma siga en cero.
   - Nadie se paga entre sí: «Quién paga a quién» era solo una ampliación opcional y se quitó. Se paga lo justo: nunca más de lo pendiente.
@@ -159,11 +159,11 @@ Contra Supabase real (`test/supabase/recorrido_real_test.dart`): otra sesión re
 
 ## Verificación del módulo 5
 
-`lib/gastos/reparto.dart` calcula sin interfaz el reparto igual (céntimos sobrantes por orden de selección, la misma regla que `privado.guardar_gasto`), valida el personalizado y formatea euros. `test/gastos/reparto_test.dart` cubre 10 € → 3,34 / 3,33 / 3,33, sumas exactas en cientos de combinaciones y el rechazo de 19,99 € sobre 20 €. `test/gastos/recorrido_gastos_test.dart`: el entrenador reparte 10 € entre tres jugadores sin duplicar el envío, el personalizado no se envía hasta cuadrar, al reabrir se conserva el orden, filtros por categoría y pagador, detalle y escritura oculta al jugador. Contra Supabase real: el reparto se guarda en orden, 19,99 € se rechaza al crear y al editar sin dejar registros parciales y el jugador no puede borrar ni tocar `repartos` directamente. La semilla carga los gastos del ejemplo del enunciado (120 € y 30 €) y la vista `saldos` da +80 / −25 / −55.
+`lib/gastos/reparto.dart` calcula sin interfaz el reparto igual (céntimos sobrantes por orden de selección, la misma regla que `privado.guardar_gasto`), valida el personalizado y formatea euros. `test/gastos/reparto_test.dart` cubre 10 € → 3,34 / 3,33 / 3,33, sumas exactas en cientos de combinaciones y el rechazo de 19,99 € sobre 20 €. `test/gastos/recorrido_gastos_test.dart`: el entrenador reparte 10 € entre tres jugadores sin duplicar el envío, el personalizado no se envía hasta cuadrar, al reabrir se conserva el orden, filtros por categoría y pagador, detalle y escritura oculta al jugador. Contra Supabase real: el reparto se guarda en orden, 19,99 € se rechaza al crear y al editar sin dejar registros parciales y el jugador no puede borrar ni tocar `repartos` directamente. La semilla carga los gastos de ejemplo (120 € y 30 €) y la vista `saldos` da +80 / −25 / −55.
 
 ## Verificación del módulo 6 y de la tesorería
 
-`lib/balance/balance.dart` calcula sin interfaz pagado, asignado y saldo por miembro y comprueba que la suma es cero; `conElEquipo` añade lo pagado al equipo por los cobros de saldo y las devoluciones confirmadas, con la caja como una fila más. `test/balance/balance_test.dart`: ejemplo del enunciado (150 €; +80, −25, −55), variante 4, sumas cero con muchos repartos y saldos arreglados a través del equipo. `test/balance/panel_balance_test.dart`: cobros con importes distintos, editar un importe, cobrar en mano, pagar con tarjeta o Bizum y confirmar, cobrar saldos y devolver, pagar con la caja sin pasar de lo que hay, temporada archivada y el balance del ejemplo con sus etiquetas. Contra Supabase real (`test/supabase/recorrido_real_test.dart`): sin pagos entre compañeros, cobrar saldos una vez por deuda, solo quien recibe confirma una devolución, nunca más de lo que hay en caja, reserva del pago con tarjeta sin confirmación a mano, Realtime de la tesorería y la vista `saldos` igual que el cálculo en Dart.
+`lib/balance/balance.dart` calcula sin interfaz pagado, asignado y saldo por miembro y comprueba que la suma es cero; `conElEquipo` añade lo pagado al equipo por los cobros de saldo y las devoluciones confirmadas, con la caja como una fila más. `test/balance/balance_test.dart`: ejemplo de 150 € (+80, −25, −55), el reparto de 10 € entre tres, sumas cero con muchos repartos y saldos arreglados a través del equipo. `test/balance/panel_balance_test.dart`: cobros con importes distintos, editar un importe, cobrar en mano, pagar con tarjeta o Bizum y confirmar, cobrar saldos y devolver, pagar con la caja sin pasar de lo que hay, temporada archivada y el balance del ejemplo con sus etiquetas. Contra Supabase real (`test/supabase/recorrido_real_test.dart`): sin pagos entre compañeros, cobrar saldos una vez por deuda, solo quien recibe confirma una devolución, nunca más de lo que hay en caja, reserva del pago con tarjeta sin confirmación a mano, Realtime de la tesorería y la vista `saldos` igual que el cálculo en Dart.
 
 Las pruebas reales crean temporadas «Prueba automática …» y «Prueba de documentos …»; se borran con `supabase/demo/limpiar_pruebas.sql`.
 
@@ -195,7 +195,7 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 - El proyecto alojado envió dos correos de recuperación al buzón controlado. El enlace web contenía `http://localhost:5301/` y el de Android contenía `squadra://auth/callback`. Es lo esperado: la app pide volver a la dirección desde la que se abrió, y aquella prueba se hizo en local. El 01/12 se comprobó que el proyecto alojado ya tiene como Site URL `https://squadra.lmpablos.com/` y esa dirección en las redirecciones permitidas.
 
-- Por decisión del usuario, la entrega utiliza las claves de prueba actuales de Stripe y Resend.
+- Por decisión del usuario, la app usa las claves de prueba actuales de Stripe y Resend.
 
 - **Hecho (10/12):** el usuario suscribió la agenda desde Google Calendar con «Suscribirme al calendario» y aparecen los partidos.
 
@@ -205,7 +205,7 @@ Límites: en web el navegador envía el archivo de una vez y el progreso salta a
 
 - [x] R1. Cada pago confirmado a la caja tiene su recibo en PDF, adjunto al correo «Pago confirmado» y descargable desde Tesorería («Recibo»). `datos_recibo` (migración `20261209100000_recibo_pdf.sql`) solo da los datos a quien pagó y al servidor; `_compartido/recibo_pdf.ts` escribe el PDF sin dependencias; función `recibo` para la descarga. No es una factura. Pruebas: Deno (`recibo_pdf_test.ts`: xref, longitud, tildes y «€» en WinAnsi, paréntesis), Node (el correo del recibo lleva el PDF y el reintento lo repite igual), SQL (`test/supabase/recibo_pdf.sql`: sin recibo antes de confirmar, un compañero no lo ve, el servidor sí, anónimo sin permiso) y widget (solo quien pagó ve «Recibo»). pdf.js lee el texto completo y lo dibuja.
 
-## Revisión antes de la entrega · 09/12
+## Revisión general · 09/12
 
 `flutter analyze` sin avisos, 138 pruebas de Flutter y 6 de Node en verde. `scripts/demo-local.ps1 -Probar` regeneró la demo desde cero: `test/supabase/demo.sql`, los otros nueve SQL y los dos recorridos reales pasan. Las 7 Edge Functions están activas en el proyecto alojado. Documentación puesta al día con las ampliaciones del 01 al 04/12.
 
@@ -228,18 +228,17 @@ Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209
 
 ## Administrador y conservación de recibos · 10/12 (a petición del usuario)
 
-- **Administrador.** `20261210090000_super_admin.sql`: tabla `privado.superadmins` (alta solo por SQL) y funciones `admin_*` con envoltorio invocador en `public`, que rechazan a cualquier otra cuenta. Panel en `lib/admin/`: cifras, gráficas de 12 meses (altas, cobros, actividades), miembros por cargo, cobros por método, todas las temporadas (archivar, reactivar, traspasar responsable) y todos los usuarios. Se eligió un panel aparte en lugar de convertir al admin en responsable de todas las temporadas, para no tocar la RLS ni las ~40 funciones de permisos antes de la entrega. Pruebas: `test/supabase/super_admin.sql` y `test/admin/panel_admin_test.dart`.
+- **Administrador.** `20261210090000_super_admin.sql`: tabla `privado.superadmins` (alta solo por SQL) y funciones `admin_*` con envoltorio invocador en `public`, que rechazan a cualquier otra cuenta. Panel en `lib/admin/`: cifras, gráficas de 12 meses (altas, cobros, actividades), miembros por cargo, cobros por método, todas las temporadas (archivar, reactivar, traspasar responsable) y todos los usuarios. Se eligió un panel aparte en lugar de convertir al admin en responsable de todas las temporadas, para no tocar la RLS ni las ~40 funciones de permisos. Pruebas: `test/supabase/super_admin.sql` y `test/admin/panel_admin_test.dart`.
 - **Conservación de recibos.** `20261210100000_conservar_recibos.sql`: un trigger impide borrar (también en cascada o con `TRUNCATE`) un pago confirmado o anulado durante 6 años (art. 30 del Código de Comercio; la LGT pide 4). Antes, eliminar la cuenta borraba los pagos de las temporadas en las que la persona estaba sola; ahora esas temporadas se archivan y anonimizan (art. 17.3.b RGPD). Textos de privacidad y de borrado de cuenta actualizados. Prueba: `test/supabase/conservar_recibos.sql`.
 - **Panel de administración completo** (a petición del usuario, con una imagen de referencia). `20261210110000_panel_admin.sql`: registro de acciones (`privado.registro_admin`), bloqueo de cuentas, pagos de toda la plataforma, estado del sistema (pg_cron, colas, Storage) y cifras con comparación mensual. Pantalla completa con menú lateral (Resumen, Temporadas, Usuarios, Pagos, Registro y Sistema), gráficas con `fl_chart` (paleta validada para daltonismo sobre fondo oscuro) y tablas paginadas con búsqueda, filtros y orden. Revisado con capturas renderizadas con las fuentes reales.
 - **Control total del administrador** (a petición del usuario). `20261210120000_admin_total.sql` y Edge Function `admin`: eliminar cuentas (mismo proceso que «Eliminar mi cuenta») y temporadas sin recibos con sus documentos, editar temporadas, cambiar cargos, quitar miembros sin movimientos, listar y borrar actividades, renombrar, cerrar sesiones y dar o quitar el rol. Límites: ni la propia cuenta ni otro administrador, ni un responsable con equipo; los recibos siguen protegidos por el trigger. Confirmación escribiendo ELIMINAR. Pruebas: `test/supabase/admin_total.sql`, `test/admin/panel_admin_test.dart` y prueba de extremo a extremo de la función contra la demo local.
 - **Revisión de seguridad del administrador** (a petición del usuario; el rol pasa a llamarse «Administrador»). `20261210130000_administrador.sql`: dos fallos corregidos. (1) Una cuenta de administrador bloqueada o con las sesiones cerradas seguía operando con su token hasta que caducaba (hasta 1 h): ahora `soy_superadmin` exige que la sesión del token exista y que la cuenta no esté bloqueada ni eliminada. (2) Un administrador podía bloquear a otro por la API (el panel lo ocultaba): ahora hay que quitarle antes el rol. Revisado sin hallazgos: comprobación de permisos en cada función, funciones de borrado solo para el servidor, protección de recibos, validación de textos y fechas, y CSV a salvo de fórmulas.
 - **Verificación en dos pasos del administrador** (a petición del usuario). TOTP de Supabase Auth: QR para Google Authenticator, Duo Mobile o similar (`qr_flutter`) y código de 6 cifras antes del panel (`lib/admin/verificacion_admin.dart`); `exigir_superadmin` rechaza los tokens sin `aal2`. Probado contra el Auth local: solo con contraseña se niega, un código inventado no vale, el de la app sí, y sin el código no se puede quitar la verificación.
 - **Ataques de inyección SQL** (a petición del usuario). Revisión del código (sin SQL dinámico) y de la exposición de la base de datos (RLS en todas las tablas, sin escritura directa, sin GraphQL, sin funciones para anónimos) más `scripts/ataques_inyeccion.mjs`: 58 ataques contra la demo local, todos frenados y la base de datos intacta.
-- **Invitaciones con código corto y QR** (a petición del usuario). `20261210150000_invitaciones_cortas.sql`: el código pasa de UUID a 8 caracteres sin ambigüedades (`K7QM-2XPA`), normalizado en el servidor (`privado.hash_codigo_invitacion`: acepta minúsculas, guion y espacios; los UUID antiguos siguen valiendo). Al crear la invitación se muestra un QR con `https://squadra.lmpablos.com/unirse/<código>` (con almohadilla, `/#/unirse/…`, hasta el 11/12; esos enlaces se siguen entendiendo) y botones para copiar el código o el enlace; ese enlace abre «Unirse con código» con el código escrito. El correo enseña el código con guion y su botón «Unirme al equipo» usa el mismo enlace. Pruebas: `test/supabase/invitaciones_cortas.sql`, `test/equipo/*`, `test/comun/ubicacion_test.dart` y `plantilla_correo_test.ts`.
-- **Escaneo 360 de seguridad** (a petición del usuario). Muchos ángulos (auth y MFA, pagos, recibos, Stripe, Storage, PDF, calendario, correo, cabeceras, secretos, Android, dependencias, RGPD) con ataques contra la demo local. Tres fallos corregidos: inyección en el `.ics` con `
+- **Invitaciones con código corto y QR** (a petición del usuario). `20261210150000_invitaciones_cortas.sql`: el código pasa de UUID a 8 caracteres sin ambigüedades (`K7QM-2XPA`), normalizado en el servidor (`privado.hash_codigo_invitacion`: acepta minúsculas, espacios y el separador «-»; los UUID antiguos siguen valiendo). Al crear la invitación se muestra un QR con `https://squadra.lmpablos.com/unirse/<código>` (con almohadilla, `/#/unirse/…`, hasta el 11/12; esos enlaces se siguen entendiendo) y botones para copiar el código o el enlace; ese enlace abre «Unirse con código» con el código escrito. El correo enseña el código con su separador «-» y su botón «Unirme al equipo» usa el mismo enlace. Pruebas: `test/supabase/invitaciones_cortas.sql`, `test/equipo/*`, `test/comun/ubicacion_test.dart` y `plantilla_correo_test.ts`.
+- **Escaneo 360 de seguridad** (a petición del usuario). Muchos ángulos (auth y MFA, pagos, recibos, Stripe, Storage, PDF, calendario, correo, cabeceras, secretos, Android, dependencias, RGPD) con ataques contra la demo local. Tres fallos corregidos: inyección en el `.ics` con caracteres sin escapar, cupo de correo agotable por una sola cuenta (`20261210160000_limite_correos.sql`: 30 al día por cuenta y 60 en total) y contraseña mínima de 8. Hecho en paneles: DMARC `p=quarantine`, mínimo de 8 en Supabase Auth y token de 15 minutos.
 - **Verificación en dos pasos para toda la app** (sigue el escaneo). El servidor exige el código a las cuentas con app de verificación para cualquier petición, no solo el panel (`20261210170000_verificacion_obligatoria.sql`), y la app lo pide al entrar. Desplegado el 10/12; quitada la URL de red local de *Redirect URLs*.
 - **Verificación en dos pasos para cualquier usuario** (a petición del usuario): interruptor en «Mi perfil» para activarla con QR o quitarla con confirmación.
-` suelto, cupo de correo agotable por una sola cuenta (`20261210160000_limite_correos.sql`: 30 al día por cuenta y 60 en total) y contraseña mínima de 8. Hecho en paneles: DMARC `p=quarantine`, mínimo de 8 en Supabase Auth y token de 15 minutos.
 
 ## Refuerzo del acceso al panel · 10/12
 
@@ -281,9 +280,14 @@ Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209
 - **Corregido en la app:**
   - con el acta guardada ya no salen «Voy» y «No voy» (el servidor rechazaba el cambio), con su prueba;
   - «Nuevo cobro» pasa de diálogo a panel, como el resto de formularios.
-- **Corregido en la base de datos:** `search_path` fijo en cuatro funciones de cálculo e índices para tres claves ajenas (`20261211090000_indices_y_search_path.sql`).
+- **Corregido en la base de datos:** índices para tres claves ajenas (`20261211090000_indices_y_search_path.sql`). El `search_path` de las cuatro funciones de la agenda se fijó primero y se quitó después: deshacía la mejora de rendimiento de H-05 (aceptado como H-20).
 - **Corregido en la web:** `robots.txt` y `sitemap.xml` propios; fotos de la landing en varias anchuras (Lighthouse móvil: 79 de rendimiento, 100 de accesibilidad y buenas prácticas, 92 de SEO antes del cambio).
 - **Demo local:** puertos 44320-44322 y fechas relativas a hoy.
 - **Documentación:** recorrido, capturas de la app y de los paneles de Supabase, Resend, Stripe y Google del 11/12. La del formulario de pago de Stripe se mantiene: no ha cambiado.
 - **Pendiente de autorización:** aplicar la migración en producción y publicar la web.
 
+## Documentación en PDF · 11/12 (a petición del usuario)
+
+- **Recorrido completo:** `documentacion/RECORRIDO.md` pasa a 24 apartados, de la landing al panel de administración (verificación en dos pasos, lista de espera, acta y MVP, pago con tarjeta y recibo, saldos, reembolsos, caja y archivar), con 36 capturas nuevas.
+- **PDF con el logo:** `scripts/documentacion-pdf/generar.mjs` (marked, mermaid y Chrome sin interfaz) genera los tres PDF con portada, fuentes de la app, cabecera y pie, índice con números de página, figuras numeradas y contraportada. Cada página se revisó a ojo hasta dejarla sin fallos.
+- **Documentación limpia:** todos los `.md` del repositorio puestos al día y sin referencias académicas; `docs/requisitos.md` describe la app con sus propios nombres.
