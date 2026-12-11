@@ -78,9 +78,14 @@ class ErrorLecturaTemporada extends StatelessWidget {
     this.mensaje, {
     super.key,
     required this.reintentar,
+    this.volver,
   });
   final String mensaje;
   final VoidCallback reintentar;
+
+  /// Salida a la lista, para cuando reintentar no arregla nada (p. ej. un
+  /// enlace a una temporada a la que ya no se pertenece).
+  final VoidCallback? volver;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -117,6 +122,12 @@ class ErrorLecturaTemporada extends StatelessWidget {
           icon: const Icon(Icons.refresh),
           label: const Text('Reintentar'),
         ),
+        if (volver case final volver?)
+          TextButton.icon(
+            onPressed: volver,
+            icon: const Icon(Icons.arrow_back),
+            label: const Text('Volver a mis temporadas'),
+          ),
       ],
     ),
   );

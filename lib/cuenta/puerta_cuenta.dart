@@ -186,7 +186,7 @@ class _AreaCuentaState extends State<_AreaCuenta> {
           alCaducar: widget.alCaducar,
           alPerfil: () async {
             final antes = UbicacionWeb.actual;
-            UbicacionWeb.ir(UbicacionWeb.rutaPerfil, titulo: 'Mi cuenta');
+            UbicacionWeb.ir(UbicacionWeb.rutaPerfil, titulo: 'Mi perfil');
             await abrirPantallaTemporada<void>(
               context,
               PantallaMiCuenta(
