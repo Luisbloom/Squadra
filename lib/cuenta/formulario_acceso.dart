@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:squadra/comun/ubicacion.dart';
-import 'package:squadra/cuenta/intencion_web.dart';
+import 'package:squadra/comun/intencion_web.dart';
 import 'package:squadra/cuenta/que_es_squadra.dart';
 import 'package:squadra/cuenta/servicio_cuenta.dart';
 import 'package:squadra/cuenta/textos_legales.dart';
