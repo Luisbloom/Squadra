@@ -13,7 +13,7 @@ abstract final class UbicacionWeb {
   static String? _invitacion;
   static bool _perfil = false;
 
-  static const rutaPerfil = '/mi-cuenta';
+  static const rutaPerfil = '/mi-perfil';
 
   /// La última dirección escrita, para volver a ella al cerrar una pantalla.
   static ({String ruta, String? titulo})? actual;
@@ -25,7 +25,11 @@ abstract final class UbicacionWeb {
     final ruta = PlatformDispatcher.instance.defaultRouteName;
     _pendiente = leer(ruta);
     _invitacion = leerInvitacion(ruta);
-    _perfil = Uri.tryParse(ruta)?.path == rutaPerfil;
+    // /mi-cuenta fue la dirección de los primeros días.
+    _perfil = const [
+      rutaPerfil,
+      '/mi-cuenta',
+    ].contains(Uri.tryParse(ruta)?.path);
   }
 
   /// Si la página se cargó en Mi cuenta, una sola vez.

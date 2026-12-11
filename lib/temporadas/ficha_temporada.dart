@@ -84,7 +84,14 @@ class _FichaTemporadaState extends State<FichaTemporada> {
 
   @override
   void dispose() {
-    UbicacionWeb.guardar(null);
+    // Solo si la dirección sigue siendo la suya: si la sesión se cerró, el
+    // acceso ya ha puesto /entrar y no hay que pisarlo.
+    if (UbicacionWeb.actual?.ruta.startsWith(
+          UbicacionWeb.ruta(widget.temporadaId),
+        ) ??
+        false) {
+      UbicacionWeb.guardar(null);
+    }
     super.dispose();
   }
 
@@ -217,6 +224,7 @@ class _FichaTemporadaState extends State<FichaTemporada> {
         contenido = ErrorLecturaTemporada(
           interpretarErrorTemporada(respuesta.error!).mensaje,
           reintentar: _recargar,
+          volver: () => Navigator.maybePop(context),
         );
       } else if (_seccion case final seccion?) {
         contenido = Column(
