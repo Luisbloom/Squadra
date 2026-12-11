@@ -284,6 +284,6 @@ Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209
 - **Corregido en la base de datos:** `search_path` fijo en cuatro funciones de cálculo e índices para tres claves ajenas (`20261211090000_indices_y_search_path.sql`).
 - **Corregido en la web:** `robots.txt` y `sitemap.xml` propios; fotos de la landing en varias anchuras (Lighthouse móvil: 79 de rendimiento, 100 de accesibilidad y buenas prácticas, 92 de SEO antes del cambio).
 - **Demo local:** puertos 44320-44322 y fechas relativas a hoy.
-- **Documentación:** recorrido, capturas de la app y de los paneles de Supabase y Resend del 11/12. Las de Stripe y Google se mantienen: su configuración no ha cambiado.
+- **Documentación:** recorrido, capturas de la app y de los paneles de Supabase, Resend, Stripe y Google del 11/12. La del formulario de pago de Stripe se mantiene: no ha cambiado.
 - **Pendiente de autorización:** aplicar la migración en producción y publicar la web.
 
