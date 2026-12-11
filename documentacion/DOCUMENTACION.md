@@ -48,7 +48,7 @@ Además de lo que pide el enunciado, Squadra añade asistencia y convocatoria po
 
 ## 2. Recorrido por la aplicación
 
-Las capturas de la app están hechas con la demo local (`scripts/demo-local.ps1`): la temporada «Liga de invierno 2026-27» con 14 miembros, cuotas, gastos y la convocatoria de la jornada 8.
+Las capturas de la app están hechas el 11 de diciembre de 2026 con la demo local (`scripts/demo-local.ps1`): la temporada «Liga de invierno 2026-27» con 14 miembros, cuotas, gastos y la convocatoria de la jornada 8.
 
 ### 2.1 Landing y acceso
 
@@ -80,7 +80,7 @@ Responsable, entrenador y capitán crean y editan actividades: fecha, hora, pabe
 
 ### 2.5 Acta del partido y MVP
 
-Cuando un partido ya ha empezado, el cuerpo técnico rellena el **acta**: el resultado y los goles y asistencias de cada convocado. Durante 24 horas los convocados votan al **MVP** (un voto por cabeza, nunca a uno mismo, se puede cambiar mientras siga abierta). El recuento solo se ve al cerrar la votación y un empate da un MVP compartido. Las estadísticas suben a la carta del jugador: partidos, goles y asistencias, carta de oro si ha sido MVP alguna vez y el distintivo «MVP» si lo fue en el último partido.
+Cuando un partido ya ha empezado, el cuerpo técnico rellena el **acta**: el resultado y los goles y asistencias de cada convocado. Durante 24 horas los convocados votan al **MVP** (un voto por cabeza, nunca a uno mismo, se puede cambiar mientras siga abierta). El recuento solo se ve al cerrar la votación y un empate da un MVP compartido. Con el acta guardada la convocatoria queda fija: el servidor rechaza cambios de asistencia y la app ya no enseña «Voy» y «No voy». Las estadísticas suben a la carta del jugador: partidos, goles y asistencias, carta de oro si ha sido MVP alguna vez y el distintivo «MVP» si lo fue en el último partido.
 
 ![Acta abierta vista por el responsable](capturas/ampliacion/acta-abierta-responsable-1440.png)
 
@@ -90,7 +90,7 @@ Cuando un partido ya ha empezado, el cuerpo técnico rellena el **acta**: el res
 
 «Equipo completo» lista a los miembros con su cargo y permiso; el responsable invita con un código corto de 8 caracteres (`K7QM-2XPA`, sin letras que se confundan como 0/O o 1/I) y un QR: quien lo escanea con la cámara del móvil abre Squadra con el código ya escrito, y el correo de invitación lleva el mismo enlace en su botón. El código va atado al correo invitado, así que a otra cuenta no le sirve; se acepta con o sin guion, en minúsculas o pegando el enlace, y los códigos antiguos siguen valiendo. También cambia cargos y revoca invitaciones pendientes. En «Próximo partido», los convocados se colocan en la pista por posición (portero, cierre, alas y pívot) y el resto va al banquillo; cada partido conserva su alineación.
 
-![Alineación del próximo partido: 5 en pista y 7 de 14 convocados](capturas/app-alineacion.jpg)
+![Alineación del próximo partido: 3 en pista y 3 de 14 convocados](capturas/app-alineacion.jpg)
 
 ![Equipo completo con el cargo y el permiso de cada miembro](capturas/app-equipo.jpg)
 
@@ -104,7 +104,7 @@ Cualquier miembro con permiso de edición registra quién pagó, cuánto y entre
 
 Todo el dinero va a la caja del equipo, nunca entre compañeros. Tres pestañas:
 
-- **Cobros**: el responsable crea cuotas (inscripción, equipación, mensualidad…) con un importe por persona y una fecha límite, y ve cuánto se ha cobrado de cada una.
+- **Cobros**: el responsable crea cuotas (inscripción, equipación, mensualidad…) desde el panel «Nuevo cobro», con un importe por persona (o uno distinto para cada uno) y una fecha límite, y ve cuánto se ha cobrado de cada una.
 - **Gastos y saldos**: lo que cada uno pagó frente a lo que le corresponde, cuadrado al céntimo. «Cobrar saldos» convierte lo que cada uno debe en un cobro.
 - **Caja**: ingresos (cuotas pagadas) y salidas (reembolsos a quien adelantó dinero).
 
@@ -260,6 +260,8 @@ Cada pantalla de la web tiene su dirección y su título de pestaña. Al recarga
   - conexiones solo a Supabase y a las fuentes de Flutter;
   - ninguna web puede incrustarla;
   - además, `Permissions-Policy`, `nosniff` y HSTS.
+- `web/robots.txt` deja indexar la landing, el acceso y los textos legales, y aparta las pantallas privadas (`/temporadas`, `/temporada/`, `/mi-perfil`, `/unirse/`, `/nueva-clave`). `web/sitemap.xml` lista las páginas públicas.
+- Las fotos de la landing van en WebP con varias anchuras (`srcset` y `sizes`): el móvil descarga la de 600 o 960 px y no la de 1440. La portada se pide con prioridad alta. En Lighthouse (11/12/2026) la landing saca 100 en accesibilidad y en buenas prácticas.
 
 Cada módulo separa la **pantalla** (widgets), el **servicio** (las llamadas a Supabase detrás de una interfaz, que en las pruebas se sustituye por un doble) y la **lógica pura** (reparto, saldos, alineación), que se prueba sin red.
 
@@ -328,6 +330,7 @@ Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **60 
   - **Para cualquier usuario:** desde «Mi perfil», un interruptor activa la verificación en dos pasos (QR para Google Authenticator, Duo Mobile u otra app) o la quita tras confirmar (`lib/cuenta/interruptor_verificacion.dart`). Desde ese momento el servidor exige el código a esa cuenta, igual que al administrador.
   - Auth ya impide sin el código quitar la app de verificación y cambiar el correo o la contraseña (`insufficient_aal`, comprobado). Una invitación adivinada no sirve: va ligada al correo del invitado.
   - Se quitó de *Redirect URLs* la dirección de red local `http://192.168.1.133:5302/` (sin HTTPS): permitía a alguien en la misma red recibir un enlace de acceso ajeno.
+- **Revisión del 11/12 con los avisos de Supabase.** Los asesores de seguridad y rendimiento señalaban cuatro funciones de cálculo (`lista_convocados`, `lista_espera`, `titulares_partido`, `mvp_partido`) con el `search_path` sin fijar y tres claves ajenas sin índice (`asistencias`, `actas` y el registro del administrador). Se corrigen en `20261211090000_indices_y_search_path.sql`. Quedan solo avisos esperados: las tablas de `privado` sin políticas, porque nadie de fuera las lee, y la protección de contraseñas filtradas, que exige el plan Pro.
 - **Funciones privadas.** Las del esquema `privado` no se pueden llamar desde fuera; los permisos de ejecución se revocan y se conceden explícitamente en cada migración.
 
 ![Políticas RLS en el panel de Supabase](capturas/supabase-rls.jpg)
@@ -524,7 +527,7 @@ Los pasos completos, incluida la preparación de un proyecto Supabase nuevo y la
 | Widget y unidad (154) | Cada pantalla y flujo con un doble del servicio; reparto, saldos, alineación, avisos | `flutter test` |
 | Correo y pagos (7) | Checkout, webhook, eventos repetidos, recibos y direcciones de prueba descartadas, con proveedores simulados | `node --experimental-transform-types --test test/correo/*.test.mjs` |
 | SQL (21 archivos) | Verificación en dos pasos obligatoria, verificación por correo, vigencia del código del administrador, registro de accesos y borrados, códigos de invitación, tope de correos, conservación de recibos, cuotas, recibos y su PDF, rectificaciones, convocatoria y lista de espera, acta y MVP, calendario, avisos push, límites, topes de texto, borrado de cuenta y la demo; terminan en `rollback` | `test/supabase/*.sql` |
-| Deno (6) | Segundo paso en las funciones, calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF, plantilla del correo | `deno test` en `supabase/functions/` |
+| Deno (6 archivos, 15 pruebas) | Segundo paso en las funciones, calendario .ics, cifrado Web Push y firma VAPID, JWT de FCM, recibo en PDF, plantilla del correo | `deno test` en `supabase/functions/` |
 | Carga y concurrencia | k6 contra la pila local: hasta 1.000 usuarios y carreras por la misma plaza o el mismo pago ([auditoría](../docs/audit-360/AUDIT_360.md)) | `tests/performance/correr.sh` |
 | Recorridos reales (2) | Contra Supabase: permisos entre cuentas, Realtime, pagos, documentos y rechazo a una cuenta ajena | `SQUADRA_SUPABASE=1 flutter test test/supabase` |
 | Interfaz en Chrome (2) | Agenda en dos sesiones a la vez y foto de perfil | `flutter drive` con ChromeDriver |
@@ -536,7 +539,7 @@ Todo se puede ejecutar de una vez contra un Supabase local en Docker:
 ./scripts/demo-local.ps1 -Chrome -ChromeDriver RUTA       # además, las pruebas en Chrome
 ```
 
-El script crea un Supabase independiente, aplica las 60 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde.
+El script crea un Supabase independiente, aplica las 61 migraciones, carga tres temporadas de demo, comprueba el acceso de siete cuentas, calienta Realtime y lanza las pruebas. El 30/11/2026 pasó completo partiendo de cero, y el README se siguió desde un clon limpio del repositorio con todo en verde. En la revisión del 11/12/2026 se repitió todo: análisis sin avisos, 154 pruebas de widget en verde, 15 de Deno, las de SQL y los dos recorridos reales. Desde ese día la demo usa los puertos 44320-44322 (Windows puede reservarse el rango 49152-65535 al reiniciar) y sus fechas son relativas a hoy, así que siempre tiene un partido jugado y otro por jugar.
 
 ---
 

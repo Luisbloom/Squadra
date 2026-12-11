@@ -2,7 +2,7 @@
 
 Este documento enseña la aplicación tal como la usaría un equipo, de principio a fin. Al final hay una captura de las tablas de la base de datos en Supabase.
 
-Las capturas se hicieron el 1 de diciembre de 2026 sobre la demo local, con los datos de muestra de la «Liga de invierno 2026-27». Aparecen tres personas: **Lucía**, responsable del equipo; **Marcos**, un jugador al que se invita; y **Ana**, la capitana.
+Las capturas se hicieron el 11 de diciembre de 2026 sobre la demo local, con la versión de ese día y los datos de muestra de la «Liga de invierno 2026-27». Aparecen tres personas: **Lucía**, responsable del equipo; **Marcos**, un jugador al que se invita; y **Ana**, la capitana.
 
 La documentación técnica completa está en [DOCUMENTACION.md](DOCUMENTACION.md).
 
@@ -33,7 +33,7 @@ Al abrir `squadra.lmpablos.com` se ve la landing, que explica qué es Squadra. �
 
 ![Landing de Squadra en el navegador](capturas/recorrido/00-landing.jpg)
 
-En el acceso se entra con correo y contraseña o con Google. Desde aquí también se recupera la contraseña, y el logo de arriba vuelve a la landing. Las capturas de la landing y del acceso son del 11 de diciembre, con el diseño definitivo.
+En el acceso se entra con correo y contraseña o con Google. Desde aquí también se recupera la contraseña, y el logo de arriba vuelve a la landing.
 
 ![Pantalla de acceso](capturas/recorrido/01-acceso.jpg)
 
@@ -49,7 +49,7 @@ Lucía entra con su cuenta. La primera pantalla reúne sus temporadas. La que ti
 
 ## 3. Crear una temporada
 
-En «Nueva temporada» Lucía rellena el nombre, el equipo, la sede y las fechas de inicio y fin, y añade una descripción. A la izquierda se ve cómo quedará el bloque en Mis temporadas. Quien crea la temporada pasa a ser su responsable.
+En «Nueva temporada» Lucía crea la «Copa de primavera 2027». Rellena el nombre, el equipo, la sede y las fechas de inicio y fin, y añade una descripción. A la izquierda se ve cómo quedará el bloque en Mis temporadas. Quien crea la temporada pasa a ser su responsable.
 
 ![Formulario de nueva temporada](capturas/recorrido/04-nueva-temporada.jpg)
 
@@ -63,7 +63,7 @@ En Plantilla, «Invitar al equipo» pide el correo de la persona y el cargo que 
 
 ![Invitar al equipo](capturas/recorrido/06-invitar.jpg)
 
-La invitación genera un código de un solo uso que caduca a los siete días. Squadra intenta enviarlo por correo, y el código también se puede copiar y compartir a mano.
+La invitación genera un código corto de un solo uso que caduca a los siete días, con su QR para escanearlo con la cámara del móvil. Squadra intenta enviarlo por correo, y el código y el enlace también se pueden copiar y compartir a mano.
 
 ![Invitación creada con su código](capturas/recorrido/07-invitacion-creada.jpg)
 
@@ -95,7 +95,7 @@ La Agenda enseña el próximo partido y, debajo, las actividades día a día. Se
 
 ![Agenda de la temporada](capturas/recorrido/11-agenda.jpg)
 
-Lucía crea un entrenamiento. Indica la categoría, el título, la fecha, las horas, el pabellón, la dirección y el equipamiento.
+Lucía crea un entrenamiento táctico para el miércoles. Indica la categoría, el título, la fecha, las horas, el pabellón, la dirección y el equipamiento.
 
 ![Formulario de nueva actividad](capturas/recorrido/12-nueva-actividad.jpg)
 
@@ -105,7 +105,7 @@ La actividad queda guardada. Al filtrar por su día se ve con todos sus datos, e
 
 ## 8. Confirmar asistencia
 
-Marcos abre el partido del sábado y pulsa «Voy». Su respuesta queda marcada.
+Marcos abre el partido del lunes contra CD Las Acacias y pulsa «Voy». Su respuesta queda marcada y, como hay plazas, entra directamente en la convocatoria.
 
 ![El jugador confirma que va](capturas/recorrido/14-asistencia-jugador.jpg)
 
@@ -115,15 +115,15 @@ Lucía tenía la Agenda abierta en otra sesión. Sin recargar, el contador del p
 
 ## 9. Convocatoria y alineación
 
-Ana y Lucía también confirman. En el menú «Convocatoria» del partido, Lucía convoca a quienes han dicho que van. A quien no ha respondido no se le puede convocar.
+Ana y Lucía también confirman. El menú «Convocatoria» del partido enseña a los convocados (3 de 14) y desde él la responsable puede sacar a alguien o volver a convocarlo. A quien no ha respondido no se le puede convocar.
 
 ![Convocatoria del partido](capturas/recorrido/16-convocatoria.jpg)
 
-En Plantilla, la pestaña «Próximo partido» enseña la pista. «Completar alineación» coloca a los convocados en su posición: Ana de pívot, Marcos de ala y Lucía de portera.
+En Plantilla, la pestaña «Próximo partido» enseña la pista. «Completar alineación» coloca a los convocados en su posición: Ana de pívot, Marcos de ala y Lucía de portera. Arriba se ve el recuento: 3 de 5 en pista y 3 de 14 convocados.
 
 ![Alineación del próximo partido](capturas/recorrido/17-alineacion.jpg)
 
-Desde el 3 de diciembre, con la convocatoria llena (14), quien marca «Voy» entra en una lista de espera y ocupa la primera plaza que quede libre. Después del partido, el cuerpo técnico rellena el acta y los convocados votan al MVP durante 24 horas. Lo explica, con capturas, la [documentación](DOCUMENTACION.md#25-acta-del-partido-y-mvp).
+Con la convocatoria llena (14), quien marca «Voy» entra en una lista de espera y ocupa la primera plaza que quede libre. Después del partido, el cuerpo técnico rellena el acta y los convocados votan al MVP durante 24 horas. Con el acta guardada, la convocatoria queda fija y desaparecen los botones «Voy» y «No voy». Lo explica, con capturas, la [documentación](DOCUMENTACION.md#25-acta-del-partido-y-mvp).
 
 La pestaña «Equipo completo» lista a todos los miembros con su cargo y su permiso. Desde aquí la responsable cambia cargos y edita las cartas.
 
@@ -153,7 +153,7 @@ Tesorería tiene tres pestañas. En **Cobros**, la responsable ve las cuotas del
 
 ![Cobros de la temporada](capturas/recorrido/23-tesoreria-cobros.jpg)
 
-«Nuevo cobro» crea una cuota con el concepto, el importe por persona, la fecha límite y a quién se cobra. Con 15 € a trece personas, la app avisa de que se cobrarán 195 € en total.
+«Nuevo cobro» abre un panel, con el mismo estilo que el resto de formularios, para crear una cuota con el concepto, el importe por persona (o uno distinto para cada uno), la fecha límite y a quién se cobra. Con 15 € de arbitraje a trece personas, la app avisa de que se cobrarán 195 € en total.
 
 ![Formulario de nuevo cobro](capturas/recorrido/24-nuevo-cobro.jpg)
 
@@ -185,7 +185,7 @@ El documento queda guardado en la carpeta del equipo.
 
 ## 13. Mi perfil
 
-En «Mi perfil» cada persona elige la foto de su carta, la encuadra y cambia su nombre visible. También ve todas sus temporadas con su cargo y puede cerrar sesión. Desde aquí, además, comparte su carta como imagen, suscribe la agenda al calendario del móvil, activa los avisos push y, en «Privacidad», lee los textos legales o elimina su cuenta. Estas funciones se añadieron después de las capturas, del 3 al 4 de diciembre.
+En «Mi perfil» cada persona elige la foto de su carta, la encuadra y cambia su nombre visible. También ve todas sus temporadas con su cargo y puede cerrar sesión. Desde aquí, además, comparte su carta como imagen, suscribe la agenda al calendario del móvil, activa los avisos push y, en «Privacidad», lee los textos legales o elimina su cuenta.
 
 ![Mi perfil](capturas/recorrido/31-perfil.jpg)
 

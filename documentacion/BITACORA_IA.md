@@ -93,6 +93,11 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 | Unas reglas de `_redirects` hacían que Cloudflare redirigiera `/entrar` a la raíz y «Entrar» devolvía a la landing | Comprobando cada dirección con `curl` justo después de publicar | Quitadas en minutos: el modo SPA de Pages ya sirve todas las rutas |
 | Al registrarse, escribir el nombre ponía en rojo el correo y la contraseña sin haberlos tocado | Al rehacer las capturas de la documentación | El formulario de acceso valida como los demás: tras el primer intento de enviar |
 | Si la sesión se cerraba con una temporada abierta, la temporada pisaba la dirección del acceso | Barrido de «cagadas» pedido por el autor tras echar en falta una salida a la landing | La pantalla solo escribe la dirección si sigue siendo la suya |
+| Tras guardar el acta seguían saliendo «Voy» y «No voy», y pulsarlos daba error porque el servidor ya fija la convocatoria | Revisión a fondo del 11/12, al rehacer las capturas del acta | La app oculta los botones con el acta guardada; la prueba del recorrido lo comprueba |
+| «Nuevo cobro» era un diálogo con otro estilo y cortaba la etiqueta «Concepto» | Revisión a fondo del 11/12, mirando las capturas | Pasa a ser un panel como el resto de formularios |
+| La demo local no arrancaba tras reiniciar: Windows se había reservado los puertos 55299-55398 | Revisión a fondo del 11/12 | La demo pasa a los puertos 44320-44322, fuera del rango dinámico |
+| La demo tenía fechas fijas y, al pasar los días, la agenda se quedaba sin partidos por jugar | Revisión a fondo del 11/12 | Fechas relativas a hoy en los datos de muestra |
+| Los asesores de Supabase señalaban cuatro funciones sin `search_path` fijo y tres claves ajenas sin índice; Lighthouse, un `robots.txt` que era la propia web y fotos demasiado grandes en móvil | Revisión a fondo del 11/12 | Migración `20261211090000_indices_y_search_path.sql`, `robots.txt`, `sitemap.xml` y fotos con varias anchuras |
 
 ---
 

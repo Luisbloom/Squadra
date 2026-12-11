@@ -274,3 +274,16 @@ Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209
   - 154 pruebas de widget en verde.
 - **Incidente en producción, corregido en minutos.** Unas reglas de `_redirects` hacían que Pages redirigiera `/entrar` a la raíz. Se quitaron: el modo SPA ya sirve todas las rutas.
 - **Pendiente:** probar en producción con una sesión real (secciones, recarga, Mi perfil, cerrar sesión) y un pago de prueba que vuelva a Tesorería.
+
+## Revisión a fondo · 11/12 (a petición del usuario)
+
+- **Comprobado:** `flutter analyze` sin avisos, 154 pruebas de widget, 15 de Deno, las de SQL y los dos recorridos reales de la demo (`-Probar`). Registros de producción de 24 horas: un solo 503 de `recordatorios`; desde entonces, 200 cada 15 minutos. Resend: entregas correctas. El CSV exportado cuadra.
+- **Corregido en la app:**
+  - con el acta guardada ya no salen «Voy» y «No voy» (el servidor rechazaba el cambio), con su prueba;
+  - «Nuevo cobro» pasa de diálogo a panel, como el resto de formularios.
+- **Corregido en la base de datos:** `search_path` fijo en cuatro funciones de cálculo e índices para tres claves ajenas (`20261211090000_indices_y_search_path.sql`).
+- **Corregido en la web:** `robots.txt` y `sitemap.xml` propios; fotos de la landing en varias anchuras (Lighthouse móvil: 79 de rendimiento, 100 de accesibilidad y buenas prácticas, 92 de SEO antes del cambio).
+- **Demo local:** puertos 44320-44322 y fechas relativas a hoy.
+- **Documentación:** recorrido, capturas de la app y de los paneles de Supabase y Resend del 11/12. Las de Stripe y Google se mantienen: su configuración no ha cambiado.
+- **Pendiente de autorización:** aplicar la migración en producción y publicar la web.
+
