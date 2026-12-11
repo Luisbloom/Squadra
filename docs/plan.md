@@ -89,7 +89,7 @@ Ampliación opcional elegida (01/12): **exportar gastos a CSV**. En Gastos, «Ex
 
 Ampliación del profesor para Temporada de Club (03/12): **convocatoria con lista de espera y promoción automática**. Marcar «Voy» en un partido convoca si quedan plazas (14) y, si no, pone al jugador al final de la lista de espera. Una baja, o quitar a un convocado sin sustituto, da la plaza al primero de la lista. Responsables y editores pueden reordenar la lista (para que el primero sea quien elijan) y convocar directamente a quien marcó «Voy»; con la convocatoria llena eligen a quién sustituye, y el sustituido no vuelve solo a la lista. Los entrenadores no entran en la lista. Los partidos ya jugados conservan su convocatoria. Todas las operaciones bloquean la temporada, así que dos peticiones a la vez por la última plaza dejan a una convocada y a la otra en espera (`supabase/migrations/20261203090000_lista_de_espera.sql`, `test/supabase/recordatorios_y_convocatoria.sql`, `test/agenda/recorrido_agenda_test.dart`).
 
-En la web, la temporada y la sección abiertas se guardan en la URL (`#/temporada/<id>/<seccion>`, `lib/comun/ubicacion.dart`) y se restauran al recargar. Comprobado por el usuario en Chrome el 01/12.
+En la web, la temporada y la sección abiertas se guardan en la URL (`/temporada/<id>/<seccion>` desde el 11/12; antes `#/temporada/…`, `lib/comun/ubicacion.dart`) y se restauran al recargar. Comprobado por el usuario en Chrome el 01/12.
 
 Ideas para después, sin orden: agenda sin conexión, recordatorios antes de los partidos, encuestas para elegir fecha.
 
@@ -235,7 +235,7 @@ Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209
 - **Revisión de seguridad del administrador** (a petición del usuario; el rol pasa a llamarse «Administrador»). `20261210130000_administrador.sql`: dos fallos corregidos. (1) Una cuenta de administrador bloqueada o con las sesiones cerradas seguía operando con su token hasta que caducaba (hasta 1 h): ahora `soy_superadmin` exige que la sesión del token exista y que la cuenta no esté bloqueada ni eliminada. (2) Un administrador podía bloquear a otro por la API (el panel lo ocultaba): ahora hay que quitarle antes el rol. Revisado sin hallazgos: comprobación de permisos en cada función, funciones de borrado solo para el servidor, protección de recibos, validación de textos y fechas, y CSV a salvo de fórmulas.
 - **Verificación en dos pasos del administrador** (a petición del usuario). TOTP de Supabase Auth: QR para Google Authenticator, Duo Mobile o similar (`qr_flutter`) y código de 6 cifras antes del panel (`lib/admin/verificacion_admin.dart`); `exigir_superadmin` rechaza los tokens sin `aal2`. Probado contra el Auth local: solo con contraseña se niega, un código inventado no vale, el de la app sí, y sin el código no se puede quitar la verificación.
 - **Ataques de inyección SQL** (a petición del usuario). Revisión del código (sin SQL dinámico) y de la exposición de la base de datos (RLS en todas las tablas, sin escritura directa, sin GraphQL, sin funciones para anónimos) más `scripts/ataques_inyeccion.mjs`: 58 ataques contra la demo local, todos frenados y la base de datos intacta.
-- **Invitaciones con código corto y QR** (a petición del usuario). `20261210150000_invitaciones_cortas.sql`: el código pasa de UUID a 8 caracteres sin ambigüedades (`K7QM-2XPA`), normalizado en el servidor (`privado.hash_codigo_invitacion`: acepta minúsculas, guion y espacios; los UUID antiguos siguen valiendo). Al crear la invitación se muestra un QR con `https://squadra.lmpablos.com/#/unirse/<código>` y botones para copiar el código o el enlace; ese enlace abre «Unirse con código» con el código escrito. El correo enseña el código con guion y su botón «Unirme al equipo» usa el mismo enlace. Pruebas: `test/supabase/invitaciones_cortas.sql`, `test/equipo/*`, `test/comun/ubicacion_test.dart` y `plantilla_correo_test.ts`.
+- **Invitaciones con código corto y QR** (a petición del usuario). `20261210150000_invitaciones_cortas.sql`: el código pasa de UUID a 8 caracteres sin ambigüedades (`K7QM-2XPA`), normalizado en el servidor (`privado.hash_codigo_invitacion`: acepta minúsculas, guion y espacios; los UUID antiguos siguen valiendo). Al crear la invitación se muestra un QR con `https://squadra.lmpablos.com/unirse/<código>` (con almohadilla, `/#/unirse/…`, hasta el 11/12; esos enlaces se siguen entendiendo) y botones para copiar el código o el enlace; ese enlace abre «Unirse con código» con el código escrito. El correo enseña el código con guion y su botón «Unirme al equipo» usa el mismo enlace. Pruebas: `test/supabase/invitaciones_cortas.sql`, `test/equipo/*`, `test/comun/ubicacion_test.dart` y `plantilla_correo_test.ts`.
 - **Escaneo 360 de seguridad** (a petición del usuario). Muchos ángulos (auth y MFA, pagos, recibos, Stripe, Storage, PDF, calendario, correo, cabeceras, secretos, Android, dependencias, RGPD) con ataques contra la demo local. Tres fallos corregidos: inyección en el `.ics` con `
 - **Verificación en dos pasos para toda la app** (sigue el escaneo). El servidor exige el código a las cuentas con app de verificación para cualquier petición, no solo el panel (`20261210170000_verificacion_obligatoria.sql`), y la app lo pide al entrar. Desplegado el 10/12; quitada la URL de red local de *Redirect URLs*.
 - **Verificación en dos pasos para cualquier usuario** (a petición del usuario): interruptor en «Mi perfil» para activarla con QR o quitarla con confirmación.
@@ -250,3 +250,27 @@ Desplegado el 09/12: las migraciones `20261209100000_recibo_pdf.sql` y `20261209
 - **Verificación por correo** (a petición del usuario): elegir app, correo o ambas en «Mi perfil»; al entrar con ambas se elige; «¿Has perdido el móvil?» entra por correo y quita la app, con el panel cerrado 24 horas para administradores (`20261210190000_verificacion_por_correo.sql`, Edge `segundo-paso`). Verificado en local: 21 pruebas SQL, 152 de widget, 15 de Deno, 21 comprobaciones de extremo a extremo, 58/58 ataques. Sin recorrido en navegador (extensión de Chrome desconectada).
 - **Mi perfil más ordenado** (a petición del usuario): botón «Verificación en dos pasos» con su propia pantalla (app, correo y qué hacer si se pierde el móvil); «Avisos en este dispositivo» pasa a «Notificaciones»; la carta tiene un selector de temporada, también archivadas, para verla y compartirla en cualquiera.
 - En el plan gratuito documentado para Squadra, Supabase aplica un límite por IP de 15 peticiones por minuto con ráfagas de hasta 30 para crear o verificar retos MFA. El proveedor reserva el hook por intento a los planes Teams y Enterprise. [Límites de Auth](https://supabase.com/docs/guides/auth/rate-limits) · [Disponibilidad de hooks](https://supabase.com/docs/guides/auth/auth-hooks)
+
+## Landing pública y web profesional · 10-11/12
+
+- **Landing pública** (a petición del usuario, estilo web de comunidad y sin capturas de la app).
+  - La carta de jugador es idéntica a la de la app y el visitante la personaliza.
+  - Fotos propias generadas con IA a partir de `docs/encargo-fotos-ia.md`.
+  - Pie con «Desarrollada por Luis Miguel Pablos Orge».
+  - Vista previa al compartir el enlace (Open Graph) y fuentes en woff2.
+- **Acceso rediseñado** con la estética de la landing.
+- **Mi perfil** ordenado por bloques y retoques de diseño en toda la app.
+- **Seguridad de la web.**
+  - CSP completa en `web/_headers`: scripts propios sin código en línea (`web/arranque.js`), conexiones solo a Supabase, `Permissions-Policy`.
+  - Probada con la política activa en local y en producción, sin violaciones.
+- **Direcciones profesionales.**
+  - `/` es siempre la landing; cada pantalla tiene su dirección limpia (`/entrar`, `/alta`, `/temporadas`, `/temporada/<id>/<sección>`, `/mi-perfil`, `/unirse/<código>`) y su título de pestaña.
+  - Al recargar se vuelve a la misma pantalla; los enlaces antiguos con almohadilla se reenvían.
+  - Correos, avisos y vuelta de Stripe abren la app. Para ello se redesplegaron las 10 Edge Functions.
+- **Registro.** Los errores de correo y contraseña ya no salen al escribir el nombre, solo tras intentar enviar.
+- **Salidas.** El logo vuelve a la landing; «Volver a mis temporadas» si una temporada ya no está disponible.
+- **Pruebas.**
+  - Batería de Playwright con 28 recorridos en escritorio y móvil: recarga, atrás, enlaces profundos sin sesión, enlaces antiguos, sesión cerrada en otra pestaña e invitaciones.
+  - 154 pruebas de widget en verde.
+- **Incidente en producción, corregido en minutos.** Unas reglas de `_redirects` hacían que Pages redirigiera `/entrar` a la raíz. Se quitaron: el modo SPA ya sirve todas las rutas.
+- **Pendiente:** probar en producción con una sesión real (secciones, recarga, Mi perfil, cerrar sesión) y un pago de prueba que vuelva a Tesorería.
