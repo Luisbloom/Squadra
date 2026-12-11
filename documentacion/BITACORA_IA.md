@@ -24,9 +24,9 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 
 ## 2. Cómo se trabajó
 
-1. **El enunciado como fuente de verdad.** Se guardó en `docs/requisitos.md`, de forma que cualquier sesión nueva de IA pudiera releerlo, junto con las equivalencias de la variante 4 (viaje → temporada; propietario, editor y lector → responsable, entrenador o capitán y jugador).
+1. **Los requisitos como fuente de verdad.** Se guardaron en `docs/requisitos.md`, de forma que cualquier sesión nueva de IA pudiera releerlos: qué es una temporada y qué puede hacer el responsable, el entrenador o capitán y el jugador.
 2. **Plan por módulos** en `docs/plan.md`, con un criterio de aceptación verificable para cada módulo. La IA marcaba un módulo como hecho solo después de comprobarlo.
-3. **El autor decide, la IA propone y ejecuta.** Las decisiones de producto (a quién llega el dinero, Stripe en modo prueba, el estilo visual, qué entra en la entrega) las tomó el autor; la IA presentaba opciones con su recomendación.
+3. **El autor decide, la IA propone y ejecuta.** Las decisiones de producto (a quién llega el dinero, Stripe en modo prueba, el estilo visual, qué funciones entran) las tomó el autor; la IA presentaba opciones con su recomendación.
 4. **Verificación antes de dar algo por bueno:** análisis estático, pruebas automáticas, pruebas contra el Supabase real y capturas de la app funcionando.
 5. **Diseño con maquetas primero.** Las pantallas importantes se diseñaron en maquetas que el autor aprobó o descartó antes de tocar el código.
 6. **Memoria entre sesiones.** Al final de cada sesión, un resumen (temas, lo hecho, aprendizajes y próximos pasos) en un cuaderno de Obsidian, para retomar sin perder contexto.
@@ -37,18 +37,18 @@ La documentación de la app está en [DOCUMENTACION.md](DOCUMENTACION.md).
 
 | Fecha | Herramienta | Qué hizo la IA | Qué decidió el autor |
 |---|---|---|---|
-| 19/11 | Claude | Preparó el proyecto: el prompt de arranque con el enunciado completo, la carpeta, las skills y los MCP de Dart y Supabase. Analizó riesgos: Realtime, sesiones caducadas, invitaciones, reparto en céntimos | Elegir la variante 4 «Temporada de Club» y el nombre **Squadra**; activar RLS automático en Supabase |
+| 19/11 | Claude | Preparó el proyecto: el prompt de arranque con los requisitos completos, la carpeta, las skills y los MCP de Dart y Supabase. Analizó riesgos: Realtime, sesiones caducadas, invitaciones, reparto en céntimos | Elegir la idea, una app para la temporada de un equipo de fútbol sala, y el nombre **Squadra**; activar RLS automático en Supabase |
 | 20/11 | Codex | Primera versión: arranque, cuentas, temporadas, invitaciones, equipo y agenda, con SQL completo (RLS, funciones, reparto, bucket privado) | Usar Claude como herramienta principal y Codex como segunda opinión |
 | 23/11 | Claude | Auditoría de lo hecho por Codex: compilaba y los tests pasaban, pero **todo se había probado contra un PostgreSQL local** y el Supabase real estaba vacío. Rehízo el plan en módulos, aplicó y registró las migraciones reales, creó cuentas de prueba y la primera prueba real (invitaciones, Realtime, permisos). Gastos con reparto en céntimos | Quitar una portada de club con datos inventados; aprobar el plan por módulos y la primera dirección de diseño |
 | 24/11 | Claude | Estética nueva en toda la app (carpeta del entrenador, cartas, menú tipo videojuego), documentos con subida en tres pasos y la ampliación de liquidación de saldos con pruebas reales | Elegir entre varias maquetas cada pantalla; que el dinero pase por un tesorero en vez de pagos cruzados |
-| 25/11 | Claude | Tesorería completa: pagos, caja, cuotas, Stripe Checkout con webhook firmado, avisos con Resend y recordatorios con pg_cron | **Stripe y Resend obligatorios**, Stripe en modo prueba, «todo al equipo» y pagar siempre el importe exacto |
+| 25/11 | Claude | Tesorería completa: pagos, caja, cuotas, Stripe Checkout con webhook firmado, avisos con Resend y recordatorios con pg_cron | Cobros con Stripe y correos con Resend, Stripe en modo prueba, «todo al equipo» y pagar siempre el importe exacto |
 | 26-28/11 | Claude | Asistencia y convocatoria, recibos de tarjeta con reintento, fotos de perfil con encuadre, alineación por partido, gastos compartidos y escudo de la temporada | Revisar cada pantalla con capturas y pedir ajustes |
 | 30/11 | Codex | Revisión exhaustiva del proyecto: señaló que la demo no era reproducible, faltaban reembolsos y rectificación de gastos, había errores que se tragaban en silencio y la firma de Android era la de depuración. | Pedir una auditoria completa de la app para situar los errores. |
 | 30/11 | Claude | Retomó el trabajo de Codex desde la memoria de obsidian: terminó y verificó las correcciones, aplicó las migraciones pendientes. Pantalla de acceso con explicación de la app, documentación con capturas, secretos en `.env` comprobados contra producción, rotación de la clave de Resend, dos fallos corregidos con su prueba, demo local reproducible y plan cerrado | Elegir el diseño de la pantalla de acceso, autorizar cada publicación y cada cambio en producción, y la estructura final de la documentación |
 | 01/12 | Claude | Exportación de gastos a CSV como ampliación opcional, la temporada abierta guardada en la URL de la web y el recorrido de uso con 35 capturas | Elegir la ampliación opcional y revisar el recorrido |
-| 03/12 | Claude | Ampliación del profesor (lista de espera con promoción automática) y la propia: acta del partido, voto al MVP, cartas con estadísticas, compartir la carta, calendario .ics y avisos push en la web y en Android. Auditoría 360 con pruebas de carga y concurrencia en k6 y flujo de ramas con `preproduccion` | Diseñar la historia de la ampliación («me apunto → entro desde la lista de espera → juego → me votan MVP → mi carta sube»), crear el proyecto de Firebase y autorizar cada despliegue |
+| 03/12 | Claude | Ampliación: lista de espera con promoción automática, acta del partido, voto al MVP, cartas con estadísticas, compartir la carta, calendario .ics y avisos push en la web y en Android. Auditoría 360 con pruebas de carga y concurrencia en k6 y flujo de ramas con `preproduccion` | Diseñar la historia de la ampliación («me apunto → entro desde la lista de espera → juego → me votan MVP → mi carta sube»), crear el proyecto de Firebase y autorizar cada despliegue |
 | 04/12 | Claude | Correcciones de la auditoría (H-11 a H-14), parte legal (textos, aceptación en el registro y borrado de cuenta con anonimización) y buzón de privacidad con Resend | Descartar lo que exigía planes de pago, restringir la clave de Firebase a la app firmada |
-| 09/12 | Claude | Repaso final: demo local regenerada con todas las pruebas en verde y documentación al día. Recibos en PDF, pruebas de intrusión (corrige textos sin tope, H-22), avisos push en `privado` y correos sin dominios reservados (H-23) | Qué entra en el cierre de la entrega |
+| 09/12 | Claude | Repaso final: demo local regenerada con todas las pruebas en verde y documentación al día. Recibos en PDF, pruebas de intrusión (corrige textos sin tope, H-22), avisos push en `privado` y correos sin dominios reservados (H-23) | Qué entra en la versión final |
 | 10/12 | Claude | Administrador con panel de administración completo (cifras, gráficas, tablas, bloqueo de cuentas, registro de acciones y estado del sistema) y conservación legal de pagos y recibos (6 años) | Ampliado después a control total: eliminar cuentas y temporadas, editar temporadas, plantillas, actividades y rol de administrador, con confirmación escribiendo ELIMINAR (Edge Function `admin`) | Panel aparte sin tocar la RLS (opción elegida frente a hacerlo dueño de todas las temporadas); cuenta de administrador dada de alta solo en producción |
 | 10/12 | Claude | Revisión de seguridad del administrador: sesión viva y cuenta no bloqueada, verificación en dos pasos con app (QR y código) y batería de 58 ataques de inyección SQL contra la demo local | El rol pasa a llamarse «Administrador»; los nombres internos (`superadmins`) se mantienen para no tocar producción |
 | 10/12 | Claude | Invitaciones con código corto (8 caracteres) y QR que abre Squadra con el código escrito; el botón del correo lleva al mismo enlace | Los códigos antiguos (UUID) siguen valiendo; la invitación sigue atada al correo invitado |
@@ -70,7 +70,7 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 - **Pruebas que fallan sin el arreglo.** Al corregir un fallo, se comprobaba que la prueba nueva fallaba con el código anterior.
 - **Capturas de la app real** para revisar el diseño frente a la maqueta.
 - **Huellas SHA-256** para confirmar que las claves locales eran las de producción sin cambiar nada.
-- **Seguir el README desde un clon limpio** del repositorio para confirmar que la entrega se puede reproducir.
+- **Seguir el README desde un clon limpio** del repositorio para confirmar que el proyecto se puede reproducir.
 
 ---
 
@@ -102,7 +102,7 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 
 ## 6. Qué decidió y aportó el autor
 
-- **El producto:** la variante, el nombre, las funciones extra (asistencia, convocatoria, alineación, cartas, tesorería) y su orden de prioridad.
+- **El producto:** la idea, el nombre, las funciones extra (asistencia, convocatoria, alineación, cartas, tesorería) y su orden de prioridad.
 - **El modelo de dinero:** que todo pase por la caja del equipo y que Stripe se use en modo prueba.
 - **El diseño:** elegir entre las maquetas cada pantalla, pedir correcciones viendo la app real y decidir que la estética de una maqueta aprobada se respeta tal cual.
 - **El control de lo que sale fuera:** cada despliegue a producción, cada migración aplicada, cada clave creada o borrada y cada publicación se hicieron con su autorización explícita.
@@ -114,7 +114,7 @@ La IA escribe código que parece correcto y no siempre lo es, así que nada se d
 
 - **Una IA puede dar por probado algo que no lo está.** Hay que exigir pruebas contra el sistema real y comprobar el resultado, no el informe.
 - **Dos IA a la vez sobre el mismo código se pisan.** Funciona mejor una que ejecuta y otra que revisa.
-- **El enunciado y el plan en el repositorio** hacen que cada sesión nueva arranque con el contexto correcto.
+- **Los requisitos y el plan en el repositorio** hacen que cada sesión nueva arranque con el contexto correcto.
 - **Con el diseño, una maqueta aprobada vale más que una descripción:** ante la duda, la IA debe enseñar capturas pronto en vez de iterar a ciegas.
 - **La seguridad tiene que estar en la base de datos**, no en la app: la IA tiende a poner la regla en la interfaz y hay que llevarla al servidor y probarla con peticiones directas.
 - **Publicar no es terminar:** tras cada despliegue hay que comprobar en producción cada dirección y cada flujo, no solo que la compilación haya subido.

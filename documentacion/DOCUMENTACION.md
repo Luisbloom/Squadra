@@ -4,7 +4,7 @@ Squadra coordina la temporada de un equipo de fútbol sala: quién forma parte d
 
 - Web publicada: <https://squadra.lmpablos.com>
 - Instalación, demo local y pruebas paso a paso: [README](../README.md)
-- Enunciado y criterios de aceptación: [docs/requisitos.md](../docs/requisitos.md) · Estado del plan: [docs/plan.md](../docs/plan.md)
+- Plan del proyecto: [docs/plan.md](../docs/plan.md)
 - Cómo se ha usado la IA en el proyecto: [Bitácora de IA](BITACORA_IA.md)
 
 ## Índice
@@ -24,25 +24,24 @@ Squadra coordina la temporada de un equipo de fútbol sala: quién forma parte d
 13. [Configuración y claves](#13-configuración-y-claves)
 14. [Despliegue](#14-despliegue)
 15. [Pruebas y calidad](#15-pruebas-y-calidad)
-16. [Guion de demostración](#16-guion-de-demostración)
-17. [Decisiones de diseño y limitaciones](#17-decisiones-de-diseño-y-limitaciones)
+16. [Decisiones de diseño y limitaciones](#16-decisiones-de-diseño-y-limitaciones)
 
 ---
 
 ## 1. Qué es Squadra
 
-El enunciado de la asignatura es «Viaje en Común»: una app para organizar un viaje en grupo con itinerario compartido, gastos repartidos y documentos. Squadra es su **variante 4, «Temporada de Club»**, con el mismo modelo llevado a un equipo de fútbol sala:
+Squadra es la app de un equipo de fútbol sala para toda la temporada:
 
-| Enunciado (viaje) | Squadra (temporada) |
+| Para el equipo | En Squadra |
 |---|---|
-| Viaje | Temporada (liga, copa o torneo) |
-| Itinerario | Agenda: partidos, entrenamientos, reuniones y desplazamientos |
-| Propietario / editor / lector | Responsable / entrenador o capitán / jugador |
-| Gastos y reparto | Gastos compartidos con reparto al céntimo |
-| Liquidación de saldos (ampliación) | Tesorería: cuotas, caja del equipo, cobro de saldos y reembolsos |
-| Documentos del viaje | Documentos del equipo (reglamentos, reservas, recibos) |
+| La liga, la copa o el torneo | Una temporada con su equipo, sede y fechas |
+| El calendario | Agenda de partidos, entrenamientos, reuniones y desplazamientos, con asistencia, convocatoria y lista de espera |
+| Quién manda | Responsable, entrenador o capitán, y jugador, cada uno con su permiso |
+| Lo que se adelanta de su bolsillo | Gastos compartidos con reparto al céntimo |
+| Las cuotas y el dinero común | Tesorería: cuotas con tarjeta, caja del equipo, cobro de saldos y reembolsos |
+| Los papeles | Documentos del equipo (reglamentos, reservas, recibos) |
 
-Además de lo que pide el enunciado, Squadra añade asistencia y convocatoria por partido con lista de espera, alineación en una pista dibujada, acta del partido y voto al MVP, cartas de jugador con foto y estadísticas, cobros reales en modo prueba de Stripe, avisos por correo y push, recordatorios automáticos, agenda en el calendario del móvil y exportación de gastos a CSV.
+También tiene alineación en una pista dibujada, acta del partido y voto al MVP, cartas de jugador con foto y estadísticas, cobros con Stripe en modo prueba, avisos por correo y push, recordatorios automáticos, agenda en el calendario del móvil y exportación de gastos a CSV.
 
 ---
 
@@ -544,21 +543,7 @@ El script crea un Supabase independiente, aplica las 61 migraciones, carga tres 
 
 ---
 
-## 16. Guion de demostración
-
-Con dos sesiones abiertas a la vez (dos perfiles de navegador):
-
-1. Lucía crea una temporada e invita a Ana como capitana; Ana acepta el código en la segunda sesión y ve la animación de «¡Nuevo fichaje!».
-2. Un jugador deja abierta la Agenda; la capitana crea un entrenamiento y cambia el pabellón. El jugador ve el cambio sin recargar.
-3. Se registra un gasto de 10,00 € entre tres personas (3,34 / 3,33 / 3,33) y se consultan los saldos, que cuadran a cero.
-4. El responsable crea una cuota; un jugador la paga en Stripe con una tarjeta de prueba, el pago entra en la caja y llega el recibo.
-5. Un miembro abre un documento; Nora, ajena a la temporada, no la ve ni puede descargar sus archivos.
-6. Opcional, la ampliación: con la convocatoria llena, un jugador marca «Voy» y entra en la lista de espera; cuando un convocado se da de baja, ocupa su plaza y le llega el aviso. Tras el partido, el capitán rellena el acta, los convocados votan al MVP y la carta del ganador pasa a oro.
-7. Se archiva la temporada: la agenda y el balance siguen consultables, pero ya no se pueden modificar.
-
----
-
-## 17. Decisiones de diseño y limitaciones
+## 16. Decisiones de diseño y limitaciones
 
 **Decisiones:**
 

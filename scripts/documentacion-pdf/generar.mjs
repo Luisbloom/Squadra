@@ -33,7 +33,7 @@ const fuente = (familia, archivo, peso) =>
   `@font-face{font-family:'${familia}';src:url('${url(path.join(repo, 'recursos/fuentes', archivo))}');font-weight:${peso};}`;
 
 function html(nombre, { titulo, lema }, paginas) {
-  let md = readFileSync(path.join(raiz, `${nombre}.md`), 'utf8');
+  let md = readFileSync(path.join(raiz, `${nombre}.md`), 'utf8').replace(/\r\n/g, '\n');
   md = md.replace(/^# [^\n]*\n/, ''); // el título va en la portada
   md = md.replace(/^## Índice\n[\s\S]*?(?=\n---|\n## )/m, ''); // el índice se genera aparte, con páginas
   const capitulos = [];
@@ -70,7 +70,7 @@ function html(nombre, { titulo, lema }, paginas) {
   const presentacion = cuerpo.slice(0, corte).replace(/<hr>/g, '');
   const capitulosHtml = cuerpo.slice(corte);
   const logo = url(path.join(repo, 'recursos/imagenes/marca-squadra.png'));
-  const foto = url(path.join(repo, 'web/landing/img/portada.webp'));
+  const foto = url(path.join(aqui, 'portada.jpg')); // foto ya oscurecida: sin transparencias, que algunos visores tiñen de rosa
 
   return `<!doctype html><html lang="es"><head><meta charset="utf-8">
 <base href="${url(raiz)}/">
@@ -94,8 +94,7 @@ ${fuente('Barlow', 'Barlow-Bold.ttf', 700)}
 html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
 body { margin: 0; font: 400 10.2pt/1.55 Barlow, sans-serif; color: var(--tinta); }
 .portada, .contraportada { page: portada; width: 210mm; height: 297mm; position: relative; overflow: hidden; background: var(--fondo); color: #F3F1EA; break-after: page; }
-.portada .foto { position: absolute; inset: 0; background: url('${foto}') center 30% / cover; opacity: .55; }
-.portada .velo { position: absolute; inset: 0; background: linear-gradient(180deg, rgba(20,23,28,.55) 0%, rgba(20,23,28,.15) 35%, rgba(20,23,28,.92) 68%, #14171C 100%); }
+.portada .foto { position: absolute; inset: 0; background: url('${foto}') center / cover; }
 .portada .dentro { position: absolute; inset: 0; padding: 22mm 20mm; display: flex; flex-direction: column; }
 .marca-sup { display: flex; align-items: center; gap: 4mm; font: 400 15pt Anton; letter-spacing: 1.5pt; }
 .marca-sup img { width: 14mm; height: 14mm; border-radius: 3mm; }
@@ -144,21 +143,21 @@ tr:nth-child(even) td { background: #F8F9FA; }
 tr { break-inside: avoid; } table.corta { break-inside: avoid; }
 body { counter-reset: figura; }
 figure { display: inline-block; width: 100%; margin: 4mm 0 6mm; text-align: center; break-inside: avoid; counter-increment: figura; }
-figure img { display: block; margin: 0 auto; max-width: 100%; max-height: 84mm; border-radius: 2mm; border: .5pt solid #CDD2D8; box-shadow: 0 1.2mm 3.5mm rgba(20,23,28,.16); }
+figure img { display: block; margin: 0 auto; max-width: 100%; max-height: 84mm; border-radius: 2mm; border: .5pt solid #CDD2D8; }
 figure.movil img { max-height: 112mm; }
 figcaption { margin-top: 2.6mm; font: 500 8.6pt Barlow; color: var(--gris); }
 figcaption::before { content: "Figura " counter(figura) ".  "; font-weight: 700; color: var(--fondo); }
 hr { display: none; }
 blockquote { margin: 0 0 4mm; padding: 2mm 4mm; border-left: 1mm solid var(--oro); background: #FBF7EA; }
 </style></head><body>
-<section class="portada"><div class="foto"></div><div class="velo"></div><div class="dentro">
+<section class="portada"><div class="foto"></div><div class="dentro">
   <div class="marca-sup"><img src="${logo}" alt="">SQUADRA</div>
   <h1>SQUADRA</h1>
   <div class="doc">${titulo}</div>
   <div class="lema">${lema}</div>
   <div class="barra"></div>
-  <dl><dt>Proyecto</dt><dt>Autor</dt><dt>Fecha</dt><dt>Web</dt>
-  <dd>Temporada de Club</dd><dd>Luis Miguel Pablos Orge</dd><dd>11 de diciembre de 2026</dd><dd>squadra.lmpablos.com</dd></dl>
+  <dl><dt>Plataforma</dt><dt>Autor</dt><dt>Fecha</dt><dt>Web</dt>
+  <dd>Web y Android</dd><dd>Luis Miguel Pablos Orge</dd><dd>11 de diciembre de 2026</dd><dd>squadra.lmpablos.com</dd></dl>
 </div></section>
 <section class="presentacion">
   <h1 class="titulo-indice">Presentación</h1>
