@@ -271,6 +271,7 @@ Cada módulo separa la **pantalla** (widgets), el **servicio** (las llamadas a S
 
 ```mermaid
 erDiagram
+    direction LR
     temporadas ||--o{ miembros : tiene
     temporadas ||--o{ invitaciones : emite
     temporadas ||--o{ actividades : programa
@@ -300,7 +301,7 @@ erDiagram
 | Documentos | `fichas_documentos`, la vista `documentos` y el bucket `documentos-temporada` |
 | Solo servidor | `privado.preparaciones_checkout`, `privado.recibos_tarjeta`, `privado.avisos_enviados`, `privado.dispositivos_push`, `privado.cola_push`, `privado.config_push` |
 
-Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **60 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
+Todo el esquema está en [`supabase/migrations/`](../supabase/migrations): **61 migraciones** que se aplican en orden con `supabase db push`, así que el proyecto se puede reconstruir desde cero y el historial del panel coincide con el repositorio. Los importes se guardan siempre en **céntimos enteros** (`bigint`), nunca en decimales.
 
 ![Editor de tablas de Supabase](capturas/supabase-tablas.jpg)
 
