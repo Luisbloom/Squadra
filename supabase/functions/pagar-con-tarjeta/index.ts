@@ -61,14 +61,17 @@ async function stripe(ruta: string, formulario?: URLSearchParams, pago?: string)
   return datos;
 }
 
-/// Vuelta tras pagar: la web de la app (o localhost al desarrollar), o una
+/// Vuelta tras pagar: la misma pantalla de la app web (o localhost al
+/// desarrollar; la raíz es la landing, así que pasa a /entrar), o una
 /// página sencilla del propio servidor para el móvil. Nunca otra web: Stripe
 /// redirigiría allí al jugador.
 export function vuelta(pedida: unknown, servidor = Deno.env.get("SUPABASE_URL")) {
   if (typeof pedida === "string" && URL.canParse(pedida)) {
     const url = new URL(pedida);
     const local = url.protocol === "http:" && ["localhost", "127.0.0.1"].includes(url.hostname);
-    if (local || url.origin === new URL(webSquadra).origin) return url.origin;
+    if (local || url.origin === new URL(webSquadra).origin) {
+      return url.origin + (url.pathname === "/" ? "/entrar" : url.pathname);
+    }
   }
   return `${servidor}/functions/v1/stripe-webhook`;
 }

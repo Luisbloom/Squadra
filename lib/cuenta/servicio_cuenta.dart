@@ -71,7 +71,7 @@ class CuentaSupabase implements ServicioCuenta {
   static const _marcaRecuperacion = 'squadra.cuenta.recuperacion';
 
   static String get destinoCorreo =>
-      kIsWeb ? Uri.base.resolve('.').toString() : 'squadra://auth/callback';
+      kIsWeb ? '${Uri.base.origin}/' : 'squadra://auth/callback';
 
   @override
   Stream<SesionCuenta?> observarSesion() => _cliente.auth.onAuthStateChange

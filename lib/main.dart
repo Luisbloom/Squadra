@@ -1,5 +1,6 @@
 import 'package:squadra/comun/ubicacion.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:squadra/configuracion/pantalla_arranque.dart';
 import 'package:squadra/configuracion/servicio_arranque.dart';
@@ -9,6 +10,8 @@ import 'package:squadra/tema/tema_squadra.dart';
 
 void main() {
   WidgetsFlutterBinding.ensureInitialized();
+  // Direcciones limpias (/temporada/…) en vez de /#/temporada/….
+  usePathUrlStrategy();
   UbicacionWeb.iniciar();
   mostrarAvisosConLaAppAbierta();
   runApp(const Squadra());

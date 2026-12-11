@@ -138,7 +138,7 @@ export async function enviarCorreo(
         from: remitente,
         to: [c.correo],
         subject: c.asunto,
-        text: c.texto + "\n\nAbrir Squadra: " + webSquadra,
+        text: c.texto + "\n\nAbrir Squadra: " + webSquadra + "entrar",
         html: plantillaCorreo(c.asunto, c.texto, tipo),
         ...(adjuntos.length ? { attachments: adjuntos } : {}),
       }),

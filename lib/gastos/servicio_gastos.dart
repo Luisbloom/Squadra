@@ -340,7 +340,8 @@ class GastosSupabase implements ServicioGastos {
           'importe_esperado': importeEsperado,
           // En la web se vuelve a la propia app; en el móvil, a una página
           // del servidor que dice que se puede volver a Squadra.
-          if (kIsWeb) 'vuelta': Uri.base.origin,
+          // Tras pagar se vuelve a la misma pantalla (p. ej. /temporada/…/tesoreria).
+          if (kIsWeb) 'vuelta': Uri.base.toString(),
         },
       );
       return Uri.parse((respuesta.data as Map)['url'] as String);

@@ -2,7 +2,7 @@
     "name": "Squadra",
     "short_name": "Squadra",
     "lang": "es",
-    "start_url": ".",
+    "start_url": "/entrar",
     "display": "standalone",
     "background_color": "#14171C",
     "theme_color": "#14171C",
